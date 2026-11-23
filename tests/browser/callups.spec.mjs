@@ -25,7 +25,7 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
    if(name==='club_setup_access')return {data:{teams:[]}};
    if(name==='read_club_callup_detail')return {error:{code:'PGRST202'}};
    if(name==='read_club_callups'){
-    return {data:args.p_fixture?{fixture,callup,history,candidates,overlaps:['p2'],can_edit:true}:[fixture]};
+    return {data:args.p_fixture?{fixture,callup,history,candidates,overlaps:['p2'],can_edit:true,can_publish:true}:[fixture]};
    }
    callup={revision:(callup?.revision||0)+1,published:args.p_publish,players:candidates.filter(p=>args.p_players.includes(p.id))};
    if(args.p_publish)history=[{...callup,published_at:new Date().toISOString()},...history];
@@ -43,7 +43,7 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await page.locator('#toggleGuide').click();
  await expect(page.locator('#guide')).toContainText('Pas 2');
  await page.locator('#selectAll').click();
- await expect(page.locator('#guide')).toContainText('Pas 3');
+ await expect(page.locator('#guide')).toContainText('aprovar i publicar');
  await expect(page.locator('#selectedCount')).toHaveText('2 seleccionats');
  await page.locator('#clearSelection').click();
  await expect(page.locator('#reviewPublication')).toBeDisabled();
@@ -86,9 +86,7 @@ test('setup shows the superadministrator next step and previews CSV before commi
   async rpc(name,args){
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='read_club_callups')return {data:[]};
-   if(name==='club_setup_access')return {data:{global_admin:true,teams:[
-    {id:'equip',team_name:'FEM15 fictici',club_name:'Club fictici',season_name:'2026/27',roster_import:true,operational:false}
-   ]}};
+   if(name==='club_setup_access')return {data:{global_admin:true,teams:[]}};
    await fetch('/csv-test',{method:'POST',body:JSON.stringify(args)});
    return {data:[{name:'Portera fictícia',status:'new',position:'porteria'},
     {name:'Portera fictícia',status:'repeated',position:'porteria'}]};
@@ -100,11 +98,11 @@ test('setup shows the superadministrator next step and previews CSV before commi
  });
  await page.goto('/clubhoquei360/dashboard.html');
  await expect(page.locator('#teamPicker')).toBeHidden();
- await expect(page.locator('#accessMessage')).toContainText('importar-los');
+ await expect(page.locator('#accessMessage')).toContainText('donar d’alta clubs');
  await page.locator('#accessSetup').click();
- await page.locator('#csvKind').selectOption('roster');
+ await page.locator('#csvKind').selectOption('clubs');
  await page.locator('#csvFile').setInputFiles({
-  name:'plantilla.csv',mimeType:'text/csv',buffer:Buffer.from('nom;dorsal;posicio\nPortera fictícia;1;porteria\nPortera fictícia;1;porteria')
+  name:'clubs.csv',mimeType:'text/csv',buffer:Buffer.from('nom\nClub fictici\nClub fictici')
  });
  await expect(page.locator('#csvCommit')).toBeDisabled();
  await page.getByRole('button',{name:'Previsualitza el CSV'}).click();
@@ -132,7 +130,7 @@ test('an assigned team is selectable even with an empty fixture list',async({pag
  await expect(page.locator('#accessPanel')).toBeHidden();
 });
 
-test('global admin selects another club and previews a role without changing the account',async({page})=>{
+test('platform administrator with club memberships can select a club and preview without changing the account',async({page})=>{
  const clubs=[{id:'club1',name:'Club fictici 1'},{id:'club2',name:'Club fictici 2'}];
  const teams=clubs.map((c,i)=>({id:'equip'+(i+1),club_id:c.id,club_name:c.name,team_name:'Equip '+(i+1),operational:true}));
  const match={...fixture,club_id:'club2',team_id:'equip2',team_name:'Equip 2',published:false,revision:1};
@@ -148,7 +146,7 @@ test('global admin selects another club and previews a role without changing the
    if(name==='club_setup_access')return {data:{global_admin:true,clubs:${JSON.stringify(clubs)},teams:${JSON.stringify(teams)}}};
    if(name==='read_club_callup_detail')return {error:{code:'PGRST202'}};
    if(name==='read_club_callups')return {data:args.p_fixture?{
-    fixture,can_edit:true,candidates,callup:{revision:1,players:candidates,published:false},history:[],overlaps:[]
+    fixture,can_edit:true,can_publish:true,candidates,callup:{revision:1,players:candidates,published:false},history:[],overlaps:[]
    }:[fixture]};
    await fetch('/write-test',{method:'POST',body:JSON.stringify(args)});
    return {data:{revision:2}};
@@ -162,10 +160,8 @@ test('global admin selects another club and previews a role without changing the
  await expect(page.locator('#previewRole')).toHaveValue('coach');
  await expect(page.locator('#editor')).toHaveCount(0);
  await expect(page.locator('#detail')).not.toContainText('Esborrany');
- await page.locator('#previewRole').selectOption('coordinator');
- await expect(page.locator('#editor')).toBeVisible();
- await expect(page.locator('#saveDraft')).toBeDisabled();
- await expect(page.locator('#reviewPublication')).toBeDisabled();
+ await page.locator('#previewRole').selectOption('general_coordinator');
+ await expect(page.locator('#editor')).toHaveCount(0);
  await page.locator('#previewRole').selectOption('');
  await expect(page.locator('#saveDraft')).toBeEnabled();
  expect(calls).toEqual([]);
@@ -194,7 +190,7 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{global_admin:true,clubs:${JSON.stringify(clubs)},teams:${JSON.stringify(teams)}}};
    if(name==='read_club_callup_week')return {data:args.p_monday==='${week}'?matches.filter(f=>f.club_id===args.p_club):[]};
-   if(name==='read_club_callup_detail')return {data:{fixture:matches[0],can_edit:true,candidates,staff_supported:true,
+   if(name==='read_club_callup_detail')return {data:{fixture:matches[0],can_edit:true,can_publish:true,candidates,staff_supported:true,
     callup:{revision:1,published:true,players:candidates,staff:matches[0].published_staff},history:[],overlaps:[]}};
    return {data:matches};
   }

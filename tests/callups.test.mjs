@@ -31,24 +31,30 @@ test('club call-ups: team permissions, publication history, conflict windows and
  await t.test('draft is private and publication snapshots survive later edits',async()=>{
   assert.equal((await save('external',ID.match,ID.team,0,[ids.starter],false)).revision,1);
   assert.equal((await read('external',ID.match,ID.team)).callup.published,false);
-  for(const user of ['coach','delegate']){
-   const visible=await read(user,ID.match,ID.team);
-   assert.equal(visible.callup,null);
-   assert.equal(visible.history.length,0);
-   assert.deepEqual(new Set(visible.candidates.map(p=>p.id)),new Set([ids.reserve,ids.starter]));
-   assert.equal((await read(user)).find(f=>f.fixture_id===ID.match).revision,null);
-  }
-  assert.equal((await save('external',ID.match,ID.team,1,[ids.starter,ids.reinforcement],true)).revision,2);
-  await assert.rejects(save('external',ID.match,ID.team,1,[ids.reserve],true),{code:'40001'});
-  await assert.rejects(save('external',ID.match,ID.team,2,[ids.reserve],false),{code:'22023'});
-  assert.equal((await save('external',ID.match,ID.team,2,[ids.reinforcement,ids.starter],true)).revision,2);
-  assert.equal((await save('external',ID.match,ID.team,2,[ids.reserve,ids.reinforcement],true)).revision,3);
+  const coach=await read('coach',ID.match,ID.team);
+  assert.equal(coach.callup,null);
+  assert.equal(coach.history.length,0);
+  assert.deepEqual(new Set(coach.candidates.map(p=>p.id)),new Set([ids.reserve,ids.starter]));
+  assert.equal((await read('coach')).find(f=>f.fixture_id===ID.match).revision,null);
+  await assert.rejects(read('delegate',ID.match,ID.team),{code:'42501'});
+  assert.deepEqual(await read('delegate'),[]);
+  await assert.rejects(save('external',ID.match,ID.team,1,[ids.starter],true),{code:'42501'});
+  assert.equal((await save('secondary',ID.match,ID.team,1,[ids.starter,ids.reinforcement],true)).revision,2);
+  await assert.rejects(save('secondary',ID.match,ID.team,1,[ids.reserve],true),{code:'40001'});
+  assert.equal((await save('secondary',ID.match,ID.team,2,[ids.reinforcement,ids.starter],true)).revision,2);
+  assert.equal((await save('external',ID.match,ID.team,2,[ids.reserve,ids.reinforcement],false)).revision,3);
+  assert.equal((await read('delegate',ID.match,ID.team)).amendment,null);
+  assert.equal((await read('delegate',ID.match,ID.team)).callup.revision,2);
+  assert.equal((await read('secondary',ID.match,ID.team)).amendment.revision,3);
+  await assert.rejects(save('secondary',ID.match,ID.team,2,[ids.reserve],true),{code:'40001'});
+  assert.equal((await save('secondary',ID.match,ID.team,3,[ids.reserve,ids.reinforcement],true)).revision,4);
   const {history,callup}=await read('delegate',ID.match,ID.team);
-  assert.deepEqual(history.map(v=>v.revision),[3,2]);
+  assert.deepEqual(history.map(v=>v.revision),[4,2]);
   assert.equal('published_by' in history[0],false);
   assert.ok(history[1].players.some(p=>p.id===ids.starter));
   assert.ok(callup.players.some(p=>p.id===ids.reserve));
-  assert.equal((await read('coach')).find(f=>f.fixture_id===ID.match).modified,true);
+  assert.equal((await read('delegate')).find(f=>f.fixture_id===ID.match).modified,true);
+  assert.equal((await read('coach',ID.match,ID.team)).callup,null);
   assert.deepEqual(await read('alien'),[]);
   await assert.rejects(read('coach',ID.otherMatch,ID.otherTeam),{code:'42501'});
  });
@@ -65,12 +71,12 @@ test('club call-ups: team permissions, publication history, conflict windows and
  });
 
  await t.test('catalogue works without any external request and an acta preserves the published reference',async()=>{
-  assert.equal((await save('external',ids.catalogueMatch,ID.team,0,[ids.reserve],true)).revision,1);
+  assert.equal((await save('secondary',ids.catalogueMatch,ID.team,0,[ids.reserve],true)).revision,1);
   const [base]=await read('delegate',ids.catalogueMatch);
   assert.equal(base.fixture.side,'away');
   assert.equal(base.fixture.has_report,false);
   assert.equal(base.callup.players[0].id,ids.reserve);
-  assert.equal(base.candidates.length,2);
+  assert.equal(base.candidates.length,0);
   await asOwner(db,"update federation_matches set raw_data=jsonb_build_object('report_status','verified') where id=$1",[ids.catalogueMatch]);
   assert.equal((await read('delegate',ids.catalogueMatch))[0].fixture.has_report,false);
   await asOwner(db,"insert into federation_match_lineups(match_id,side) values ($1,'away')",[ids.catalogueMatch]);

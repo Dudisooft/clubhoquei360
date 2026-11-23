@@ -51,12 +51,13 @@
     <section class="panel" id="rolePanel" hidden>
      <label>Vista del compte <select id="previewRole">
       <option value="">Superadministració global</option>
-      <option value="coordinator">Vista de coordinació</option>
+      <option value="general_coordinator">Vista de coordinació general</option>
+      <option value="section_coordinator">Vista de coordinació de secció</option>
       <option value="coach">Vista d’entrenador</option>
       <option value="delegate">Vista de delegat</option>
       <option value="admin">Vista d’administració del club</option>
      </select></label>
-     <p id="previewStatus" role="status" hidden>Previsualització del rol a l’equip seleccionat. Pots consultar i provar la selecció. Els canvis no es desen.</p>
+     <p id="previewStatus" role="status" hidden>La previsualització mostra només les dades accessibles amb el teu compte.</p>
     </section>
     <div class="heading"><h1 id="pageTitle">Pròxims partits</h1><button type="button" id="toggleGuide" aria-pressed="false">ⓘ Mode guiat</button></div>
     <p id="guide" class="panel" hidden></p>
@@ -82,6 +83,10 @@
       <p id="weekRange" role="status"></p>
      </section>
      <label id="pastControl" hidden><input id="showPast" type="checkbox"> Mostra les convocatòries anteriors</label>
+     <details id="teamRoster" class="panel" hidden>
+      <summary>Plantilla de l’equip</summary>
+      <div id="teamRosterContent" aria-live="polite"></div>
+     </details>
      <div id="fixtures" class="cards"></div>
     </div>
     <section id="detail" hidden></section>
@@ -105,7 +110,7 @@
   </main>
  </div>
  <dialog id="publication"><form method="dialog">
-  <h2>Confirma la publicació</h2><p id="publicationMatch"></p>
+  <h2>Aprova i publica la convocatòria</h2><p id="publicationMatch"></p>
   <ul id="publicationPlayers"></ul>
   <div id="publicationStaff" hidden></div>
   <p id="publicationOfficial" class="warning" hidden></p>

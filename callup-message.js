@@ -41,4 +41,3 @@ JORNADA ${value(f.round)} ${value(f.competition_name)}
 EQUIP I FORÇA!!🔴🔵💪🤟`;
  return {text,warnings,maps};
 }
-export function whatsappHref(text){return 'https://wa.me/?text='+encodeURIComponent(text);}

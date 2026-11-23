@@ -19,13 +19,12 @@ test('CSV checks scope, previews without writes, commits once and rejects stale 
  await asOwner(db,'insert into club_memberships values ($1,$2,$3,$4)',[ID.secondary,ID.club,ID.team,'section_coordinator']);
  const access=async user=>(await asUser(db,user,'select public.club_setup_access() as result')).rows[0].result;
  assert.equal((await access('principal')).global_admin,true);
- assert.equal((await access('principal')).teams.filter(team=>team.operational).length,2);
+ assert.equal((await access('principal')).teams.filter(team=>team.operational).length,0);
  await asOwner(db,"update pilot_matches set starts_at=now()+interval '1 day' where id=$1",[ID.match]);
  const list=await asUser(db,'principal','select public.read_club_callups() as result');
- assert.ok(list.rows[0].result.some(f=>f.fixture_id===ID.match&&f.can_edit));
- const draft=await asUser(db,'principal',
-  "select public.save_club_callup($1,$2,0,'{}',false) as result",[ID.match,ID.team]);
- assert.equal(draft.rows[0].result.revision,1);
+ assert.deepEqual(list.rows[0].result,[]);
+ await assert.rejects(asUser(db,'principal',
+  "select public.save_club_callup($1,$2,0,'{}',false)",[ID.match,ID.team]),{code:'42501'});
  await assert.rejects(asUser(db,'alien',
   "select public.save_club_callup($1,$2,0,'{}',false)",[ID.match,ID.team]),{code:'42501'});
  assert.deepEqual((await access('alien')).teams,[]);
@@ -50,8 +49,8 @@ test('CSV checks scope, previews without writes, commits once and rejects stale 
  assert.ok((await access('manager')).teams.some(team=>team.team_name==='Sense partits'&&team.operational));
  const clubs=[{nom:'Club CSV'}];
  await load('principal','clubs',null,clubs,await load('principal','clubs',null,clubs));
- const club=(await access('principal')).clubs.find(entry=>entry.name==='Club CSV');
+ const club=(await asOwner(db,"select id from public.clubs where name='Club CSV'")).rows[0];
  const seasons=[{nom:'2026/27',inici:'2026-09-01',fi:'2027-06-30'}];
- await load('principal','seasons',club.id,seasons,await load('principal','seasons',club.id,seasons));
- assert.ok((await access('principal')).seasons.some(season=>season.club_id===club.id));
+ await assert.rejects(load('principal','seasons',club.id,seasons),{code:'42501'});
+ assert.deepEqual((await access('principal')).seasons,[]);
 });

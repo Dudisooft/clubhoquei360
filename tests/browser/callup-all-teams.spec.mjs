@@ -24,7 +24,7 @@ async function mock(page,{coach=false,weekUnavailable=false}={}){
   if(name==='read_club_callups'&&!args.p_fixture)return {data:matches.filter(f=>allowed.some(t=>t.id===f.team_id)).map(f=>({...f,can_edit:!coach}))};
   const f=matches.find(f=>f.fixture_id===args.p_fixture);
   const candidates=f.team_id==='team-3'?[]:[{id:f.team_id+'-keeper',full_name:'Porteria fictícia '+f.team_name,dorsal:'1',position:'goalkeeper'}];
-  if(name==='read_club_callup_detail')return {data:{fixture:f,candidates,can_edit:!coach,
+  if(name==='read_club_callup_detail')return {data:{fixture:f,candidates,can_edit:!coach,can_publish:!coach,
    callup:JSON.parse(sessionStorage.getItem(f.fixture_id)||'null'),history:[],overlaps:[]}};
   if(name==='save_club_callup'){
    sessionStorage.setItem(f.fixture_id,JSON.stringify({players:candidates.filter(p=>args.p_players.includes(p.id)),revision:1,published:false}));

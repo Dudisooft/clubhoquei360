@@ -33,10 +33,11 @@ test('the week respects access and staff edits use the same publication revision
  assert.equal((await week('coach'))[0].published_staff,null);
  assert.equal((await week('secondary')).find(f=>f.fixture_id===ID.match).published_players,null);
  await save('secondary',1,true,staff);
- assert.deepEqual((await week('coach'))[0].published_staff,{coaches:['Tècnica fictícia'],delegates:['Delegat fictici']});
- assert.equal((await week('coach'))[0].published_players[0].id,callupIds.starter);
+ assert.equal((await week('coach'))[0].published_staff,null);
+ assert.deepEqual((await week('delegate'))[0].published_staff,{coaches:['Tècnica fictícia'],delegates:['Delegat fictici']});
+ assert.equal((await week('delegate'))[0].published_players[0].id,callupIds.starter);
  assert.equal((await save('secondary',2,true,{delegates:['Una altra persona fictícia']})).revision,3);
- const detail=(await asUser(db,'coach','select public.read_club_callup_detail($1,$2) result',[ID.match,ID.team])).rows[0].result;
+ const detail=(await asUser(db,'delegate','select public.read_club_callup_detail($1,$2) result',[ID.match,ID.team])).rows[0].result;
  assert.equal(detail.staff_supported,true);
  assert.equal(detail.history[0].staff.delegates[0],'Una altra persona fictícia');
  assert.equal(detail.history[1].staff.delegates[0],'Delegat fictici');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {predictRoster} from '../roster-prediction.js';
-import {callupMessage,meetingTime,verifiedMaps,whatsappHref} from '../callup-message.js';
+import {callupMessage,meetingTime,verifiedMaps} from '../callup-message.js';
 import {createDatabase,asOwner,asUser,ID} from './helpers/stats-db.mjs';
 import {seedCallups,callupIds} from './helpers/callup-db.mjs';
 const scope={entry_id:'entry',season_id:'season',competition_id:'comp',match_id:'future',cutoff:'2030-01-10T10:00Z'};
@@ -38,7 +38,6 @@ EQUIP I FORÇA!!🔴🔵💪🤟`);
  assert.equal(verifiedMaps({maps_url:'https://evil.test/maps',maps_verified:true}),null);
  assert.ok(verifiedMaps({address:'Carrer confirmat 1',address_verified:true}).includes('query=Carrer'));
  assert.ok(callupMessage({...f,provisional:true}).text.includes('PROVISIONAL'));
- assert.ok(whatsappHref('a\nb').includes('a%0Ab'));
 });
 
 test('server workflow: exact registration history, own adoption, delegate revisions, settings and club boundaries',async t=>{

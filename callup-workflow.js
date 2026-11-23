@@ -1,5 +1,5 @@
 import {predictRoster,proposalLabel} from './roster-prediction.js';
-import {callupMessage,whatsappHref} from './callup-message.js';
+import {callupMessage} from './callup-message.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,disabled=false}){
  root.replaceChildren();
@@ -26,6 +26,32 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
    mutate('accept_callup_proposal',{p_fixture:f.fixture_id,p_team:f.team_id,p_player:b.dataset.adopt,p_confirmed:true,p_position:article.querySelector('[data-position="'+b.dataset.adopt+'"]')?.value||null});
   });
  }
+ if(detail.can_request_reinforcement||detail.reinforcement_requests?.length){
+  const article=document.createElement('article');
+  const options=detail.reinforcement_options||[];
+  const requests=detail.reinforcement_requests||[];
+  article.innerHTML='<h2>Peticions de reforç</h2>'+
+   (requests.length?'<ul>'+requests.map(r=>'<li><strong>'+esc(r.full_name)+'</strong> · '+esc(r.origin_team)+
+    '<p>'+esc(r.reason)+'</p></li>').join('')+'</ul>':'')+
+   (detail.can_request_reinforcement?(options.length?
+    '<form><label>Reforç elegible<select name="player" required><option value="">Tria un jugador</option>'+
+    options.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name)+' · '+esc(p.origin_team)+'</option>').join('')+
+    '</select></label><label>Motiu esportiu<textarea name="reason" required maxlength="500"></textarea></label>'+
+    '<button type="submit">Demana el reforç</button></form>':'<p>Cap reforç elegible disponible.</p>'):'');
+  root.append(article);
+  const form=article.querySelector('form');
+  if(form)form.onsubmit=event=>{
+   event.preventDefault();
+   const values=new FormData(form);
+   const reason=values.get('reason').trim();
+   if(!reason){
+    root.querySelector('[data-workflow-status]').textContent='Justifica la petició de reforç.';
+    return;
+   }
+   mutate('request_callup_reinforcement',{p_fixture:f.fixture_id,p_team:f.team_id,
+    p_player:values.get('player'),p_reason:reason});
+  };
+ }
  if(published){
   const receipts=detail.receipts||[],mine=detail.can_acknowledge;
   const article=document.createElement('article');
@@ -48,7 +74,7 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
   (canEdit?'<button type="button" data-preferences>Desa les preferències d’aquest equip</button>':'')+
   '</details><p data-message-warnings class="warning" role="status" hidden></p>'+
   '<label>Previsualització editable<textarea data-message rows="18" maxlength="12000"></textarea></label>'+
-  '<button type="button" class="primary" data-share>Copiar i obrir WhatsApp</button><a data-whatsapp target="_blank" rel="noopener noreferrer" hidden>Obre WhatsApp amb aquest text</a><p data-copy-status role="status"></p>';
+  '<button type="button" class="primary" data-share>Copia el text</button><p data-copy-status role="status"></p>';
  root.append(article);
  const field=key=>article.querySelector('[data-field="'+key+'"]');
  function read(){const input={...values};for(const [key] of controls)input[key]=field(key).value;
@@ -56,7 +82,7 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
   for(const key of ['maps_verified','address_verified','provisional'])input[key]=field(key).checked;
   if(!input.meeting)delete input.meeting;return input;
  }
- function generate(){const r=callupMessage(read());article.querySelector('[data-message]').value=r.text;const warning=article.querySelector('[data-message-warnings]');warning.textContent=r.warnings.join(' · ');warning.hidden=!r.warnings.length;if(r.warnings.some(w=>!w.includes('provisionals')))article.querySelector('[data-message-settings]').open=true;article.querySelector('[data-whatsapp]').hidden=true;}
+ function generate(){const r=callupMessage(read());article.querySelector('[data-message]').value=r.text;const warning=article.querySelector('[data-message-warnings]');warning.textContent=r.warnings.join(' · ');warning.hidden=!r.warnings.length;if(r.warnings.some(w=>!w.includes('provisionals')))article.querySelector('[data-message-settings]').open=true;}
  generate();article.querySelector('[data-regenerate]').onclick=generate;
  if(canEdit)article.querySelector('[data-preferences]').onclick=()=>{
   const data=read(),preferences={kit:data.kit,street:data.street};
@@ -64,12 +90,10 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
   mutate('save_callup_preferences',{p_team:f.team_id,p_revision:detail.preferences_revision||0,p_preferences:preferences});
  };
  article.querySelector('[data-share]').onclick=async()=>{
-  const text=article.querySelector('[data-message]').value,link=article.querySelector('[data-whatsapp]'),status=article.querySelector('[data-copy-status]');
+  const text=article.querySelector('[data-message]').value,status=article.querySelector('[data-copy-status]');
   if(!text.trim())return;
-  link.href=whatsappHref(text);link.hidden=false;
   try{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(text);
-   status.textContent='Text copiat. Si WhatsApp no s’obre, utilitza l’enllaç. Tria el destinatari; el missatge no s’envia automàticament.';
-   window.open(link.href,'_blank','noopener,noreferrer');
-  }catch{const area=article.querySelector('[data-message]');area.focus();area.select();status.textContent='Còpia manual: copia el text seleccionat i utilitza l’enllaç per obrir WhatsApp. No s’ha enviat cap missatge.';}
+   status.textContent='Text copiat.';
+  }catch{const area=article.querySelector('[data-message]');area.focus();area.select();status.textContent='Copia manualment el text seleccionat.';}
  };
 }

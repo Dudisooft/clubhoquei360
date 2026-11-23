@@ -13,13 +13,13 @@ const callupPage=params.get('vista')==='convocatories';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=value=>value?new Date(value).toLocaleString('ca-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}):'Horari pendent';
 const title=f=>f.home_team+' – '+f.away_team;
-const status=f=>f.published?(f.modified?'Publicada · modificada':'Publicada'):f.revision?'Esborrany':f.can_edit?'Pendent de preparar':'Pendent de publicació';
+const status=f=>f.pending_amendment?'Modificació pendent d’aprovació':f.published?(f.modified?'Publicada · modificada':'Publicada'):f.revision?'Esborrany':f.can_edit?'Pendent de preparar':'Pendent de publicació';
 const description=p=>[p.dorsal==null?'Sense dorsal':'#'+p.dorsal,p.full_name,p.position==='goalkeeper'?'Porteria':'Jugador/a de pista',p.reinforcement?p.origin_team:null].filter(Boolean).join(' · ');
 let fixtures=[],detail=null,selection=new Set(),sessionVersion=0,working=false,acknowledged=[];
 let access=null;
 let teams=new Map();
 const previewRole=()=>$('previewRole').value;
-const canPreviewEdit=()=>!previewRole()||previewRole()==='coordinator';
+const canPreviewEdit=()=>!previewRole();
 const previewKey='ch360-role-preview';
 const initialWeek=params.get('setmana');
 let weekly=callupPage&&params.has('setmana');
@@ -56,9 +56,9 @@ function showGuide(){
  if(!enabled)return;
  $('guide').textContent=$('teamControl').hidden?'Tria un club amb equips disponibles o revisa’n la configuració.'
   :!detail?(weekly?'Tria una setmana i obre la convocatòria del partit.':'Tria un equip a la capçalera i obre la convocatòria del partit.')
-  :!detail.can_edit?'Consulta els convocats. Per preparar el registre del partit, obre el Mode Base quan estigui disponible.'
+  :!detail.can_edit?(detail.can_request_reinforcement?'Consulta la plantilla i justifica els reforços que necessites.':'Consulta els convocats i confirma la recepció.')
   :!selection.size?'Pas 2. Marca els jugadors de la plantilla i els reforços que vols convocar.'
-  :'Pas 3. Revisa el resum i confirma la publicació. També pots desar un esborrany abans de publicar.';
+  :detail.can_publish?'Revisa el resum abans d’aprovar i publicar.':'Desa la proposta perquè la coordinació general la revisi.';
 }
 $('toggleGuide').setAttribute('aria-pressed',String(sessionStorage.getItem('ch360-callup-guide')==='true'));
 $('toggleGuide').onclick=()=>{
@@ -83,7 +83,7 @@ function brand(f){
  else $('clubCrest').removeAttribute('src');
 }
 function visibleFixture(f){
- return canPreviewEdit()?f:{...f,can_edit:false,revision:f.published?f.revision:null};
+ return canPreviewEdit()?f:{...f,can_edit:false,pending_amendment:false,can_request_reinforcement:false,revision:f.published?f.revision:null};
 }
 function fixtureCard(f,showTeam=false){
  const team=teams.get(f.team_id);
@@ -98,7 +98,7 @@ function fixtureCard(f,showTeam=false){
   <p><span class="badge">${status(f)}</span></p>${f.receipt_state?'<p>'+(f.receipt_state==='read'?'Llegida pel delegat':'Pendent de lectura')+'</p>':''}
   ${showTeam&&f.published_players?.length?'<details><summary>Convocats ('+f.published_players.length+')</summary>'+
    playerList(f.published_players)+staffList(f.published_staff)+'</details>':''}
-  <a class="action primary" href="${esc(link(f))}">☷ ${f.can_edit?'Preparar':'Consultar'} convocatòria</a>
+  <a class="action primary" href="${esc(link(f))}">☷ ${f.can_edit?'Preparar convocatòria':f.can_request_reinforcement?'Plantilla i reforços':'Consultar convocatòria'}</a>
  </article>`;
 }
 
@@ -132,7 +132,7 @@ let syncTeam='';
 async function showFederationSync(){
  const team=$('teamPicker').value;
  const button=$('requestFederationSync'),status=$('federationSyncStatus');
- const active=callupPage&&team&&!previewRole();
+ const active=callupPage&&team&&teams.get(team)?.roster_import&&!previewRole();
  button.hidden=!active;status.hidden=!active;
  if(!active){syncTeam='';return;}
  if(team===syncTeam)return;
@@ -160,7 +160,28 @@ $('requestFederationSync').onclick=async()=>{
  finally{button.disabled=false;}
 };
 
+function showTeamRoster(team){
+ const panel=$('teamRoster');
+ panel.hidden=!callupPage||!!previewRole()||!teams.get(team)?.can_read_roster;
+ panel.open=false;
+ $('teamRosterContent').replaceChildren();
+}
+$('teamRoster').ontoggle=async()=>{
+ const panel=$('teamRoster'),content=$('teamRosterContent');
+ if(!panel.open||panel.hidden)return;
+ const team=$('teamPicker').value,version=sessionVersion;
+ content.textContent='Carregant la plantilla…';
+ try{
+  const players=await rpc('read_callup_team_roster',{p_team:team});
+  if(version===sessionVersion&&team===$('teamPicker').value&&panel.open){
+   content.innerHTML=players.length?playerList(players):'<p>Encara no hi ha jugadors a la plantilla.</p>';
+  }
+ }catch{
+  if(version===sessionVersion&&team===$('teamPicker').value&&panel.open)content.textContent='No s’ha pogut carregar la plantilla.';
+ }
+};
 function renderList(){
+ showTeamRoster($('teamPicker').value);
  void showFederationSync();
  weekRequest++;
  const club=$('clubPicker').value;
@@ -174,9 +195,9 @@ function renderList(){
  $('teamView').setAttribute('aria-pressed',String(!weekly));
  $('weekControls').hidden=!weekly;
  $('pastControl').hidden=weekly||!callupPage||!selected.some(f=>f.past);
- const pending=selected.filter(f=>!f.past&&(f.can_edit?!f.published:f.published));
+ const pending=selected.filter(f=>!f.past&&(f.can_edit?(!f.published||f.pending_amendment):f.published));
  $('tasks').innerHTML=pending.length?pending.map(f=>'<li><a href="'+esc(link(f))+'">'+
-  (f.can_edit?(f.revision?'Revisa l’esborrany':'Prepara la convocatòria'):'Consulta la convocatòria')+
+  (f.can_edit?(f.pending_amendment?'Revisa la proposta de modificació':f.revision?'Revisa l’esborrany':'Prepara la convocatòria'):'Consulta la convocatòria')+
   ' · '+esc(title(f))+'</a></li>').join(''):'<li>Cap tasca de convocatòries per a aquest equip.</li>';
  if(weekly){
   const scoped=selected;
@@ -223,7 +244,7 @@ function updateSelection(){
  $('selectedCount').textContent=selection.size+' seleccionats';
  $('overlapWarning').hidden=!conflicts.length;
  $('overlapWarning').textContent=conflicts.length?'Coincidència d’horari amb una altra convocatòria publicada · '+detail.candidates.filter(p=>conflicts.includes(p.id)).map(p=>p.full_name).join(', '):'';
- $('reviewPublication').disabled=!selection.size||working||!!previewRole();
+ if($('reviewPublication'))$('reviewPublication').disabled=!selection.size||working||!!previewRole();
  const selected=detail.candidates.filter(p=>selection.has(p.id));
  const available=detail.candidates.filter(p=>!selection.has(p.id));
  $('selectionSummary').innerHTML=selected.map(p=>'<li>'+esc(description(p))+
@@ -274,7 +295,9 @@ function group(label,players){
 function renderDetail(){
  const {fixture:f,candidates,history:versions}=detail;
  const callup=canPreviewEdit()||detail.callup?.published?detail.callup:null;
- const canEdit=detail.can_edit&&canPreviewEdit();
+ const canEdit=detail.can_edit&&typeof detail.can_publish==='boolean'&&canPreviewEdit();
+ const canPublish=canEdit&&detail.can_publish===true;
+ const proposal=detail.amendment||callup;
  $('overview').hidden=true;
  $('detail').hidden=false;
  $('pageTitle').textContent='Convocatòria';
@@ -283,16 +306,17 @@ function renderDetail(){
   if(!groups.has(player.origin_team_id))groups.set(player.origin_team_id,[]);
   groups.get(player.origin_team_id).push(player);
  }
- const missing=callup?.players.filter(p=>!candidates.some(c=>c.id===p.id))||[];
+ const missing=proposal?.players.filter(p=>!candidates.some(c=>c.id===p.id))||[];
  const original=group(f.team_name,candidates.filter(p=>!p.reinforcement));
  $('detail').innerHTML=`
  <p><a href="${esc('./dashboard.html?'+new URLSearchParams({vista:'convocatories',equip:f.team_id,...(weekly?{setmana:monday}:{})}))}">← Torna a les convocatòries</a></p>
  <article><h2>${esc(title(f))}</h2><p>${esc(f.team_name)} · ${esc(date(f.starts_at))}</p>
- <span class="badge">${status({...callup,can_edit:canEdit,modified:versions.length>1})}</span>
- ${previewRole()?'':baseLink(f)?'<p><a class="action" href="'+esc(baseLink(f))+'">🏑 Obre el Mode Base</a></p>':'<p>El Mode Base necessita un context operatiu per a aquest partit.</p>'}
+ <span class="badge">${status({...callup,pending_amendment:canEdit&&!!detail.amendment,can_edit:canEdit,modified:versions.length>1})}</span>
+ ${previewRole()||!canEdit&&!callup?.published?'':baseLink(f)?'<p><a class="action" href="'+esc(baseLink(f))+'">🏑 Obre el Mode Base</a></p>':'<p>El Mode Base necessita un context operatiu per a aquest partit.</p>'}
  ${callup?.published?'<h3>Convocatòria publicada</h3>'+playerList(callup.players)+staffList(callup.staff):''}</article>
+ ${detail.can_edit&&typeof detail.can_publish!=='boolean'?'<p>La preparació necessita l’actualització dels permisos al servidor.</p>':''}
  ${canEdit?`<article id="editor">
-  <h2>${callup?.published?'Modifica la convocatòria':'Prepara la convocatòria'}</h2>
+  <h2>${detail.amendment?'Proposta de modificació':callup?.published?'Modifica la convocatòria':'Prepara la convocatòria'}</h2>
   <div class="actions"><button type="button" id="selectAll">✓ Selecciona tots</button><button type="button" id="clearSelection">↺ Neteja la selecció</button><output id="selectedCount" tabindex="-1" aria-live="polite"></output></div>
   <ul id="selectionSummary" aria-label="Jugadors seleccionats"></ul>
   <fieldset id="replacePlayer" hidden>
@@ -309,12 +333,13 @@ function renderDetail(){
    detail.official_lineup.map(p=>'<li>'+esc([p.dorsal,p.name].filter(Boolean).join(' · '))+'</li>').join('')+
    '</ul></details><p id="officialDifferences" class="warning" role="status"></p>':
    detail.official_lineup===null?'<p>Sense una acta federativa verificada comparable per a aquest equip.</p>':''}
-  ${detail.staff_supported?staffInputs(callup?.staff):''}
+  ${detail.staff_supported?staffInputs(proposal?.staff):''}
   ${candidates.length?'':'<p>Encara no hi ha jugadors disponibles per convocar</p>'}
   ${!previewRole()&&access?.teams.some(t=>t.id===f.team_id&&t.roster_import)?'<button type="button" id="importRoster">Importa la plantilla CSV</button>':''}
-  <div class="actions">${callup?.published?'':'<button type="button" id="saveDraft">▣ Desa l’esborrany</button>'}
-  <button type="button" class="primary" id="reviewPublication">→ Revisa i publica</button></div>
- </article>`:''}
+  <div class="actions"><button type="button" id="saveDraft">${canPublish?'Desa l’esborrany':'Desa la proposta'}</button>
+  ${canPublish?'<button type="button" class="primary" id="reviewPublication">Revisa i publica</button>':''}</div>
+ </article>`:detail.can_request_reinforcement||candidates.length?`<article><h2>Plantilla</h2>
+ ${playerList(candidates)}</article>`:''}
  ${canEdit&&detail.draft_history?.length?`<article><h2>Historial d’esborranys</h2>
  ${detail.draft_history.map(v=>`<details><summary>Revisió ${esc(v.revision)} · ${esc(date(v.saved_at))}</summary>${playerList(v.players)}${staffList(v.staff)}</details>`).join('')}</article>`:''}
  ${versions.length?`<article><h2>Historial de publicacions</h2>
@@ -352,7 +377,7 @@ function renderDetail(){
   $('saveDraft').disabled=!!previewRole();
   $('saveDraft').onclick=()=>save(false);
  }
- $('reviewPublication').onclick=()=>review(detail.overlaps.filter(id=>selection.has(id)));
+ if(canPublish)$('reviewPublication').onclick=()=>review(detail.overlaps.filter(id=>selection.has(id)));
  updateSelection();
 }
 function setSelection(ids){
@@ -375,7 +400,7 @@ function review(conflicts){
  $('publication').showModal();
 }
 $('publication').onclose=()=>{
- if($('publication').returnValue==='publish'&&detail?.can_edit)save(true);
+ if($('publication').returnValue==='publish'&&detail?.can_publish===true)save(true);
 };
 async function rpc(name,args){
   const response=await db.rpc(name,args,{get:name==='read_club_callups'});
@@ -391,13 +416,13 @@ async function loadDetail(fixtureId,teamId,version){
  const incoming=response.data||await rpc('read_club_callups',args);
  if(version!==sessionVersion)return;
  detail=incoming;
- selection=new Set((detail.callup?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
+ selection=new Set(((detail.amendment||detail.callup)?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
  const selected=fixtures.find(f=>f.team_id===teamId);
  brand(selected);
  renderDetail();
 }
 async function save(publish){
- if(working||previewRole())return;
+ if(working||previewRole()||!detail?.can_edit||typeof detail.can_publish!=='boolean'||publish&&!detail.can_publish)return;
  working=true;
  const version=sessionVersion;
  const f=detail.fixture;
@@ -406,7 +431,7 @@ async function save(publish){
  try{
   const staff=selectedStaff();
   const saved=await rpc(staff?'save_club_callup_with_staff':'save_club_callup',{
-   p_fixture:f.fixture_id,p_team:f.team_id,p_revision:detail.callup?.revision||0,
+   p_fixture:f.fixture_id,p_team:f.team_id,p_revision:(detail.amendment||detail.callup)?.revision||0,
    p_players:[...selection],p_publish:publish,p_acknowledged:publish?acknowledged:[],
    ...(staff?{p_staff:staff}:{})
   });
@@ -418,7 +443,7 @@ async function save(publish){
    return;
   }
   await loadDetail(f.fixture_id,f.team_id,version);
-  if(version===sessionVersion)$('workspaceStatus').textContent=publish?'Convocatòria publicada.':'Esborrany desat.';
+  if(version===sessionVersion)$('workspaceStatus').textContent=publish?'Convocatòria aprovada i publicada.':detail.can_publish?'Esborrany desat.':'Proposta desada.';
  }catch(error){
   if(version===sessionVersion)$('workspaceStatus').textContent=error.message||'No s’ha pogut desar la convocatòria.';
  }finally{
@@ -458,18 +483,19 @@ function renderAccess(incoming){
   if(!teams.has(f.team_id))teams.set(f.team_id,{...f,id:f.team_id});
  }
  const previous=$('teamPicker').options.length?$('teamPicker').value:params.get('equip');
- const clubs=access?.global_admin&&access.clubs?.length?access.clubs:
-  [...new Map([...teams.values()].filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])).values()];
+ const clubs=[...new Map([...(access?.clubs||[]).map(c=>[c.id,c]),
+  ...[...teams.values()].filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])]).values()];
  const club=teams.get(previous)?.club_id||$('clubPicker').value||params.get('club');
  $('clubPicker').replaceChildren(...clubs.map(c=>new Option(c.name,c.id)));
  if(clubs.some(c=>c.id===club))$('clubPicker').value=club;
- $('clubControl').hidden=clubs.length<2&&!access?.global_admin;
+ $('clubControl').hidden=clubs.length<2;
+ $('callupLink').hidden=!teams.size;
  $('rolePanel').hidden=!access?.global_admin;
  $('previewStatus').hidden=!previewRole();
  $('accessSetup').hidden=$('clubSetup').hidden;
  $('accessMessage').textContent=access?.global_admin
-  ?'Si el club seleccionat encara no té equips, pots configurar-ne la temporada i importar-los.'
-  :!$('clubSetup').hidden?'Pots importar dades dins del teu àmbit. Per operar en convocatòries cal un rol operatiu assignat.'
+  ?'Pots donar d’alta clubs des de la configuració de la plataforma.'
+  :!$('clubSetup').hidden?'Pots importar dades dins del teu àmbit.'
   :'El teu compte encara no té cap equip amb accés operatiu. Demana a l’administració del club que comprovi la teva afiliació i el rol assignat.';
  renderTeamPicker(previous);
 }
@@ -496,7 +522,7 @@ $('previewRole').onchange=()=>{
  if($('publication').open)$('publication').close('cancel');
  renderAccess(access);
  if(detail){
-  selection=new Set((detail.callup?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
+  selection=new Set(((detail.amendment||detail.callup)?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
   renderDetail();
  }
 };
@@ -520,6 +546,7 @@ document.addEventListener('club-auth-changed',async event=>{
  detail=null;
  $('previewRole').value='';
  $('rolePanel').hidden=true;
+ $('callupLink').hidden=true;
  $('clubControl').hidden=true;
  fixtures=[];
  teams.clear();
@@ -533,6 +560,7 @@ document.addEventListener('club-auth-changed',async event=>{
  $('overview').hidden=true;
  $('accessPanel').hidden=true;
  $('fixtures').replaceChildren();
+ showTeamRoster('');
  $('tasks').replaceChildren();
  brand(null);
  if(!user)return;
