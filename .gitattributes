@@ -1,3 +1,4 @@
 *.sql text eol=lf
 scripts/wsl-pilot.sh text eol=lf
+scripts/wsl-pilot-backup.sh text eol=lf
 scripts/wsl-pilot-tailscale.sh text eol=lf

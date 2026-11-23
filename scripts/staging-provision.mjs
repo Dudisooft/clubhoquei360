@@ -12,13 +12,23 @@ for(const name of roles){if(!accounts[name]){accounts[name]={email:name+'@ch360.
 // The standard helper reads only verified PostgREST JWT claims. Never SET these claims in tests.
 sql(`create or replace function auth.uid() returns uuid language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$$;`);
 const exists=sql("select to_regclass('app_private.staging_identity') is not null");
+const hierarchy='20261123130356_callup_club_hierarchy.sql';
+const synthetic=process.env.CH360_PILOT_SYNTHETIC==='1';
 if(exists!=='t'){
  const baseline=fs.readFileSync(path.join(root,'tests/staging/baseline.sql'),'utf8'),policies=fs.readFileSync(path.join(root,'tests/staging/policies.sql'),'utf8');
- const files=fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>f.endsWith('.sql') && (!process.env.CH360_PILOT_SYNTHETIC || !/^(20261028191801|20261030142034|20261030142117|20261030142337)_/.test(f))).sort();
+ const files=fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>f.endsWith('.sql') && (!synthetic || (f!==hierarchy && !/^(20261028191801|20261030142034|20261030142117|20261030142337)_/.test(f)))).sort();
  sql(`begin;set ch360.staging_project='${LOCAL_PROJECT}';`+baseline+(process.env.CH360_PILOT_SYNTHETIC ? 'create table public.federation_match_lineups(id uuid primary key default gen_random_uuid(),match_id uuid,side text,player_id uuid,display_name text,shirt_number text);' : '')+policies+files.map(f=>fs.readFileSync(path.join(root,'supabase/migrations',f),'utf8')).join('\n')+`\ncreate table app_private.staging_identity(project_id text primary key);insert into app_private.staging_identity values('${LOCAL_PROJECT}');commit;`);
  fs.writeFileSync(path.join(work,'migrations-applied.json'),JSON.stringify(files.map(f=>({name:f,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'supabase/migrations',f))).digest('hex')})),null,2));
 }
 if(sql('select project_id from app_private.staging_identity')!==LOCAL_PROJECT)throw Error('Database staging identity mismatch.');
+if(synthetic){
+ const source=fs.readFileSync(path.join(root,'supabase/migrations',hierarchy),'utf8');
+ const hash=crypto.createHash('sha256').update(source).digest('hex');
+ sql('create table if not exists app_private.wsl_pilot_migrations(name text primary key, sha256 text not null)');
+ const recorded=sql(`select sha256 from app_private.wsl_pilot_migrations where name='${hierarchy}'`);
+ if(recorded && recorded!==hash)throw Error('Applied pilot hierarchy migration has changed.');
+ if(!recorded)sql(`begin;\n${source}\ninsert into app_private.wsl_pilot_migrations values('${hierarchy}','${hash}');commit;`);
+}
 const uid=(n,i)=>n+'0000000-0000-4000-8000-'+String(i).padStart(12,'0');const club=uid(8,1),foreign=uid(8,2),season=uid(8,3),foreignSeason=uid(8,4);const teams=Array.from({length:7},(_,i)=>uid(9,i+1)),matches=Array.from({length:8},(_,i)=>uid(7,i+1)),comps=teams.map((_,i)=>uid(6,i+1)),groups=teams.map((_,i)=>uid(5,i+1)),entries=teams.map((_,i)=>uid(4,i+1)),future=uid(7,90);
 const names=['Sènior OK Lliga FICTICI','Sènior Tercera Catalana FICTICI','Júnior Or FICTICI','Juvenil FICTICI','Infantil FICTICI','FEM15 FICTICI','Altre club FICTICI'];const ages=['senior','senior','junior','youth','youth','youth','youth'];
 const quote=s=>"'"+String(s).replaceAll("'","''")+"'",j=s=>quote(JSON.stringify(s))+'::jsonb';let statements=[];

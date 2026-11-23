@@ -83,5 +83,8 @@ case "${1:-status}" in
   verify)
     node scripts/wsl-pilot-smoke.mjs
     ;;
-  *) echo 'Ús: bash scripts/wsl-pilot.sh start|stop|status|verify' >&2; exit 2 ;;
+  backup|restore)
+    bash scripts/wsl-pilot-backup.sh "$@"
+    ;;
+  *) echo 'Ús: bash scripts/wsl-pilot.sh start|stop|status|verify|backup|restore FITXER' >&2; exit 2 ;;
 esac
