@@ -1,0 +1,458 @@
+{
+  "season": "2026/27",
+  "competitions": [
+    {
+      "id": "3568",
+      "name": "OK LIGA MASCULINA",
+      "verifiedAt": "2026-11-10T14:58:17.280Z",
+      "fixtures": [
+        {
+          "date": "01/11/2026",
+          "time": "20:45",
+          "home": "BARÇA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 1",
+          "venue": "PALAU BLAUGRANA"
+        },
+        {
+          "date": "08/11/2026",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "SHUM FRIT RAVICH",
+          "round": "JORNADA 2",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "14/11/2026",
+          "time": "17:00",
+          "home": "ADISS HOCKEY RIVAS",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 3",
+          "venue": "POLIDEPORTIVO CERRO DEL TELÉGRAFO"
+        },
+        {
+          "date": "22/11/2026",
+          "time": "11:30",
+          "home": "IGUALADA RIGAT HC",
+          "away": "REUS DEPORTIU BRASILIA",
+          "round": "JORNADA 4",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "29/11/2026",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "HOCKEY CLUB LICEO",
+          "round": "JORNADA 5",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "02/12/2026",
+          "time": "21:00",
+          "home": "AMETLLER ORIGEN CP VILAFRANCA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 6",
+          "venue": "CLUB PATÍ VILAFRANCA CAPITAL DEL VI"
+        },
+        {
+          "date": "06/12/2026",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "AITEX PAS ALCOI",
+          "round": "JORNADA 7",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "13/12/2026",
+          "time": "12:30",
+          "home": "CH LLORET VILA ESPORTIVA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 8",
+          "venue": "PAVELLO MUNICIPAL DE LLORET DE MAR"
+        },
+        {
+          "date": "20/12/2026",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "CALAFELL LA MENORQUINA",
+          "round": "JORNADA 9",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "22/12/2026",
+          "time": "21:00",
+          "home": "CE NOIA FREIXENET",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 10",
+          "venue": "PAVELLÓ OLIMPIC DE L'ATENEU"
+        },
+        {
+          "date": "03/01/2027",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "CP VOLTREGA MOVENTO STERN",
+          "round": "JORNADA 11",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "10/01/2027",
+          "time": "12:00",
+          "home": "PONS LLEIDA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 12",
+          "venue": "PAVELLÓ MUNICIPAL ONZE DE SETEMBRE"
+        },
+        {
+          "date": "",
+          "time": "",
+          "home": "IGUALADA RIGAT HC",
+          "away": "CH CALDES RECAM LÀSER",
+          "round": "JORNADA 13",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "24/01/2027",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "BARÇA",
+          "round": "JORNADA 14",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "30/01/2027",
+          "time": "20:00",
+          "home": "SHUM FRIT RAVICH",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 15",
+          "venue": "PAVELLÓ MUNICIPAL MAÇANET DE LA SELVA"
+        },
+        {
+          "date": "03/02/2027",
+          "time": "20:30",
+          "home": "IGUALADA RIGAT HC",
+          "away": "ADISS HOCKEY RIVAS",
+          "round": "JORNADA 16",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "06/02/2027",
+          "time": "21:00",
+          "home": "REUS DEPORTIU BRASILIA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 17",
+          "venue": "PALAU D'ESPORTS DE REUS"
+        },
+        {
+          "date": "14/02/2027",
+          "time": "12:00",
+          "home": "HOCKEY CLUB LICEO",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 18",
+          "venue": "PALACIO DE LOS DEPORTES DE RIAZOR"
+        },
+        {
+          "date": "21/02/2027",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "AMETLLER ORIGEN CP VILAFRANCA",
+          "round": "JORNADA 19",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "28/02/2027",
+          "time": "12:30",
+          "home": "AITEX PAS ALCOI",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 20",
+          "venue": "POLIDEPORTIVO FRANCISCO LAPORTA"
+        },
+        {
+          "date": "14/03/2027",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "CH LLORET VILA ESPORTIVA",
+          "round": "JORNADA 21",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "03/04/2027",
+          "time": "19:30",
+          "home": "CALAFELL LA MENORQUINA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 22",
+          "venue": "PAVELLÓ MUNICIPAL JOAN ORTOLL"
+        },
+        {
+          "date": "11/04/2027",
+          "time": "18:00",
+          "home": "IGUALADA RIGAT HC",
+          "away": "CE NOIA FREIXENET",
+          "round": "JORNADA 23",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "14/04/2027",
+          "time": "21:00",
+          "home": "CP VOLTREGA MOVENTO STERN",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 24",
+          "venue": "PABELLÓ MUNICIPAL OLIVERAS DE LA RIVA"
+        },
+        {
+          "date": "",
+          "time": "",
+          "home": "IGUALADA RIGAT HC",
+          "away": "PONS LLEIDA",
+          "round": "JORNADA 25",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "",
+          "time": "",
+          "home": "CH CALDES RECAM LÀSER",
+          "away": "IGUALADA RIGAT HC",
+          "round": "JORNADA 26",
+          "venue": "PAVELLÓ HOQUEI CALDES DE MONTBUI"
+        }
+      ]
+    },
+    {
+      "id": "3575",
+      "name": "OK LIGA PLATA SUR",
+      "verifiedAt": "2026-11-10T14:58:19.233Z",
+      "fixtures": [
+        {
+          "date": "26/09/2026",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "FENIE ENERGIA CERDANYOLA CCH",
+          "round": "JORNADA 1",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "12/10/2026",
+          "time": "17:00",
+          "home": "CLUB PATÍN ALCOBENDAS",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 2",
+          "venue": "POLIDEPORTIVO JOSE CABALLERO (FUNDAL)"
+        },
+        {
+          "date": "10/10/2026",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "PREVINTEGRAL CH MOLLERUSSA",
+          "round": "JORNADA 3",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "18/10/2026",
+          "time": "12:00",
+          "home": "SDESPANYOL",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 4",
+          "venue": "PAVELLO CEM ESPRONCEDA"
+        },
+        {
+          "date": "24/10/2026",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "AUTO VIGATANA PATÍ VIC",
+          "round": "JORNADA 5",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "31/10/2026",
+          "time": "20:30",
+          "home": "CH MATARÓ",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 6",
+          "venue": "PAVELLO MUNICIPAL JAUME PARERA I LEÓN"
+        },
+        {
+          "date": "14/11/2026",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "CE NOIA FREIXENET",
+          "round": "JORNADA 7",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "21/11/2026",
+          "time": "20:00",
+          "home": "INNOAESTHETICS HC SANT JUST",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 8",
+          "venue": "COMPLEX ESPORTIU MUNICIPAL LA BONAIGUA"
+        },
+        {
+          "date": "28/11/2026",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "MARTINELIA MANLLEU",
+          "round": "JORNADA 9",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "12/12/2026",
+          "time": "20:00",
+          "home": "ÁREA JURÍDICA GLOBAL CP VILANO",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 10",
+          "venue": "PAVELLÓ MUNICIPAL DE VILANOVA"
+        },
+        {
+          "date": "19/12/2026",
+          "time": "20:00",
+          "home": "CORREDOR MATÓ PALAFRUGELL",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 11",
+          "venue": "PAVELLÓ MUNICIPAL DE PALAFRUGELL"
+        },
+        {
+          "date": "09/01/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "CLUB D'ESPORTS VENDRELL",
+          "round": "JORNADA 12",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "16/01/2027",
+          "time": "16:10",
+          "home": "SPORTING HOQUEI ALCOI ERUM",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 13",
+          "venue": "POLIDEPORTIVO FRANCISCO LAPORTA"
+        },
+        {
+          "date": "23/01/2027",
+          "time": "20:00",
+          "home": "FENIE ENERGIA CERDANYOLA CCH",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 14",
+          "venue": "PAVELLÓ ESPORTIU CAN XARAU"
+        },
+        {
+          "date": "30/01/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "CLUB PATÍN ALCOBENDAS",
+          "round": "JORNADA 15",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "06/02/2027",
+          "time": "19:30",
+          "home": "PREVINTEGRAL CH MOLLERUSSA",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 16",
+          "venue": "PAVELLÓ 11 SETEMBRE (MOLLERUSSA)"
+        },
+        {
+          "date": "13/02/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "SDESPANYOL",
+          "round": "JORNADA 17",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "20/02/2027",
+          "time": "19:30",
+          "home": "AUTO VIGATANA PATÍ VIC",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 18",
+          "venue": "PAVELLÓ OLÍMPIC DEL CLUB PATÍ VIC"
+        },
+        {
+          "date": "27/02/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "CH MATARÓ",
+          "round": "JORNADA 19",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "07/03/2027",
+          "time": "18:30",
+          "home": "CE NOIA FREIXENET",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 20",
+          "venue": "PAVELLÓ OLIMPIC DE L'ATENEU"
+        },
+        {
+          "date": "03/04/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "INNOAESTHETICS HC SANT JUST",
+          "round": "JORNADA 21",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "10/04/2027",
+          "time": "20:00",
+          "home": "MARTINELIA MANLLEU",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 22",
+          "venue": "PAVELLÓ MUNICIPAL DE MANLLEU"
+        },
+        {
+          "date": "17/04/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "ÁREA JURÍDICA GLOBAL CP VILANO",
+          "round": "JORNADA 23",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "24/04/2027",
+          "time": "20:30",
+          "home": "SIMAR IGUALADA HC",
+          "away": "CORREDOR MATÓ PALAFRUGELL",
+          "round": "JORNADA 24",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        },
+        {
+          "date": "15/05/2027",
+          "time": "",
+          "home": "CLUB D'ESPORTS VENDRELL",
+          "away": "SIMAR IGUALADA HC",
+          "round": "JORNADA 25",
+          "venue": "PAVELLÓ QUIM TOMÀS"
+        },
+        {
+          "date": "29/05/2027",
+          "time": "",
+          "home": "SIMAR IGUALADA HC",
+          "away": "SPORTING HOQUEI ALCOI ERUM",
+          "round": "JORNADA 26",
+          "venue": "COMPLEJO DEPORTIVO LES COMES - IGUALADA"
+        }
+      ]
+    },
+    {
+      "id": "3592",
+      "name": "SUPERCOPA DE ESPAÑA MASCULINA",
+      "verifiedAt": "2026-11-10T14:58:22.003Z",
+      "fixtures": [
+        {
+          "date": "24/10/2026",
+          "time": "18:30",
+          "home": "IGUALADA RIGAT HC",
+          "away": "CALAFELL LA MENORQUINA",
+          "round": "SEMIFINALES",
+          "venue": "PAVELLÓ MUNICIPAL D ESPORT D OLOT"
+        },
+        {
+          "date": "25/10/2026",
+          "time": "15:30",
+          "home": "BARÇA",
+          "away": "IGUALADA RIGAT HC",
+          "round": "FINAL",
+          "venue": "PAVELLÓ MUNICIPAL D ESPORT D OLOT"
+        }
+      ]
+    }
+  ]
+}

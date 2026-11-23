@@ -26,10 +26,10 @@ function updateScope(preferred){
   :kind==='teams'?' · Introdueix la categoria de cada equip.':''):'';
 }
 
-export function configureSetup(access){
+export function configureSetup(access,{allowClubCreation=true}={}){
  const clubs=access?.clubs||[];
  scopes={
-  clubs:access?.global_admin?[{id:'',label:'Plataforma'}]:[],
+  clubs:allowClubCreation&&access?.global_admin?[{id:'',label:'Plataforma'}]:[],
   seasons:clubs.map(c=>({id:c.id,label:c.name})),
   teams:(access?.seasons||[]).map(s=>({id:s.id,label:clubs.find(c=>c.id===s.club_id)?.name+' · '+s.label})),
   roster:(access?.teams||[]).filter(t=>t.roster_import).map(t=>({

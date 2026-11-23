@@ -5,6 +5,9 @@ import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
 import {compareCallup} from './callup-review.js';
+import {applyClubSkin,clubDemos} from './club-skins.js';
+import {renderPlatformCatalog} from './platform-clubs.js';
+import {isIgualadaPilot, igualada, pilotScope, showPilotInventory, showPilotCalendar} from './pilot-igualada.js';
 import './auth-ui.js';
 
 const $=id=>document.getElementById(id);
@@ -18,7 +21,9 @@ const description=p=>[p.dorsal==null?'Sense dorsal':'#'+p.dorsal,p.full_name,p.p
 let fixtures=[],detail=null,selection=new Set(),sessionVersion=0,working=false,acknowledged=[];
 let access=null;
 let teams=new Map();
-const previewRole=()=>$('previewRole').value;
+let demoId=null;
+const activeDemo=()=>demoId ? clubDemos[demoId] : null;
+const previewRole=()=>demoId||$('previewRole').value;
 const canPreviewEdit=()=>!previewRole();
 const previewKey='ch360-role-preview';
 const initialWeek=params.get('setmana');
@@ -30,9 +35,11 @@ let monday=/^\d{4}-\d{2}-\d{2}$/.test(initialWeek||'')&&
 function link(f){
  const query=new URLSearchParams({vista:'convocatories',partit:f.fixture_id,equip:f.team_id});
  if(weekly)query.set('setmana',monday);
+ if(demoId)query.set('demo',demoId);
  return './dashboard.html?'+query;
 }
 function baseLink(f){
+ if(isIgualadaPilot&&f.club_id===igualada.pilotClubId&&!f.base_match_id)return null;
  if(f.base_match_id)return './base.html?'+new URLSearchParams({match:f.base_match_id});
  if(f.kind!=='catalogue')return './base.html?'+new URLSearchParams({match:f.fixture_id});
  return f.federation==='FECAPA'?'./base.html?'+new URLSearchParams({catalogue:f.fixture_id}):null;
@@ -46,7 +53,7 @@ function setNavigation(collapsed){
  $('toggleNavigation').setAttribute('aria-expanded',String(!collapsed));
  $('toggleNavigation').setAttribute('aria-label',collapsed?'Desplega el menú':'Plega el menú');
 }
-setNavigation(matchMedia('(max-width: 640px)').matches);
+setNavigation(matchMedia('(max-width: 720px)').matches);
 $('toggleNavigation').onclick=()=>setNavigation(!$('layout').classList.contains('collapsed'));
 $(callupPage?'callupLink':'homeLink').setAttribute('aria-current','page');
 
@@ -69,36 +76,41 @@ $('toggleGuide').onclick=()=>{
 };
 
 function brand(f){
- const club=f?.club_name||'';
- const known={
-  'igualada hoquei club':['#194b9b','#112f64','https://sidgad.cloud/fecapa/images/logos_clubes/252_1.png'],
-  'club patí manresa':['#ad283a','#6d1928',null]
- }[club.toLocaleLowerCase('ca')];
- document.documentElement.style.setProperty('--brand',f?.primary_color||known?.[0]||'#194b9b');
- document.documentElement.style.setProperty('--club-header',f?.header_color||known?.[1]||'#112f64');
- $('clubName').textContent=club;
- const clubCrest=f?.club_crest?.startsWith('https://')?f.club_crest:safeCrest(known?.[2]||f?.[f.side+'_crest']);
- $('clubCrest').hidden=!clubCrest;
- if(clubCrest)$('clubCrest').src=clubCrest;
- else $('clubCrest').removeAttribute('src');
+ const demo=activeDemo();
+ const name=isIgualadaPilot?igualada.name:demo?.name||f?.club_name||'';
+ const skin=isIgualadaPilot?igualada.skin:demo?.skin;
+ applyClubSkin(document.documentElement.style,skin);
+ $('clubName').textContent=name;
+ const image=$('clubCrest');
+ image.hidden=!skin?.crest;
+ $('clubCrestPlaceholder').hidden=!name||!image.hidden;
+ if(skin?.crest)image.src=skin.crest;
+ else image.removeAttribute('src');
 }
+$('clubCrest').addEventListener('error',()=>{
+ $('clubCrest').hidden=true;
+ $('clubCrestPlaceholder').hidden=!$('clubName').textContent;
+});
 function visibleFixture(f){
  return canPreviewEdit()?f:{...f,can_edit:false,pending_amendment:false,can_request_reinforcement:false,revision:f.published?f.revision:null};
 }
 function fixtureCard(f,showTeam=false){
  const team=teams.get(f.team_id);
  const teamName=[f.team_name,team?.category&&!f.team_name.toLocaleLowerCase('ca').includes(team.category.toLocaleLowerCase('ca'))?team.category:''].filter(Boolean).join(' · ');
+ const competition=f.competition_name||team?.category;
  return `
- <article>
-  ${showTeam?'<h3>'+esc(teamName)+'</h3>':''}
+ <article class="fixture-card">
+  <div class="fixture-meta"><p class="match-date">${esc(date(f.starts_at))}${f.provisional?' · Provisional':''}</p>
+   <span class="badge" data-state="${f.pending_amendment?'review':f.published?'published':f.revision?'draft':'pending'}">${status(f)}</span></div>
+  ${showTeam?'<p class="fixture-team">'+esc(teamName)+'</p>':''}
   <div class="club-side">${crest(f.home_crest)}<strong>${esc(f.home_team)}</strong></div>
   <div class="club-side">${crest(f.away_crest)}<strong>${esc(f.away_team)}</strong></div>
-  ${f.competition_name||team?.category?'<p>'+esc(f.competition_name||team.category)+'</p>':''}
-  <p class="match-date">${esc(date(f.starts_at))}${f.provisional?' · Provisional':''}</p>${f.round?'<p>Jornada '+esc(String(f.round).replace(/^JORNADA\s*/i,''))+'</p>':''}
-  <p><span class="badge">${status(f)}</span></p>${f.receipt_state?'<p>'+(f.receipt_state==='read'?'Llegida pel delegat':'Pendent de lectura')+'</p>':''}
+  ${competition&&competition!==teamName?'<p>'+esc(competition)+'</p>':''}
+  ${f.round?'<p>Jornada '+esc(String(f.round).replace(/^JORNADA\s*/i,''))+'</p>':''}
+  ${f.receipt_state?'<p>'+(f.receipt_state==='read'?'Llegida pel delegat':'Pendent de lectura')+'</p>':''}
   ${showTeam&&f.published_players?.length?'<details><summary>Convocats ('+f.published_players.length+')</summary>'+
    playerList(f.published_players)+staffList(f.published_staff)+'</details>':''}
-  <a class="action primary" href="${esc(link(f))}">☷ ${f.can_edit?'Preparar convocatòria':f.can_request_reinforcement?'Plantilla i reforços':'Consultar convocatòria'}</a>
+  <a class="action" href="${esc(link(f))}">${f.can_edit?'Preparar convocatòria':f.can_request_reinforcement?'Plantilla i reforços':'Consultar convocatòria'} <span aria-hidden="true">→</span></a>
  </article>`;
 }
 
@@ -132,7 +144,7 @@ let syncTeam='';
 async function showFederationSync(){
  const team=$('teamPicker').value;
  const button=$('requestFederationSync'),status=$('federationSyncStatus');
- const active=callupPage&&team&&teams.get(team)?.roster_import&&!previewRole();
+ const active=!isIgualadaPilot&&callupPage&&team&&teams.get(team)?.roster_import&&!previewRole();
  button.hidden=!active;status.hidden=!active;
  if(!active){syncTeam='';return;}
  if(team===syncTeam)return;
@@ -184,9 +196,10 @@ function renderList(){
  showTeamRoster($('teamPicker').value);
  void showFederationSync();
  weekRequest++;
- const club=$('clubPicker').value;
- const selected=scopeCallupFixtures(fixtures,teams,club,$('teamPicker').value).map(visibleFixture);
- const visible=selected.filter(f=>!f.past||callupPage&&$('showPast').checked);
+ const demo=activeDemo();
+ const club=demo?.pilotClubId||$('clubPicker').value;
+ const selected=(demo&&!demo.pilotClubId?[]:scopeCallupFixtures(fixtures,teams,club,$('teamPicker').value)).map(visibleFixture);
+ const visible=selected.filter(f=>!f.past||callupPage&&(demo||$('showPast').checked));
  brand(selected[0]||teams.get($('teamPicker').value)||[...teams.values()].find(t=>!club||t.club_id===club));
  $('pageTitle').textContent=callupPage?'Convocatòries':'Pròxims partits';
  $('tasksPanel').hidden=callupPage;
@@ -194,7 +207,7 @@ function renderList(){
  $('weeklyView').setAttribute('aria-pressed',String(weekly));
  $('teamView').setAttribute('aria-pressed',String(!weekly));
  $('weekControls').hidden=!weekly;
- $('pastControl').hidden=weekly||!callupPage||!selected.some(f=>f.past);
+ $('pastControl').hidden=!!demo||weekly||!callupPage||!selected.some(f=>f.past);
  const pending=selected.filter(f=>!f.past&&(f.can_edit?(!f.published||f.pending_amendment):f.published));
  $('tasks').innerHTML=pending.length?pending.map(f=>'<li><a href="'+esc(link(f))+'">'+
   (f.can_edit?(f.pending_amendment?'Revisa la proposta de modificació':f.revision?'Revisa l’esborrany':'Prepara la convocatòria'):'Consulta la convocatòria')+
@@ -207,7 +220,8 @@ function renderList(){
   loadWeek(scoped,club).catch(()=>{});
  }else{
   $('fixtures').classList.add('cards');
-  $('fixtures').innerHTML=visible.length?visible.map(f=>fixtureCard(f,!$('teamPicker').value)).join(''):'<p>Aquest equip encara no té partits visibles amb el filtre actual.</p>';
+  $('fixtures').innerHTML=visible.length?visible.map(f=>fixtureCard(f,!$('teamPicker').value)).join(''):demo&&!demo.pilotClubId?'<p>La demo encara no té equips ni partits federatius revisats.</p>'
+   :'<p>Aquest equip encara no té partits visibles amb el filtre actual.</p>';
  }
  showGuide();
 }
@@ -242,6 +256,8 @@ $('teamPicker').onchange=()=>{
 function updateSelection(){
  const conflicts=detail.overlaps.filter(id=>selection.has(id));
  $('selectedCount').textContent=selection.size+' seleccionats';
+ $('selectAll').disabled=working||selection.size===detail.candidates.length;
+ $('clearSelection').disabled=working||!selection.size;
  $('overlapWarning').hidden=!conflicts.length;
  $('overlapWarning').textContent=conflicts.length?'Coincidència d’horari amb una altra convocatòria publicada · '+detail.candidates.filter(p=>conflicts.includes(p.id)).map(p=>p.full_name).join(', '):'';
  if($('reviewPublication'))$('reviewPublication').disabled=!selection.size||working||!!previewRole();
@@ -309,8 +325,8 @@ function renderDetail(){
  const missing=proposal?.players.filter(p=>!candidates.some(c=>c.id===p.id))||[];
  const original=group(f.team_name,candidates.filter(p=>!p.reinforcement));
  $('detail').innerHTML=`
- <p><a href="${esc('./dashboard.html?'+new URLSearchParams({vista:'convocatories',equip:f.team_id,...(weekly?{setmana:monday}:{})}))}">← Torna a les convocatòries</a></p>
- <article><h2>${esc(title(f))}</h2><p>${esc(f.team_name)} · ${esc(date(f.starts_at))}</p>
+ <p><a href="${esc('./dashboard.html?'+new URLSearchParams({vista:'convocatories',equip:f.team_id,...(demoId?{demo:demoId}:{}),...(weekly?{setmana:monday}:{})}))}">← Torna a les convocatòries</a></p>
+ <article class="match-overview"><h2>${esc(title(f))}</h2><p>${esc(f.team_name)} · ${esc(date(f.starts_at))}</p>
  <span class="badge">${status({...callup,pending_amendment:canEdit&&!!detail.amendment,can_edit:canEdit,modified:versions.length>1})}</span>
  ${previewRole()||!canEdit&&!callup?.published?'':baseLink(f)?'<p><a class="action" href="'+esc(baseLink(f))+'">🏑 Obre el Mode Base</a></p>':'<p>El Mode Base necessita un context operatiu per a aquest partit.</p>'}
  ${callup?.published?'<h3>Convocatòria publicada</h3>'+playerList(callup.players)+staffList(callup.staff):''}</article>
@@ -408,6 +424,14 @@ async function rpc(name,args){
  return response.data;
 }
 async function loadDetail(fixtureId,teamId,version){
+ if(demoId){
+  const fixture=fixtures.find(f=>f.fixture_id===fixtureId&&f.team_id===teamId&&f.club_id===activeDemo().pilotClubId);
+  if(!fixture||version!==sessionVersion)return;
+  detail={fixture,candidates:[],history:[]};
+  brand(fixture);
+  renderDetail();
+  return;
+ }
  const args={p_fixture:fixtureId,p_team:teamId};
  let response=await db.rpc('read_callup_workflow',args,{get:true});
  if(!response.error&&!response.data?.workflow_supported)response={error:{code:'PGRST202'}};
@@ -464,10 +488,14 @@ function renderTeamPicker(preferred){
  if(visible.some(t=>t.id===preferred))$('teamPicker').value=preferred;
  else if(preferred!==''&&visible.length===1)$('teamPicker').value=visible[0].id;
  $('teamControl').hidden=!visible.length;
- $('accessPanel').hidden=!!visible.length;
- $('overview').hidden=!visible.length||!!detail;
- if(visible.length&&!detail)renderList();
- else showGuide();
+ const showOverview=visible.length>0||!!demoId;
+ $('accessPanel').hidden=showOverview;
+ $('overview').hidden=!showOverview||!!detail;
+ if(showOverview&&!detail)renderList();
+ else {
+  if(!detail)brand({club_name:$('clubPicker').selectedOptions[0]?.textContent});
+  showGuide();
+ }
 }
 
 function renderAccess(incoming){
@@ -476,28 +504,56 @@ function renderAccess(incoming){
   $('previewRole').value=sessionStorage.getItem(previewKey)||'';
  }else $('previewRole').value='';
  if(previewRole())weekly=false;
- configureSetup(previewRole()?null:access);
- const scoped=access?.teams.filter(team=>team.operational)||[];
+ const demo=activeDemo();
+ const ids=isIgualadaPilot?pilotScope(access,fixtures,demo):null;
+ const inClub=id=>ids?ids.has(id):!demo||id===demo.pilotClubId;
+ const inScope=entry=>inClub(entry.club_id);
+ const scopedAccess=ids&&access?{...access,clubs:(access.clubs||[]).filter(c=>inClub(c.id)),
+  seasons:(access.seasons||[]).filter(inScope),teams:(access.teams||[]).filter(inScope)}:access;
+ configureSetup(previewRole()?null:scopedAccess,{allowClubCreation:!isIgualadaPilot});
+ const scoped=access?.teams.filter(team=>team.operational&&inScope(team))||[];
  teams=new Map(scoped.map(team=>[team.id,team]));
  for(const f of fixtures){
-  if(!teams.has(f.team_id))teams.set(f.team_id,{...f,id:f.team_id});
+  if(inScope(f)&&!teams.has(f.team_id))teams.set(f.team_id,{...f,id:f.team_id});
  }
  const previous=$('teamPicker').options.length?$('teamPicker').value:params.get('equip');
- const clubs=[...new Map([...(access?.clubs||[]).map(c=>[c.id,c]),
+ const clubs=[...new Map([...(access?.clubs||[]).filter(c=>inClub(c.id)).map(c=>[c.id,c]),
   ...[...teams.values()].filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])]).values()];
  const club=teams.get(previous)?.club_id||$('clubPicker').value||params.get('club');
  $('clubPicker').replaceChildren(...clubs.map(c=>new Option(c.name,c.id)));
  if(clubs.some(c=>c.id===club))$('clubPicker').value=club;
  $('clubControl').hidden=clubs.length<2;
- $('callupLink').hidden=!teams.size;
- $('rolePanel').hidden=!access?.global_admin;
- $('previewStatus').hidden=!previewRole();
+ $('callupLink').hidden=!isIgualadaPilot&&!teams.size&&!demo;
+ $('callupLink').href='./dashboard.html?'+new URLSearchParams(demo?{vista:'convocatories',demo:demoId}:{vista:'convocatories'});
+ $('demoBanner').hidden=isIgualadaPilot||!demo;
+ $('demoBanner').textContent=demo?'Mode demostració · '+demo.name+(demo.pilotClubId?' · Dades fictícies del pilot':' · Fitxa federativa pendent d’importació'):'';
+ $('demoBanner').textContent+=demo?' · Només lectura':'';
+ $('rolePanel').hidden=!!demo||!access?.global_admin;
+ $('previewStatus').hidden=!!demo||!previewRole();
  $('accessSetup').hidden=$('clubSetup').hidden;
  $('accessMessage').textContent=access?.global_admin
   ?'Pots donar d’alta clubs des de la configuració de la plataforma.'
   :!$('clubSetup').hidden?'Pots importar dades dins del teu àmbit.'
   :'El teu compte encara no té cap equip amb accés operatiu. Demana a l’administració del club que comprovi la teva afiliació i el rol assignat.';
  renderTeamPicker(previous);
+ if(isIgualadaPilot){
+  const platformHome=access?.global_admin===true&&!callupPage;
+  const synthetic=ids.has(igualada.pilotClubId);
+  showPilotInventory(platformHome);
+  showPilotCalendar(callupPage&&!synthetic&&!teams.size);
+  $('pilotCallupContext').hidden=platformHome;
+  $('pilotCallupContext').classList.toggle('empty-context', !teams.size);
+  $('pilotDataStatus').textContent=synthetic
+   ?'Dades fictícies del pilot · '+(demo?'Mostra de només lectura.':'Entorn de proves de convocatòries.')
+   :teams.size?'Equips de l’Igualada amb accés operatiu.':'El pilot encara no disposa de convocatòries reals de l’Igualada. El calendari federatiu és de consulta.';
+  $('pilotSampleLink').hidden=!access?.global_admin||synthetic;
+  if(platformHome||!teams.size){
+   $('accessPanel').hidden=platformHome||!!access?.global_admin;
+   $('pageTitle').textContent=callupPage?'Convocatòries':'Pròxims partits';
+  }
+  $('toggleGuide').hidden=!teams.size;
+  showGuide();
+ }
 }
 
 $('clubPicker').onchange=()=>{
@@ -551,6 +607,14 @@ document.addEventListener('club-auth-changed',async event=>{
  fixtures=[];
  teams.clear();
  access=null;
+ demoId=null;
+ $('demoBanner').hidden=true;
+ renderPlatformCatalog(null);
+ if(isIgualadaPilot){
+  showPilotInventory(false);
+  showPilotCalendar(false);
+  $('pilotCallupContext').hidden=true;
+ }
  configureSetup(null);
  if($('publication').open)$('publication').close('cancel');
  $('teamControl').hidden=true;
@@ -566,8 +630,9 @@ document.addEventListener('club-auth-changed',async event=>{
  if(!user)return;
  $('workspaceStatus').textContent='Carregant els equips i partits…';
  try{
+  const requestedDemo=params.get('demo');
   const [list,setup]=await Promise.all([
-   rpc('read_club_callups',{}),
+   requestedDemo?[]:rpc('read_club_callups',{}),
    db.rpc('club_setup_access',{})
   ]);
   if(version!==sessionVersion)return;
@@ -579,8 +644,29 @@ document.addEventListener('club-auth-changed',async event=>{
    if(version!==sessionVersion)return;
    accessData={global_admin:platform.data===true,teams:[]};
   }
+  if(requestedDemo&&(!callupPage||accessData?.global_admin!==true||!Object.hasOwn(clubDemos,requestedDemo)||
+      (isIgualadaPilot&&requestedDemo!=='igualada'))){
+   $('workspaceStatus').textContent='Aquesta demostració requereix accés a la superadministració i un club del catàleg.';
+   return;
+  }
+  const demo=requestedDemo?clubDemos[requestedDemo]:null;
+  if(demo?.pilotClubId){
+   const {data:{session}}=await db.auth.getSession();
+   if(version!==sessionVersion||!session)return;
+   const response=await fetch('./pilot/demo-fixtures?club='+encodeURIComponent(requestedDemo),{
+    headers:{Authorization:'Bearer '+session.access_token}
+   });
+   if(!response.ok)throw Error('El pilot local no ha pogut carregar els partits de demostració.');
+   const rows=await response.json();
+   if(version!==sessionVersion)return;
+   fixtures=rows.filter(f=>f.club_id===demo.pilotClubId);
+  }
+  demoId=requestedDemo;
+  if(!isIgualadaPilot)renderPlatformCatalog(accessData,demoId);
   renderAccess(accessData);
-  if(params.has('partit')&&params.has('equip'))await loadDetail(params.get('partit'),params.get('equip'),version);
+  const fixtureId=params.get('partit');
+  const teamId=params.get('equip');
+  if(fixtureId&&teamId&&(!isIgualadaPilot||teams.has(teamId)))await loadDetail(fixtureId,teamId,version);
   if(version===sessionVersion)$('workspaceStatus').textContent=setup.error&&access?.global_admin
    ?'La importació CSV s’activarà quan s’apliqui l’actualització de la base de dades.':'';
  }catch(error){

@@ -40,7 +40,8 @@ for(const width of [390,820,1280])test('all-team coordinator prepares own roster
  await page.goto('/clubhoquei360/dashboard.html?vista=convocatories&setmana=2030-01-14');
  await expect(page.locator('#teamPicker option')).toHaveCount(5);
  await expect(page.locator('#teamPicker')).toHaveValue('');
- await expect(page.locator('#teamPicker')).toHaveCSS('color','rgb(20, 40, 63)');
+ await expect(page.locator('html')).toHaveCSS('color-scheme','dark');
+ await expect(page.locator('#teamPicker')).toHaveCSS('color','rgb(237, 242, 251)');
  await expect(page.locator('#fixtures article')).toHaveCount(4);
  await page.screenshot({path:'work/callup-all-teams-'+width+'.png',fullPage:true});
  await page.locator('#teamView').click();

@@ -34,3 +34,10 @@ L’[inventari de convocatòries](INVENTARI_CONVOCATORIES_2026_27.csv) registra 
 Primer es pot provar amb dades fictícies la capçalera multiclub i la pantalla setmanal de coordinació general a escriptori i mòbil. L’acceptació visual ha de verificar contrast, focus de teclat, club actiu i lectura dels estats. Les proves de rol del pilot comproven el flux aprovat.
 
 Claude pot revisar el diff de disseny o els recorreguts per rol en una branca de revisió pròpia si es disposa d’accés. El material de revisió pot incloure fitxers versionats sense secrets, captures amb dades fictícies i el resum de proves. Codex integra les correccions a la branca del pilot després de revisar-les.
+## Revisió del pilot Igualada HC · 23/11/2026
+
+El tauler local ofereix una portada de superadministració, l’inventari cercable i l’accés a convocatòries. El tema fosc és el predeterminat i el selector desa la preferència al navegador. L’escut ve del web del club. El blau i el grana de la interfície s’inspiren en l’escut.
+
+El tauler llegeix les 38 inscripcions del fitxer `ihc-inventory-2026-27.json`. La vista de convocatòries també ofereix un calendari de referència de 54 partits RFEP de les competicions 3568, 3575 i 3592. Aquest calendari deriva de la consulta federativa del 10/11/2026 i conserva només data, hora, equips, jornada i pavelló. La vista inclou un enllaç a la font per competició.
+
+Hi ha una entrada explícita a la mostra fictícia de només lectura per a la superadministració. Els comptes de prova del club poden continuar exercitant els fluxos operatius sobre el banc fictici. Per validar convocatòries reals cal una còpia local autoritzada de les dades operatives del club.
