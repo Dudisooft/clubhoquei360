@@ -4,6 +4,7 @@ const db=supabase.createClient('https://oevprbchlhyglhvopnvy.supabase.co','sb_pu
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>{let n=Math.max(0,Math.round(Number(v)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 const num=v=>Number.isFinite(Number(v))?Number(v):0;
+let paintHistoryClub=()=>{};
 let isPlatformAdmin=false,clubList=[],selectedAdminClub=null;let matches=[],sources=[],members=[],states=[],players=[],allEvents=[],active=[],tab='club',selectedPlayer=null,comparePlayers=[],selectedMatch=null,selectedTeam=null,selectedCategory=null,clubTeams=[],clubEntries=[],clubRoster=[],clubPeople=[],selectedClubTeam=null,selectedFederationPerson=null,clubLoadError='';
 const memberIds=()=>new Set(members.map(m=>m.match_id));
 const hasHistoryMatch=id=>isPlatformAdmin||memberIds().has(id);
@@ -120,7 +121,7 @@ function syncFilterModeLegacy(){
  $('category').closest('label').querySelector('select').title=clubMode?'Categories oficials dels equips del club':'Categories dels partits enregistrats';
  populate();
 }
-function wireLegacy(){for(let id of ['season','category','team','match'])$(id).onchange=()=>{if(tab==='club'||tab==='admin'){if(id==='category'){selectedCategory=$('category').value==='all'?null:$('category').value;selectedClubTeam=null;selectedFederationPerson=null}else if(id==='team'){selectedClubTeam=$('team').value==='all'?null:$('team').value;selectedFederationPerson=null}else if(id==='season'){selectedCategory=null;selectedClubTeam=null;selectedFederationPerson=null}render();return}selectedMatch=$('match').value==='all'?null:$('match').value;selectedPlayer=null;render()};$('filter').oninput=render;$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;selectedPlayer=null;selectedTeam=null;selectedCategory=null;selectedClubTeam=null;selectedFederationPerson=null;syncFilterMode();render()};$('content').onclick=e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==='match'||a==='audit'||a==='roster'){selectedMatch=id;selectedTeam=null;selectedCategory=null;tab=a==='audit'?'auditoria':a==='roster'?'equip':'partits';$('match').value=id;history.replaceState(null,'','?match='+encodeURIComponent(id));render()}if(a==='adminclub'){selectedAdminClub=id;selectedClubTeam=null;selectedFederationPerson=null;selectedCategory=null;tab='club';loadClubCatalog().then(()=>{syncFilterMode();render()}).catch(e=>{$('status').textContent=e.message})}if(a==='clubteam'){selectedClubTeam=id;selectedFederationPerson=null;selectedCategory=null;tab='club';render()}if(a==='clubperson'){selectedFederationPerson=id;tab='club';render()}if(a==='clubcategory'){selectedCategory=id||null;selectedClubTeam=null;selectedFederationPerson=null;tab='club';render()}if(a==='clubback'){selectedClubTeam=null;selectedFederationPerson=null;selectedCategory=null;tab='club';render()}if(a==='player'){selectedPlayer=id;tab='jugadors';render()}if(a==='team'){selectedTeam=id;selectedCategory=null;selectedMatch=null;$('match').value='all';tab='equip';render()}if(a==='category'){selectedCategory=id;selectedTeam=null;selectedMatch=null;$('match').value='all';tab='equip';render()}if(a==='compareadd'){comparePlayers=[...new Set([...comparePlayers,id])].slice(0,4);tab='comparar';selectedPlayer=null;render()}if(a==='addpicked'){const v=$('comparePicker')?.value;if(v)comparePlayers=[...new Set([...comparePlayers,v])].slice(0,4);render()}if(a==='compareremove'){comparePlayers=comparePlayers.filter(x=>x!==id);render()}if(a==='clearcompare'){comparePlayers=[];render()}}}
+function wireLegacy(){for(let id of ['season','category','team','match'])$(id).onchange=()=>{if(tab==='club'||tab==='admin'){if(id==='category'){selectedCategory=$('category').value==='all'?null:$('category').value;selectedClubTeam=null;selectedFederationPerson=null}else if(id==='team'){selectedClubTeam=$('team').value==='all'?null:$('team').value;selectedFederationPerson=null}else if(id==='season'){selectedCategory=null;selectedClubTeam=null;selectedFederationPerson=null}render();return}selectedMatch=$('match').value==='all'?null:$('match').value;selectedPlayer=null;render()};$('filter').oninput=render;$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;selectedPlayer=null;selectedTeam=null;selectedCategory=null;selectedClubTeam=null;selectedFederationPerson=null;syncFilterMode();render()};$('content').onclick=e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==='match'||a==='audit'||a==='roster'){selectedMatch=id;selectedTeam=null;selectedCategory=null;tab=a==='audit'?'auditoria':a==='roster'?'equip':'partits';$('match').value=id;history.replaceState(null,'','?match='+encodeURIComponent(id));render()}if(a==='adminclub'){selectedAdminClub=id;paintHistoryClub(clubList.find(club=>club.id===id)?.name);selectedClubTeam=null;selectedFederationPerson=null;selectedCategory=null;tab='club';loadClubCatalog().then(()=>{syncFilterMode();render()}).catch(e=>{$('status').textContent=e.message})}if(a==='clubteam'){selectedClubTeam=id;selectedFederationPerson=null;selectedCategory=null;tab='club';render()}if(a==='clubperson'){selectedFederationPerson=id;tab='club';render()}if(a==='clubcategory'){selectedCategory=id||null;selectedClubTeam=null;selectedFederationPerson=null;tab='club';render()}if(a==='clubback'){selectedClubTeam=null;selectedFederationPerson=null;selectedCategory=null;tab='club';render()}if(a==='player'){selectedPlayer=id;tab='jugadors';render()}if(a==='team'){selectedTeam=id;selectedCategory=null;selectedMatch=null;$('match').value='all';tab='equip';render()}if(a==='category'){selectedCategory=id;selectedTeam=null;selectedMatch=null;$('match').value='all';tab='equip';render()}if(a==='compareadd'){comparePlayers=[...new Set([...comparePlayers,id])].slice(0,4);tab='comparar';selectedPlayer=null;render()}if(a==='addpicked'){const v=$('comparePicker')?.value;if(v)comparePlayers=[...new Set([...comparePlayers,v])].slice(0,4);render()}if(a==='compareremove'){comparePlayers=comparePlayers.filter(x=>x!==id);render()}if(a==='clearcompare'){comparePlayers=[];render()}}}
 async function loadClubCatalogLegacy(){
  const t=await db.from('teams').select('id,club_id,season_id,name,category,verification_status,short_name').eq('club_id',selectedAdminClub).order('category').order('name');
  if(t.error)throw t.error;
@@ -152,20 +153,38 @@ async function historyRows(table,columns,key,matchColumn,ids){
  }
 }
 
+async function readPlatformAccess(){
+ const result=await db.rpc('is_platform_superadmin');
+ if(result.error?.code!=='PGRST202')return result.data===true;
+ const fallback=await db.rpc('club_setup_access',{});
+ return fallback.data?.global_admin===true;
+}
+
+async function loadVisibleClubs(){
+ const result=await db.from('clubs').select('id,name,short_name').order('name');
+ if(result.error?.code==='42703')return db.from('clubs').select('id,name').order('name');
+ return result;
+}
+
 async function init(){
+ const {excludedClubs, excludedMatches}=await import('./pilot-visibility.js');
+ const {isIgualadaName}=await import('./pilot-igualada.js');
+ ({applyWorkspaceSkin:paintHistoryClub}=await import('./workspace-skin.js'));
  const {data:{user}}=await db.auth.getUser();
  if(!user){$('status').textContent='Inicia sessió des del Centre de partit per consultar les dades privades.';return;}
  const [memberResponse,adminCheck,clubsResponse]=await Promise.all([
   db.from('pilot_members').select('match_id,role').eq('user_id',user.id),
-  db.rpc('is_platform_superadmin'),
-  db.from('clubs').select('id,name,short_name').order('name')
+  readPlatformAccess(),
+  loadVisibleClubs()
  ]);
  if(memberResponse.error)throw memberResponse.error;
  if(clubsResponse.error)throw clubsResponse.error;
  members=memberResponse.data||[];
- isPlatformAdmin=adminCheck.data===true;
- clubList=clubsResponse.data||[];
- selectedAdminClub=clubList.find(c=>c.short_name==='IHC')?.id||clubList[0]?.id||null;
+ isPlatformAdmin=adminCheck;
+ clubList=(clubsResponse.data||[]).filter(club=>!excludedClubs.has(club.id));
+ selectedAdminClub=clubList.find(c=>c.short_name==='IHC'||isIgualadaName(c.name))?.id||clubList[0]?.id||null;
+ const initialClub=clubList.find(club=>club.id===selectedAdminClub);
+ if(initialClub)paintHistoryClub(initialClub.name);
  if(isPlatformAdmin){
   const adminTab=document.createElement('button');
   adminTab.dataset.tab='admin';
@@ -181,12 +200,19 @@ async function init(){
   historyRows('pilot_players','id,match_id,team,dorsal,full_name,federation_player_id','id','match_id',ids),
   historyRows('pilot_events','id,match_id,event_type,team,player_label,payload,related_event_id,match_second,created_at','id','match_id',ids)
  ]);
+ matches=matches.filter(match=>!excludedMatches.has(match.id));
+ allEvents=allEvents.filter(event=>!excludedMatches.has(event.match_id));
  const operationalCount=matches.length;
  allEvents.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
  active=effectiveRows(allEvents);
  await loadClubCatalog();
  syncFilterMode();
  wire();
+ const requestedTab=location.hash.slice(1);
+ if(['club','equip','resum','partits','jugadors','comparar','auditoria'].includes(requestedTab)){
+  tab=requestedTab;
+  syncFilterMode();
+ }
  const requested=new URLSearchParams(location.search).get('match');
  if(requested&&matches.some(m=>m.id===requested&&(m._officialOnly||hasHistoryMatch(m.id)))){
   selectedMatch=requested;

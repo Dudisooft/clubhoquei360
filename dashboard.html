@@ -12,7 +12,6 @@
  <header>
   <div class="identity">
    <img id="clubCrest" alt="" hidden>
-   <span id="clubCrestPlaceholder" class="crest-placeholder" aria-hidden="true" hidden>—</span>
    <div><strong>ClubHoquei360</strong><span id="clubName"></span></div>
   </div>
   <div class="actions header-tools">
@@ -31,11 +30,9 @@
     <a href="./dashboard.html?vista=convocatories" id="callupLink" aria-label="Convocatòries" title="Convocatòries"><span aria-hidden="true">☷</span><span class="nav-label">Convocatòries</span></a>
     <a href="./partit.html" aria-label="Partit" title="Partit"><span aria-hidden="true">🏑</span><span class="nav-label">Partit</span></a>
     <a href="./historial.html" aria-label="Historial" title="Historial"><span aria-hidden="true">◷</span><span class="nav-label">Historial</span></a>
-    <a href="./en-construccio.html?modul=Equips" aria-label="Equips i jugadors" title="Equips i jugadors"><span aria-hidden="true">♟</span><span class="nav-label">Equips i jugadors</span></a>
-    <a href="./en-construccio.html?modul=Coordinacio" aria-label="Coordinació" title="Coordinació"><span aria-hidden="true">☑</span><span class="nav-label">Coordinació</span></a>
-    <a href="./en-construccio.html?modul=Entrenadors" aria-label="Entrenaments" title="Entrenaments"><span aria-hidden="true">◎</span><span class="nav-label">Entrenaments</span></a>
-    <a href="./en-construccio.html?modul=Tasques" aria-label="Tasques" title="Tasques"><span aria-hidden="true">⚑</span><span class="nav-label">Tasques</span></a>
-    <a href="./en-construccio.html?modul=Documents" aria-label="Documents" title="Documents"><span aria-hidden="true">▤</span><span class="nav-label">Documents</span></a>
+    <a href="./historial.html#club" aria-label="Equips i jugadors" title="Equips i jugadors"><span aria-hidden="true">♟</span><span class="nav-label">Equips i jugadors</span></a>
+    <a href="./historial.html#resum" aria-label="Estadístiques" title="Estadístiques"><span aria-hidden="true">▥</span><span class="nav-label">Estadístiques</span></a>
+    <a href="#tasksPanel" id="tasksLink" aria-label="Tasques" title="Tasques" hidden><span aria-hidden="true">✓</span><span class="nav-label">Tasques</span></a>
     <a href="#clubSetup" id="setupNav" hidden aria-label="Configuració del club" title="Configuració del club"><span aria-hidden="true">⚙</span><span class="nav-label">Configuració del club</span></a>
    </div>
   </nav>
@@ -63,57 +60,7 @@
      </select></label>
      <p id="previewStatus" role="status" hidden>La previsualització mostra només les dades accessibles amb el teu compte.</p>
     </section>
-    <section id="pilotOverview" hidden aria-labelledby="pilotTitle">
-     <div class="club-hero">
-      <div>
-       <p class="eyebrow">Superadministració · Pilot local</p>
-       <h1 id="pilotTitle">Igualada Hoquei Club</h1>
-       <p>Temporada 2026/27 · Inventari federatiu i accés a les convocatòries.</p>
-       <a id="pilotCallups" href="./dashboard.html?vista=convocatories" class="action primary">Obre les convocatòries</a>
-      </div>
-      <img src="./igualada-crest.png" alt="" width="140" height="140">
-     </div>
-     <section id="pilotInventory" class="panel inventory" aria-labelledby="inventoryTitle">
-      <div class="section-heading">
-       <div><h2 id="inventoryTitle">Inscripcions federatives</h2><p id="inventorySummary" role="status">Carregant l’inventari…</p></div>
-       <label>Cerca a l’inventari <input id="inventorySearch" type="search" placeholder="Competició o codi" disabled></label>
-      </div>
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Inscripcions federatives de l’Igualada">
-       <table>
-        <thead><tr><th scope="col">Competició</th><th scope="col">Equip</th><th scope="col">Federació</th><th scope="col">Codi competició</th><th scope="col">Codi equip</th></tr></thead>
-        <tbody id="inventoryRows"></tbody>
-       </table>
-      </div>
-     </section>
-    </section>
     <div class="heading"><h1 id="pageTitle">Pròxims partits</h1><button type="button" id="toggleGuide" aria-pressed="false">ⓘ Mode guiat</button></div>
-    <section id="pilotCallupContext" class="panel callup-context" hidden aria-labelledby="pilotCallupTitle">
-     <h2 id="pilotCallupTitle">Igualada Hoquei Club</h2>
-     <p id="pilotDataStatus" role="status"></p>
-     <a id="pilotSampleLink" class="action" href="./dashboard.html?vista=convocatories&amp;demo=igualada" hidden>Obre la mostra fictícia</a>
-    </section>
-    <section id="pilotCalendar" class="panel" hidden aria-labelledby="calendarTitle">
-     <div class="section-heading">
-      <div><h2 id="calendarTitle">Calendari federatiu de referència</h2><p id="calendarStatus" role="status">Carregant el calendari…</p></div>
-      <label>Competició <select id="calendarCompetition" disabled></select></label>
-     </div>
-     <div class="table-scroll" tabindex="0" role="region" aria-label="Calendari RFEP de l’Igualada">
-      <table>
-       <thead><tr><th scope="col">Data i hora</th><th scope="col">Partit</th><th scope="col">Jornada</th><th scope="col">Pavelló</th></tr></thead>
-       <tbody id="calendarRows"></tbody>
-      </table>
-     </div>
-     <p class="calendar-source"><a id="calendarSource" hidden>Consulta la competició a la RFEP</a></p>
-    </section>
-    <details id="platformCatalog" class="panel" hidden>
-     <summary>Catàleg de clubs</summary>
-     <label>Cerca un club <input id="catalogSearch" type="search"></label>
-     <label>Club <select id="catalogPicker"></select></label>
-     <p id="catalogResults" role="status"></p>
-     <div id="catalogPreview" aria-live="polite"></div>
-     <a id="catalogOpen" class="action primary" hidden>Obre les convocatòries</a>
-    </details>
-    <p id="demoBanner" class="panel" role="status" hidden></p>
     <p id="guide" class="panel" hidden></p>
     <p id="workspaceStatus" role="status"></p>
     <section id="accessPanel" class="panel" hidden aria-labelledby="accessTitle">
@@ -143,6 +90,41 @@
      </details>
      <div id="fixtures" class="cards"></div>
     </div>
+    <section id="pilotOverview" hidden aria-labelledby="pilotTitle">
+     <div class="club-hero">
+      <div>
+       <h2 id="pilotTitle">Igualada Hoquei Club</h2>
+       <p>Temporada 2026/27 · Inventari federatiu i accés a les convocatòries.</p>
+       <a id="pilotCallups" href="./dashboard.html?vista=convocatories" class="action primary">Obre les convocatòries</a>
+      </div>
+      <img src="./igualada-crest.png" alt="" width="140" height="140">
+     </div>
+     <section id="pilotInventory" class="panel inventory" aria-labelledby="inventoryTitle">
+      <div class="section-heading">
+       <div><h2 id="inventoryTitle">Inscripcions federatives</h2><p id="inventorySummary" role="status">Carregant l’inventari…</p></div>
+       <label>Cerca a l’inventari <input id="inventorySearch" type="search" placeholder="Competició o codi" disabled></label>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Inscripcions federatives de l’Igualada">
+       <table>
+        <thead><tr><th scope="col">Competició</th><th scope="col">Equip</th><th scope="col">Federació</th><th scope="col">Codi competició</th><th scope="col">Codi equip</th></tr></thead>
+        <tbody id="inventoryRows"></tbody>
+       </table>
+      </div>
+     </section>
+    </section>
+    <section id="pilotCalendar" class="panel" hidden aria-labelledby="calendarTitle">
+     <div class="section-heading">
+      <div><h2 id="calendarTitle">Calendari federatiu de referència</h2><p id="calendarStatus" role="status">Carregant el calendari…</p></div>
+      <label>Competició <select id="calendarCompetition" disabled></select></label>
+     </div>
+     <div class="table-scroll" tabindex="0" role="region" aria-label="Calendari RFEP de l’Igualada">
+      <table>
+       <thead><tr><th scope="col">Data i hora</th><th scope="col">Partit</th><th scope="col">Jornada</th><th scope="col">Pavelló</th></tr></thead>
+       <tbody id="calendarRows"></tbody>
+      </table>
+     </div>
+     <p class="calendar-source"><a id="calendarSource" hidden>Consulta la competició a la RFEP</a></p>
+    </section>
     <section id="detail" hidden></section>
     <details id="clubSetup" class="panel" hidden>
      <summary>Configuració del club i importació CSV</summary>

@@ -4,20 +4,20 @@
  let theme = 'dark';
  try {
   if (localStorage.getItem(key) === 'light') theme = 'light';
- } catch {
-  // The selector still works when storage is disabled.
+ } catch {}
+ function setTheme(value) {
+  theme = value;
+  root.dataset.theme = value;
+  try { localStorage.setItem(key, value); } catch {}
  }
  root.dataset.theme = theme;
  document.addEventListener('DOMContentLoaded', () => {
   const picker = document.getElementById('themePicker');
-  picker.value = theme;
-  picker.addEventListener('change', () => {
-   root.dataset.theme = picker.value;
-   try {
-    localStorage.setItem(key, picker.value);
-   } catch {
-    // Keep the selected theme for this page.
-   }
-  });
+  if (picker) {
+   picker.value = theme;
+   picker.addEventListener('change', () => setTheme(picker.value));
+  }
+  const toggle = document.getElementById('theme');
+  if (toggle) toggle.addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
  });
 })();

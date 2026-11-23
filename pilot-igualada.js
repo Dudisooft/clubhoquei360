@@ -1,7 +1,4 @@
-import {clubDemos} from './club-skins.js';
-
 export const isIgualadaPilot = document.documentElement.dataset.pilot === 'igualada';
-export const igualada = clubDemos.igualada;
 const $ = id => document.getElementById(id);
 const normalized = value => String(value ?? '').normalize('NFD')
  .replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
@@ -9,15 +6,6 @@ const localDate = value => new Intl.DateTimeFormat('ca-ES', {dateStyle:'short',t
  .format(new Date(value));
 
 export const isIgualadaName = name => ['igualada hc', 'igualada hoquei club'].includes(normalized(name));
-
-export function pilotScope(access, fixtures, demo) {
- const ids = new Set([
-  ...(access?.clubs || []).filter(c => isIgualadaName(c.name)).map(c => c.id),
-  ...[...(access?.teams || []), ...fixtures].filter(row => isIgualadaName(row.club_name)).map(row => row.club_id)
- ].filter(id => id && id !== igualada.pilotClubId));
- if (demo || (!access?.global_admin && !ids.size)) return new Set([igualada.pilotClubId]);
- return ids;
-}
 
 function renderRows(id, rows, headerColumn) {
  $(id).replaceChildren(...rows.map(row => {

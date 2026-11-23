@@ -4,7 +4,9 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { secrets, sql, work } from './staging-runtime.mjs';
 
-const base = 'http://127.0.0.1:56380';
+const port = process.env.CH360_PILOT_WEB_PORT ?? '56380';
+if (!/^\d{4,5}$/.test(port) || Number(port) > 65535) throw Error('Port local invàlid');
+const base = 'http://127.0.0.1:' + port;
 const readState = name => JSON.parse(fs.readFileSync(path.join(work, name), 'utf8'));
 const accounts = readState('accounts-private.json');
 const fixture = readState('fixture-public.json');

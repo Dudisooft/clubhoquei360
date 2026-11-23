@@ -1,3 +1,4 @@
+import { excludedCompetitions, excludedMatches, excludePilotClub } from './pilot-visibility.js';
 import {db} from './app-client.js';
 import {readModeAccess} from './match-mode-access.js';
 async function allRows(db,table){const rows=[];for(let start=0;;start+=500){const key=table==='federation_match_sources'?'match_id':table==='federation_match_teams'?'match_id':'id';let q=db.from(table).select('*').order(key);if(table==='federation_match_teams')q=q.order('entry_id');const r=await q.range(start,start+499);if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)return rows;}}
@@ -50,17 +51,24 @@ $('reportSearch').onsubmit=event=>{
  }
 };
 ids.forEach((id,i)=>$(id).onchange=()=>changed(i));$('navigationMode').onchange=draw;ids.forEach(id=>set(id,[]));
-(async()=>{const auth=await db.auth.getUser();if(auth.error&&auth.error.name!=='AuthSessionMissingError')throw auth.error;if(!auth.data.user){$('selectionStatus').textContent='Inicia sessió al Dashboard per consultar el catàleg del club.';return;}void showTemporaryMatches().catch(()=>{});const tables={seasons:'seasons',competitions:'federation_competitions',teams:'teams',groups:'federation_groups',entries:'federation_team_entries',fixtures:'federation_matches',links:'federation_match_teams',matches:'pilot_matches',sources:'federation_match_sources',contexts:'basic_match_contexts'};const results=await Promise.all(Object.entries(tables).map(async([key,table])=>[key,await allRows(db,table)]));data=Object.fromEntries(results);rows=navigationRows(data);set('season',data.seasons.map(s=>[s.id,s.label]));draw();if(!data.seasons.length){$('selectionStatus').textContent='La sessió és activa. El catàleg no retorna cap temporada accessible per a aquest compte.';$('calendar').textContent='Cap temporada accessible.';return;}$('reportCode').disabled=false;$('findReport').disabled=false;})().catch(e=>$('selectionStatus').textContent='No s’ha carregat el selector: '+e.message);
+(async()=>{const auth=await db.auth.getUser();if(auth.error&&auth.error.name!=='AuthSessionMissingError')throw auth.error;if(!auth.data.user){$('selectionStatus').textContent='Inicia sessió al Dashboard per consultar el catàleg del club.';return;}void showTemporaryMatches().catch(()=>{});const tables={seasons:'seasons',competitions:'federation_competitions',teams:'teams',groups:'federation_groups',entries:'federation_team_entries',fixtures:'federation_matches',links:'federation_match_teams',matches:'pilot_matches',sources:'federation_match_sources',contexts:'basic_match_contexts'};const results=await Promise.all(Object.entries(tables).map(async([key,table])=>[key,await allRows(db,table)]));data=Object.fromEntries(results);
+data.teams=data.teams.filter(excludePilotClub);
+data.seasons=data.seasons.filter(excludePilotClub);
+data.competitions=data.competitions.filter(competition=>!excludedCompetitions.has(competition.id));
+data.matches=data.matches.filter(match=>!excludedMatches.has(match.id));
+rows=navigationRows(data);set('season',data.seasons.map(s=>[s.id,s.label]));draw();if(!data.seasons.length){$('selectionStatus').textContent='La sessió és activa. El catàleg no retorna cap temporada accessible per a aquest compte.';$('calendar').textContent='Cap temporada accessible.';return;}$('reportCode').disabled=false;$('findReport').disabled=false;})().catch(e=>$('selectionStatus').textContent='No s’ha carregat el selector: '+e.message);
 
 
 async function showTemporaryMatches(){
  const result=await db.rpc('match_temporary_list',{p_match:null});
- if(result.error||!Array.isArray(result.data)||result.data.length===0)return;
+ if(result.error||!Array.isArray(result.data))return;
+ const grants=result.data.filter(grant=>!excludedMatches.has(grant.match_id));
+ if(!grants.length)return;
  const section=document.createElement('section');
  section.className='panel';section.id='temporaryMatches';
  const title=document.createElement('h2');
  title.textContent='Partits amb accés temporal';section.append(title);
- for(const grant of result.data){
+ for(const grant of grants){
   const row=document.createElement('p');
   row.textContent=grant.match_title+' · '+grant.status+' · caduca '+new Date(grant.expires_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'});
   if(grant.status==='active'){

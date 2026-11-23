@@ -1,34 +1,5 @@
-:root {
- color-scheme: dark;
- font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
- --page: #0c111b;
- --surface: #131c2b;
- --raised: #1b273a;
- --line: #2b3a51;
- --text: #edf2fb;
- --muted: #aebbd0;
- --link: #afccff;
- --focus: #eab969;
- --positive: #a3ead2;
- --caution: #ffda92;
- --brand: #194b9b;
- --club-header: #112f64;
- color: var(--text);
- background: var(--page);
-}
-:root[data-theme="light"] {
- color-scheme: light;
- --page: #edf2f8;
- --surface: #fff;
- --raised: #eef3fb;
- --line: #cbd6e6;
- --text: #182841;
- --muted: #506078;
- --link: var(--club-link, #18437d);
- --focus: #9c5400;
- --positive: #185b45;
- --caution: #79470a;
-}
+@import url("./club-theme.css");
+
 * { box-sizing: border-box; }
 body { margin: 0; }
 [hidden] { display: none !important; }
@@ -45,8 +16,7 @@ header::before {
 .identity span, label, label input { display: block; }
 .identity span, .match-date, .fixture-team, .section-heading p, #authState, .roster-option small { color: var(--muted); }
 img { object-fit: contain; }
-.identity img, .crest-placeholder { width: 42px; height: 42px; background: white; border-radius: 9px; padding: 4px; }
-.identity .crest-placeholder { display: grid; place-items: center; color: #344054; }
+.identity img { width: 42px; height: 42px; background: white; border-radius: 9px; padding: 4px; }
 label { font-weight: 600; }
 .header-tools { min-width: 0; }
 .header-tools label { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -166,10 +136,6 @@ summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
 #callupWorkflow input[type=checkbox] { width: 18px; height: 18px; min-height: 0; flex: none; }
 #callupWorkflow textarea { min-height: 240px; }
 #callupWorkflow button, #callupWorkflow a { margin: 6px 6px 6px 0; }
-#demoBanner { border-inline-start: 5px solid var(--brand); }
-#catalogSearch, #catalogPicker { display: block; margin-bottom: 8px; }
-nav a[href*="en-construccio"], [data-pilot] #authOpenMatch,
-[data-pilot] #navLinks a:not([id]), #pilotOverview:not([hidden]) ~ :is(.heading, #guide, #accessPanel, #overview) { display: none; }
 @media (max-width: 720px) {
  .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); }
  nav { border-right: 0; border-bottom: 1px solid var(--line); display: flex; gap: 4px; padding: 6px 10px; }

@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { root, secrets, sql, work } from './staging-runtime.mjs';
-
-import { clubDemos } from '../club-skins.js';
+import { root, secrets, work } from './staging-runtime.mjs';
 
 const webPort = Number(process.env.CH360_PILOT_WEB_PORT ?? 56380);
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'docs/ihc-inventory-2026-27.json'), 'utf8'));
@@ -17,13 +15,19 @@ const publicSources = new Map([
   ['/pilot/igualada-calendar', calendar]
 ]);
 
+const fixturePath = path.join(work, 'fixture-public.json');
+const fixture = process.env.CH360_PILOT_SHOW_TEST_DATA !== '1' && fs.existsSync(fixturePath)
+  ? JSON.parse(fs.readFileSync(fixturePath, 'utf8')) : null;
 const files = new Map();
 for (const name of fs.readdirSync(root).filter(name => /\.(html|js|css)$/.test(name))) {
   let source = fs.readFileSync(path.join(root, name), 'utf8');
   const client = 'window.supabase.createClient(window.location.origin,' + JSON.stringify(secrets.anonKey) +
     ',{auth:{storageKey:"ch360-wsl-pilot-auth",detectSessionInUrl:false}})';
+  if (name === 'pilot-test-ids.js' && fixture) source = 'export default ' + JSON.stringify({
+    clubs: [fixture.club, fixture.foreign], matches: [...fixture.matches, fixture.future], competitions: fixture.comps
+  });
   if (name === 'app-client.js') source = 'export const db=' + client + ';';
-  if (name === 'dashboard.html') source = source.replace('<html lang="ca">', '<html lang="ca" data-pilot="igualada">');
+  if (name.endsWith('.html')) source = source.replace('<html lang="ca">', '<html lang="ca" data-pilot="igualada">');
   if (name === 'historial.js') source = source.replace(/^const db=supabase\.createClient\([^\n]+$/m, 'const db=' + client + ';');
   source = source.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js[^"'\s<]*/g, '/vendor/supabase.js');
   if (/https?:\/\/[^\s"']+\.supabase\.co\b/i.test(source)) throw Error('Hosted Supabase endpoint in ' + name);
@@ -36,42 +40,6 @@ files.set('/vendor/supabase.js', fs.readFileSync(path.join(root, 'node_modules/@
 const authRoutes = new Set(['POST /auth/v1/token', 'GET /auth/v1/user', 'POST /auth/v1/logout']);
 const contentTypes = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
 
-// The preview includes only the original synthetic fixture IDs and safe display fields.
-const seed = JSON.parse(fs.readFileSync(path.join(work, 'fixture-public.json'), 'utf8'));
-const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const uuidList = ids => ids.map(id => {
-  if (!uuid.test(id)) throw Error('Invalid synthetic fixture identifier');
-  return "'" + id + "'::uuid";
-}).join(',');
-const demoFixtures = JSON.parse(sql(`
-  select coalesce(json_agg(f order by f.starts_at,f.fixture_id),'[]') from (
-    select fixture_id, team_id, club_id, team_name, home_team, away_team, starts_at
-    from app_private.callup_fixtures
-    where fixture_id in (${uuidList([...seed.matches, seed.future])})
-      and team_id in (${uuidList(seed.teams)})
-      and club_id in (${uuidList([seed.club, seed.foreign])})
-  ) f`));
-
-async function serveDemoFixtures(req, res, demoId) {
-  const authorization = req.headers.authorization;
-  if (!authorization) return res.writeHead(401).end();
-  try {
-    const role = await fetch(secrets.apiUrl + '/rest/v1/rpc/club_setup_access', {
-      method: 'POST',
-      headers: { authorization, apikey: secrets.anonKey, 'content-type': 'application/json' },
-      body: '{}',
-      signal: AbortSignal.timeout(10000)
-    });
-    if (!role.ok || (await role.json())?.global_admin !== true) return res.writeHead(403).end();
-    const clubId = demoId === 'igualada' && clubDemos.igualada.pilotClubId;
-    if (!clubId) return res.writeHead(404).end();
-    const fixtures = demoFixtures.filter(fixture => fixture.club_id === clubId);
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(fixtures));
-  } catch {
-    res.writeHead(502).end();
-  }
-}
-
 function serve(req, res) {
   const request = new URL(req.url, 'http://127.0.0.1:' + webPort);
   const route = request.pathname;
@@ -79,10 +47,6 @@ function serve(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (publicSources.has(route) && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(publicSources.get(route));
-    return;
-  }
-  if (route === '/pilot/demo-fixtures' && req.method === 'GET') {
-    void serveDemoFixtures(req, res, request.searchParams.get('club'));
     return;
   }
   if (authRoutes.has(req.method + ' ' + route) ||

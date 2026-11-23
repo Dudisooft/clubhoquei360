@@ -1,0 +1,31 @@
+:root {
+ color-scheme: dark;
+ font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+ --page: #0c111b;
+ --surface: #131c2b;
+ --raised: #1b273a;
+ --line: #2b3a51;
+ --text: #edf2fb;
+ --muted: #aebbd0;
+ --link: #afccff;
+ --focus: #eab969;
+ --positive: #a3ead2;
+ --caution: #ffda92;
+ --brand: #194b9b;
+ --club-header: #112f64;
+ color: var(--text);
+ background: var(--page);
+}
+:root[data-theme="light"] {
+ color-scheme: light;
+ --page: #edf2f8;
+ --surface: #fff;
+ --raised: #eef3fb;
+ --line: #cbd6e6;
+ --text: #182841;
+ --muted: #506078;
+ --link: var(--club-link, #18437d);
+ --focus: #9c5400;
+ --positive: #185b45;
+ --caution: #79470a;
+}
