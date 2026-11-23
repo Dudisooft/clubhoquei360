@@ -40,7 +40,7 @@ Aquesta ordre només inicia el servidor local de presentació. No executa el pro
 ## Verificació
 
 - Node i PostgreSQL de proves: 340 proves superades.
-- Chrome: 112 regressions de la passada inicial i les 7 que fallaven pel valor nul del tema superades en reexecutar-les després de la correcció.
+- Chrome: 112 regressions de la passada inicial i les 7 que fallaven pel valor nul del tema superades en reexecutar-les després de la correcció. La darrera passada dirigida de convocatòries i navegació ha superat 24 proves.
 - `node scripts/verify-ihc-integrated.mjs`: Chrome amb GoTrue i PostgREST de 56382, cinc rols del banc, verificació de l’inventari i del calendari, l’accés a l’historial i al selector, els temes entre pàgines i el disseny de 390 px.
 - `scripts/wsl-pilot-smoke.mjs` contra 56382: reforç, proposta, publicació i recepció amb comptes de prova, denegacions entre rols i clubs i neteja del partit temporal.
 - Compilació estàtica i verificació de sintaxi, identificadors i enllaços relatius.

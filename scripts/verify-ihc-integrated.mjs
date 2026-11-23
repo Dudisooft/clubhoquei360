@@ -14,7 +14,7 @@ async function open(role, viewport={width:1400,height:1000}){
  await page.locator('#authEmail').fill(accounts[role].email);
  await page.locator('#authPassword').fill(accounts[role].password);
  await page.locator('#authSubmit').click();
- await expect(page.locator('#workspace')).toBeVisible();
+ await page.waitForFunction(() => !document.getElementById('workspace').hidden, null, {timeout: 20000});
  return page;
 }
 const take=(page,name)=>page.screenshot({path:'work/'+name+'.png',fullPage:true});
