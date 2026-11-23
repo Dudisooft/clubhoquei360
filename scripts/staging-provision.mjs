@@ -14,8 +14,8 @@ sql(`create or replace function auth.uid() returns uuid language sql stable as $
 const exists=sql("select to_regclass('app_private.staging_identity') is not null");
 if(exists!=='t'){
  const baseline=fs.readFileSync(path.join(root,'tests/staging/baseline.sql'),'utf8'),policies=fs.readFileSync(path.join(root,'tests/staging/policies.sql'),'utf8');
- const files=fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>f.endsWith('.sql')).sort();
- sql(`begin;set ch360.staging_project='${LOCAL_PROJECT}';`+baseline+policies+files.map(f=>fs.readFileSync(path.join(root,'supabase/migrations',f),'utf8')).join('\n')+`\ncreate table app_private.staging_identity(project_id text primary key);insert into app_private.staging_identity values('${LOCAL_PROJECT}');commit;`);
+ const files=fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>f.endsWith('.sql') && (!process.env.CH360_PILOT_SYNTHETIC || !/^(20261028191801|20261030142034|20261030142117|20261030142337)_/.test(f))).sort();
+ sql(`begin;set ch360.staging_project='${LOCAL_PROJECT}';`+baseline+(process.env.CH360_PILOT_SYNTHETIC ? 'create table public.federation_match_lineups(id uuid primary key default gen_random_uuid(),match_id uuid,side text,player_id uuid,display_name text,shirt_number text);' : '')+policies+files.map(f=>fs.readFileSync(path.join(root,'supabase/migrations',f),'utf8')).join('\n')+`\ncreate table app_private.staging_identity(project_id text primary key);insert into app_private.staging_identity values('${LOCAL_PROJECT}');commit;`);
  fs.writeFileSync(path.join(work,'migrations-applied.json'),JSON.stringify(files.map(f=>({name:f,sha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'supabase/migrations',f))).digest('hex')})),null,2));
 }
 if(sql('select project_id from app_private.staging_identity')!==LOCAL_PROJECT)throw Error('Database staging identity mismatch.');
