@@ -1,3 +1,4 @@
+import {preparationDraft} from './preparation-draft.js';
 import {activateCatalogue,readModeAccess} from './match-mode-access.js';
 import {profileLink} from './profile-links.js';
 import {db} from './app-client.js';
@@ -15,6 +16,7 @@ let practiceId=requestedPractice,catalogueId=requestedPractice||new URLSearchPar
 let restrictedSides=[],rivalSides=[],reportRow=null,rivalEdit=null;
 let publishedCallups=[],callupParticipants=new Map();
 let uid,match,store,source,fixture,players=[],role=null,busy=false,advancedFinished=false;
+const playerDraft=preparationDraft(db,'base');
 let activeSide='home',preparing=true,draft=new Set(),sheet=null,flash='',rosterNotice='';
 const expandedReinforcements=new Set();
 const isReinforcement=p=>!!p.reinforcement||p.selection_basis==='unverified_reinforcement'||String(p.origin||'').startsWith('Possible reforç');
@@ -50,6 +52,10 @@ $('publishedCallupPlayers').onclick=event=>{
  render();
 };
 
+function preparationOpen(){
+ return !advancedFinished&&!state().finished&&!state().active.some(row=>
+  row.payload?.details?.origin==='basic'&&['gol','groga','blava','vermella'].includes(row.payload.kind));
+}
 function renderPreparation(){
  $('rosterNotice').textContent=rosterNotice+(needsRosterReview()?' Convocatòria desada preservada: hi ha participants sense evidència actual suficient; revisa’ls sense perdre les incidències.':'');
  const selected=state().playerRecords;
@@ -65,6 +71,7 @@ function renderPreparation(){
  }).join('');
  $('cancelPreparation').hidden=!state().confirmed;
  $('cancelPreparation').disabled=busy;
+ $('saveRosterDraft').disabled=busy||!editable()||!preparationOpen();
 }
 function renderPlayers(){
  const s=state(),events=s.events;
@@ -200,13 +207,24 @@ async function metadata(){
  players=await loadClubCallups(catalogueId||match,sourceRoster(enriched.players,nextSource));
  source=nextSource;fixture=nextFixture;advancedFinished=nextFinished;rosterNotice=enriched.notice;federationText();
 }
+async function restorePlayerDraft(){
+ playerDraft.reset();
+ const saved=state();
+ let stored=null;
+ if(role==='operator'&&preparationOpen()){
+  try{stored=await playerDraft.open(match);}catch(e){flash=e.message;}
+ }
+ const admissible=new Set([...saved.participants,...rosterPlayers().filter(p=>p.selectable).map(p=>p.id)]);
+ draft=new Set((stored??saved.participants).filter(id=>admissible.has(id)));
+ preparing=stored!==null||!saved.confirmed;
+}
 async function open(id){
  if(store?.pending.length)throw Error('Desa les anotacions pendents abans de canviar de partit.');
  match=id;role=null;store=null;source=null;players=[];publishedCallups=[];callupParticipants.clear();catalogueId=null;practiceId=null;activationNeeded=false;legacyRows=[];render();
  const context=await db.from('basic_match_contexts').select('*').eq('pilot_match_id',id).maybeSingle();if(context.data){catalogueId=context.data.catalogue_match_id;practiceId=context.data.practice?catalogueId:null;}
  const member=await db.from('pilot_members').select('role').eq('match_id',match).eq('user_id',uid).maybeSingle();if(member.error)throw member.error;role=member.data?.role||null;
  await metadata();const next=new BasicStore(db,localStorage,render);await next.open(match,uid);store=next;
- draft=new Set(state().participants);preparing=!state().confirmed;activeSide='home';expandedReinforcements.clear();
+ await restorePlayerDraft();activeSide='home';expandedReinforcements.clear();
  history.replaceState(null,'','?match='+encodeURIComponent(id));render();
 }
 async function openCatalogue(id,training){
@@ -222,7 +240,7 @@ async function openCatalogue(id,training){
  if(!access.activate_base)activationNeeded=false;
  if(context.data){const next=new BasicStore(db,localStorage,render);await next.open(match,uid);store=next;}
  if(training){const legacy=new PracticeStore(localStorage);await legacy.open(id,uid);legacyRows=legacy.all();}
- draft=new Set(state().participants);preparing=!state().confirmed;activeSide='home';expandedReinforcements.clear();
+ await restorePlayerDraft();activeSide='home';expandedReinforcements.clear();
  if(!window.basicAvailableMatches?.has(id))$('match').innerHTML=`<option value="${esc(id)}">${esc(teamName('home'))} – ${esc(teamName('away'))}</option>`;
  $('fixtureNotice').textContent=(training?'PROVA COMPARTIDA · Incidències separades de l’històric. ':'Partit real del catàleg. ')+(context.error?'La persistència de catàleg necessita instal·lar la migració del Mode Base.':'Activa el registre si encara no té context operatiu.');
  history.replaceState(null,'','?'+(training?'practice':'catalogue')+'='+encodeURIComponent(id));
@@ -238,9 +256,14 @@ function actionRow(kind,team,actor=null,details={}){
  const player=actor?recordFor(actor):null;
  return makeRow({match,uid,kind,side:team,actor,details:{...details,...(player?{player_snapshot:snapshot(player)}:{})}});
 }
+async function saveRosterDraft(){
+ if(!editable())throw Error('No tens permís per desar la selecció.');
+ await playerDraft.save([...draft]);
+ flash='Provisional desat. Encara pendent de confirmar.';
+}
 async function confirmRosters(){
  if(!editable())throw Error('No tens permís per confirmar les convocatòries.');
- if(state().confirmed&&draft.size===state().participants.length&&state().participants.every(id=>draft.has(id))){preparing=false;flash='Convocatòria desada conservada sense canvis';return;}
+ if(state().confirmed&&draft.size===state().participants.length&&state().participants.every(id=>draft.has(id))){preparing=false;flash='Participants desats conservats sense canvis';if(preparationOpen())await playerDraft.save(null);return;}
  const current=rosterPlayers();
  const pool=[...current,...state().playerRecords.filter(p=>!current.some(x=>x.id===p.id))];
  const selected=pool.filter(p=>draft.has(p.id));
@@ -257,7 +280,8 @@ async function confirmRosters(){
  players=players.map(p=>newIds.get(p.id)||p);
  const records=converted.map(snapshot);
  await addBatch([actionRow('basic_participants','none',null,{ids:records.map(p=>p.id),players:records})]);
- draft=new Set(records.map(p=>p.id));preparing=false;flash='Convocatòries confirmades';
+ draft=new Set(records.map(p=>p.id));preparing=false;flash='Participants confirmats';
+ if(preparationOpen())try{await playerDraft.open(match);}catch(e){flash+=' · '+e.message;}
 }
 function closeSheet(){if($('actionSheet').open)$('actionSheet').close();sheet=null;}
 function openSheet({actor=null,team=activeSide,bench=false,eventId=null}={}){
@@ -351,6 +375,7 @@ $('rosterGrid').addEventListener('change',e=>{if(e.target.matches('[data-player]
 }});
 $('activateContext').onclick=()=>action(activateContext);
 $('exportLegacy').onclick=()=>{const blob=new Blob([JSON.stringify({catalogue_match_id:catalogueId,origin:'legacy-device-practice',events:legacyRows},null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='clubhoquei360-prova-local-anterior.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);};
+$('saveRosterDraft').onclick=()=>action(saveRosterDraft);
 $('confirmRosters').onclick=()=>action(confirmRosters);
 $('editRosters').onclick=()=>{if(!editable())return;draft=new Set(state().participants);preparing=true;render();$('preparation').scrollIntoView({block:'start'});};
 $('cancelPreparation').onclick=()=>{draft=new Set(state().participants);preparing=false;render();};

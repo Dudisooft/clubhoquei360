@@ -8,9 +8,9 @@ const $=id=>document.getElementById(id),params=new URLSearchParams(location.sear
 let access,fixture;
 const href=id=>operativeMatchHref(id,mode,fixture);
 (async()=>{
- if(!['base','advanced'].includes(mode))throw Error('Selecciona explícitament el mode des del Centre de partit.');
+ if(mode&&!['base','advanced'].includes(mode))throw Error('Mode de partit desconegut.');
  const auth=await db.auth.getUser();if(auth.error)throw auth.error;if(!auth.data.user)throw Error('Inicia sessió al Dashboard.');
- access=await readModeAccess(db,{catalogue});if(!modeAllowed(access,mode))throw Error(access.read?'Aquest mode no està autoritzat per a la categoria i el teu rol.':'No tens accés al partit sol·licitat.');
+ access=await readModeAccess(db,{catalogue});if(mode&&!modeAllowed(access,mode))throw Error(access.read?'Aquest mode no està autoritzat per a la categoria i el teu rol.':'No tens accés al partit sol·licitat.');
  const r=await db.from('federation_matches').select('*').eq('id',catalogue).maybeSingle();if(r.error)throw r.error;if(!r.data)throw Error('El partit no és accessible.');
  const f=r.data;fixture=f;mountOfficialPreview({db,root:document.querySelector('main'),getCatalogue:()=>catalogue});readLineupSummary(db,f).then(summary=>{$('lineupStatus').textContent=summary.text;});$('fixtureTitle').textContent=f.home_team+' – '+f.away_team;
  const relation=await db.from('federation_match_teams').select('side,federation_team_entries(club_team_id)').eq('match_id',catalogue);
@@ -21,10 +21,27 @@ const href=id=>operativeMatchHref(id,mode,fixture);
   };
   $('fixtureTitle').innerHTML=titleSide('home')+' <span aria-hidden="true">–</span> '+titleSide('away');
  }
- $('fixtureDetails').textContent=(f.federation_start_at?new Date(f.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Data pendent')+' · Mode '+(mode==='base'?'Base':'Avançat')+' · '+(f.home_score!=null&&f.away_score!=null?'Resultat publicat '+f.home_score+'–'+f.away_score:Date.parse(f.federation_start_at)>Date.now()?'Partit futur':'Sense resultat publicat / estat en curs no acreditat');
+ $('fixtureDetails').textContent=(f.federation_start_at?new Date(f.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Data pendent')+(mode?' · Mode '+(mode==='base'?'Base':'Avançat'):'')+' · '+(f.home_score!=null&&f.away_score!=null?'Resultat publicat '+f.home_score+'–'+f.away_score:Date.parse(f.federation_start_at)>Date.now()?'Partit futur':'Sense resultat publicat / estat en curs no acreditat');
  $('previewStatus').textContent=access.operational?'El partit té context operatiu. La consulta no el modifica.':'Calendari federatiu disponible. Encara no hi ha context operatiu; el fet de ser futur no impedeix consultar-lo.';
- if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('openExisting').href=href(access.operational);$('openExisting').hidden=false;}
- if(access['activate_'+mode]){if(access.finalized){$('activateMatch').textContent='Inicia una anàlisi separada del partit finalitzat';$('activationNote').textContent='Acció explícita: prepara un context separat per preservar l’acta finalitzada.';}else if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('activateMatch').hidden=true;return;}else if(access.operational&&mode==='advanced'&&access.advanced_context_ready===false){$('activateMatch').textContent='Prepara el context del Mode Avançat';$('activationNote').textContent='Completa explícitament el context existent; les convocatòries i incidències es conserven.';}else $('activationNote').textContent='L’activació comprova els permisos al servidor i reutilitza el context existent. No importa jugadors ni crea incidències.';$('activateMatch').hidden=false;}
+ if(!mode){
+  const modes=$('preparationModes');
+  for(const name of ['base','advanced']){
+   if(!modeAllowed(access,name))continue;
+   const action=document.createElement('a');
+   action.className='primary';
+   action.href='./partit-consulta.html?'+new URLSearchParams({catalogue,mode:name});
+   action.textContent='Mode '+(name==='base'?'Base':'Avançat');
+   modes.append(action,' ');
+  }
+  modes.hidden=!modes.children.length;
+  $('activationNote').textContent='Obrir la fitxa no inicia el partit ni el cronòmetre.';
+  return;
+ }
+ if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('openExisting').textContent='Obre el Mode '+(mode==='base'?'Base':'Avançat');$('openExisting').href=href(access.operational);$('openExisting').hidden=false;}
+ if(access['activate_'+mode]){if(access.finalized){$('activateMatch').textContent='Inicia una anàlisi separada del partit finalitzat';$('activationNote').textContent='Acció explícita: prepara un context separat per preservar l’acta finalitzada.';}else if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('activateMatch').hidden=true;return;}else if(access.operational&&mode==='advanced'&&access.advanced_context_ready===false){$('activateMatch').textContent='Prepara el context del Mode Avançat';$('activationNote').textContent='Completa explícitament el context existent; les convocatòries i incidències es conserven.';}else {
+  $('activateMatch').textContent='Prepara el partit · Mode '+(mode==='base'?'Base':'Avançat');
+  $('activationNote').textContent='Obre un registre de preparació compartit. El partit i el cronòmetre continuen aturats.';
+ }$('activateMatch').hidden=false;}
  else if(access.activation_requires_date)$('activationNote').textContent='Consulta disponible. Es podrà activar quan es publiqui la data del partit.';
  else $('activationNote').textContent='Consulta disponible. L’activació necessita una assignació operativa autoritzada; no es concedeixen permisos en obrir aquesta pantalla.';
 })().catch(e=>{$('previewStatus').textContent=e.message;$('activateMatch').hidden=true;$('openExisting').hidden=true;});

@@ -63,7 +63,7 @@ function renderWorkspaceCalendar(){
  const rows=calendarRows.filter(f=>(!club||competitions.get(f.competition)?.club_id===club)&&(!team||f.teams.includes(team)));
  root.innerHTML=matchCards(rows.map(fixture=>catalogueCard({fixture,competition:competitions.get(fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},matchCatalogue.entries,
-  './partit.html?'+new URLSearchParams({fixture:fixture.id}))),{id:'home',state:dashboardCards});
+  './partit-consulta.html?'+new URLSearchParams({catalogue:fixture.id}))),{id:'home',state:dashboardCards});
 }
 $('workspaceCalendar').onclick=event=>{
  if(handleMatchCards(event.target,'home',dashboardCards))renderWorkspaceCalendar();

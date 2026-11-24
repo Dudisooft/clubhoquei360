@@ -21,7 +21,7 @@ function drawCalendar() {
  const list=rows.filter(row=>(!selected.season||row.season===selected.season)&&
   (!selected.competition||row.competition===selected.competition)&&(!selected.team||row.teams.includes(selected.team)));
  const cards=list.map(fixture=>catalogueCard({fixture,competition:data?.competitions.find(c=>c.id===fixture.competition),
-  homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},data?.entries||[]));
+  homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},data?.entries||[],'./partit-consulta.html?'+new URLSearchParams({catalogue:fixture.id})));
  $('calendar').innerHTML=matchCards(cards,{id:'selector',state:calendarState});
 }
 function draw(){const list=teamFixtures(),row=list.find(r=>r.id===$('fixture').value),mode=$('navigationMode'),video=mode.querySelector('[value=video]');

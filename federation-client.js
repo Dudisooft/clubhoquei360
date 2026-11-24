@@ -26,6 +26,12 @@ import {syncFederation,federationSyncMessage} from './basic-store.js?v=federatio
  const identity=document.createElement('p');identity.id='selectedMatchIdentity';status.before(identity);
  const rosterRoot=document.createElement('div');rosterRoot.className='roster-preparation';rosterRoot.id='rosterPreparation';rosterRoot.hidden=true;$('starterGrid').before(rosterRoot);
  const roster=mountRoster({db,root:rosterRoot,getState:()=>s,getRevision:()=>revision,onChange:()=>controls(),onSaved:async()=>{loading=true;try{await refreshState();await refreshEvents();await loadFederation();await openAnalysis();}finally{loading=false;render();}}});
+ const saveStarterDraft=document.createElement('button');
+ saveStarterDraft.id='saveStarterDraft';
+ saveStarterDraft.textContent='Desa el cinc provisional';
+ saveStarterDraft.type='button';
+ saveStarterDraft.onclick=()=>roster.saveDraft();
+ $('confirmStarters').before(saveStarterDraft);
  const officialReady=()=>!!source&&(!isCalendarOnlySource(source)||(roster.prepared&&s.startersConfirmed));
  $('openTeamRecording').onclick=()=>{if(loading||!analysis.canOpenTeamRecorder)return;$('profile').value='stats';$('profile').onchange();analysis.showTeamRecorder(requestedAnalysisMode||'live');$('statsRoot').scrollIntoView({block:'start'});};
  function matchLocation(){const params=new URLSearchParams({match});if($('profile').value==='stats')params.set('view','stats');if(requestedAnalysisMode)params.set('analysis',requestedAnalysisMode);if(requestedVideo&&match===entryMatch)params.set('video',requestedVideo);return '?'+params;}
@@ -62,6 +68,11 @@ s.running=false;s.timeoutRunning=false;last=performance.now();}
   for(const id of ['play','half'])if($(id))$(id).disabled=!play||!s.startersConfirmed;
   const ready=['home','away'].every(side=>{const list=s.starterSelections[side].map(person);return list.length===5&&list.filter(p=>p?.goalie).length===1;});
   $('confirmStarters').disabled=!prepare||!ready||s.matchStarted;
+  const draftButton=$('saveStarterDraft');
+  if(draftButton){
+   draftButton.hidden=!roster.available;
+   draftButton.disabled=!prepare||s.matchStarted||s.sec>0||s.startersConfirmed;
+  }
   document.querySelectorAll('[data-starter]').forEach(el=>el.disabled=!prepare||s.matchStarted);
   for(const side of ['home','away']){const cap=side==='home'?'Home':'Away';$('timeout'+cap).disabled=!play||!s.startersConfirmed||s.timeoutsUsed[side][s.half]>=timeoutLimit();$('timeoutMinus'+cap).disabled=!play||!s.startersConfirmed||s.timeoutsUsed[side][s.half]<=0;}
   document.querySelectorAll('[data-goal-team]').forEach(b=>b.disabled=!play);
@@ -123,7 +134,7 @@ s.running=false;s.timeoutRunning=false;last=performance.now();}
   teamNames={home:source.home_name,away:source.away_name};
   for(const side of ['home','away']){const name=teamNames[side],crest=source[side+'_crest_url'];const score=document.querySelector('.score>div:'+(side==='home'?'first':'last')+'-child');score.querySelector('.name').textContent=name;const box=document.querySelector('.'+side+'-team');box.querySelector('h2').textContent=name;if(crest){let img=score.querySelector('.score-side img');if(!img){img=document.createElement('img');score.querySelector('.score-side').prepend(img);score.querySelector('.crest-pending')?.remove();}img.src=crest;img.alt='Escut '+name;const large=document.createElement('img');large.className='crest';large.src=crest;large.alt=img.alt;box.querySelector('h2').prepend(large);box.style.setProperty('--crest',`url("${crest}")`);}document.querySelector('[data-mobile-team="'+side+'"]').textContent=name;document.querySelectorAll('[data-team-foul="'+side+'"]').forEach(b=>b.textContent='+ Falta');document.querySelectorAll('[data-team-foul-minus="'+side+'"]').forEach(b=>b.textContent='− Falta');$(side==='home'?'timeoutHome':'timeoutAway').textContent='+ TM';document.querySelectorAll('[data-goal-team="'+side+'"]').forEach(b=>b.textContent=Number(b.dataset.goalDelta)>0?'+ Gol':'− Gol'); const kitLabel=document.querySelector('#kit'+(side==='home'?'Home':'Away')+'Player')?.closest('.starter-grid > div')?.querySelector('b');if(kitLabel)kitLabel.textContent=name;}
   if(source.import_status!=='verified'&&!isCalendarOnlySource(source)){status.textContent='Aquest partit encara no té alineacions federatives verificades.';baseRender();controls();return;}
-  const old=new Map(s.players.map(p=>[p.id,p]));const current=(b.data||[]).map(p=>({...{on:false,blueRemaining:0,red:false,yellow:0,secs:0,entries:0,stats:{}},...old.get(p.id),id:p.id,side:p.team,num:p.dorsal,name:p.full_name,goalie:p.position==='goalkeeper',federation_player_id:p.federation_player_id}));
+  const old=new Map(s.players.map(p=>[p.id,p]));const current=(b.data||[]).map(p=>({...{on:false,blueRemaining:0,red:false,yellow:0,secs:0,entries:0,stats:{}},...old.get(p.id),id:p.id,side:p.team,num:p.dorsal,name:p.full_name,goalie:p.position==='goalkeeper',federation_player_id:p.federation_player_id,official_source:p.official_source}));
   // Do not discard persons referenced by operator events or an active lineup.
   for(const p of s.players)if(!current.some(x=>x.id===p.id)&&(p.on||s.events.some(e=>e.actor===p.id)))current.push(p);s.players=current;
   if(!preservePreparation&&!s.startersConfirmed&&!s.events.length){s.starterSelections={home:[],away:[]};s.assigned=[];s.statTarget=null;}
