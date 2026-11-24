@@ -79,3 +79,39 @@ test('an already authorized Base operator can explicitly complete the same senio
  assert.equal((await access('delegate',{p_match:id})).advanced_context_ready,true);
  assert.deepEqual((await asOwner(db,'select * from pilot_events where match_id=$1',[id])).rows,before);
 });
+
+test('shared federation identifiers keep each club’s operational match and permissions separate',async()=>{
+ const manresa={club:crypto.randomUUID(),season:crypto.randomUUID(),team:crypto.randomUUID(),
+  competition:crypto.randomUUID(),group:crypto.randomUUID(),entry:crypto.randomUUID(),fixture:crypto.randomUUID()};
+ await asOwner(db,"insert into clubs(id,name) values($1,'Club Manresa de prova')",[manresa.club]);
+ await asOwner(db,"insert into seasons(id,club_id,label) values($1,$2,'2026/27')",[manresa.season,manresa.club]);
+ await asOwner(db,"insert into teams(id,club_id,season_id,name) values($1,$2,$3,'Equip Manresa de prova')",[manresa.team,manresa.club,manresa.season]);
+ await asOwner(db,"insert into club_memberships values($1,$2,null,'general_coordinator')",[ID.alien,manresa.club]);
+ await asOwner(db,"insert into federation_competitions values($1,$2,$3,'FECAPA','4802')",[manresa.competition,manresa.club,manresa.season]);
+ await asOwner(db,'insert into federation_groups values($1,$2)',[manresa.group,manresa.competition]);
+ await asOwner(db,"insert into federation_team_entries(id,club_team_id,competition_id,external_team_id) values($1,$2,$3,'9001')",[manresa.entry,manresa.team,manresa.competition]);
+ await asOwner(db,"update federation_match_sources set federation_match_id='9000' where match_id=$1",[ID.match]);
+ await asOwner(db,`insert into federation_matches(id,group_id,external_match_id,home_team,away_team,federation_start_at,match_fingerprint,raw_data)
+  values($1,$2,'9000','Equip Manresa de prova','Rival Igualada de prova',now()+interval '1 day','FECAPA:41:4802:G:J:9001:12419',$3)`,
+  [manresa.fixture,manresa.group,JSON.stringify({data_layer:'public_federation',home_team_id:'9001',away_team_id:'12419'})]);
+ await asOwner(db,"insert into federation_match_teams values($1,$2,'home')",[manresa.fixture,manresa.entry]);
+ assert.equal((await access('delegate',{p_catalogue:manresa.fixture})).read,false);
+ assert.equal((await access('alien',{p_catalogue:manresa.fixture})).operational,null);
+ assert.equal((await access('secondary',{p_catalogue:manresa.fixture})).operational,null);
+ assert.equal((await access('alien',{p_match:ID.match})).read,false);
+ await assert.rejects(asUser(db,'alien','select public.read_club_callups($1,$2)',[ID.match,ID.team]),{code:'42501'});
+ await assert.rejects(asUser(db,'alien','select public.save_club_callup($1,$2,0,$3,false)',[ID.match,ID.team,[]]),{code:'42501'});
+ await assert.rejects(write(db,'alien',event()),/denied/);
+ await assert.rejects(asUser(db,'alien','select public.match_preparation_draft($1,$2)',[ID.match,'base']),{code:'42501'});
+ await assert.rejects(asUser(db,'delegate','select public.match_activate_catalogue($1,$2,false)',[manresa.fixture,'base']),{code:'42501'});
+ const created=await asUser(db,'alien',"select public.match_activate_catalogue($1,'base',false) id",[manresa.fixture]);
+ assert.equal(created.rows[0].id,manresa.fixture);
+ assert.equal((await access('alien',{p_match:manresa.fixture})).club_id,manresa.club);
+ assert.equal((await access('delegate',{p_match:manresa.fixture})).read,false);
+ await assert.rejects(asUser(db,'delegate','select public.read_club_callups($1,$2)',[manresa.fixture,manresa.team]),{code:'42501'});
+ await assert.rejects(asUser(db,'delegate','select public.save_club_callup($1,$2,0,$3,false)',[manresa.fixture,manresa.team,[]]),{code:'42501'});
+ await assert.rejects(write(db,'delegate',event({match_id:manresa.fixture})),/denied/);
+ const owners=await asOwner(db,"select match_id,club_id from stats_matches where match_id in ($1,$2)",[ID.match,manresa.fixture]);
+ assert.equal(owners.rows.find(row=>row.match_id===ID.match).club_id,ID.club);
+ assert.equal(owners.rows.find(row=>row.match_id===manresa.fixture).club_id,manresa.club);
+});

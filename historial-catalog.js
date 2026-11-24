@@ -1,6 +1,7 @@
 /* One catalogue and stable filter state for every data-centre tab. Read-only. */
 let catalog=new ClubCatalog(),privateMatches=null,privateSources=null;
 const cardStates=new Map();
+let catalogueRequest=0,catalogueLoading=false;
 const selection=()=>({season:$('season').value||'all',category:$('category').value||'all',team:$('team').value||'all',match:$('match').value||'all'});
 const seasonLabel=id=>catalog.seasons.find(s=>s.id===id)?.label||'Sense temporada';
 const show=v=>v===null||v===undefined||v===''?'—':esc(v);
@@ -13,11 +14,25 @@ const personLink=(name,person)=>profileLink(name,{club:selectedAdminClub,person}
 const ownTeamLink=id=>{const t=catalog.teams.find(t=>t.id===id);return t?teamLink(t):'—'};
 function visiblePeople(role='player'){const search=$('filter').value.toLocaleLowerCase('ca');return catalog.persons(selection(),role).filter(p=>!search||p.name.toLocaleLowerCase('ca').includes(search))}
 async function loadClubCatalog(){
- if(!selectedAdminClub){catalog=new ClubCatalog();return}
+ const club=selectedAdminClub, request=++catalogueRequest;
+ if(!club){catalog=new ClubCatalog();return false;}
  if(privateMatches===null){privateMatches=matches.map(m=>({...m}));privateSources=sources.map(s=>({...s}))}
- catalog=await ClubCatalog.load(db,selectedAdminClub);clubTeams=catalog.teams;clubEntries=catalog.entries;clubRoster=catalog.roster;clubPeople=catalog.people;
- matches=catalog.combine(privateMatches,privateSources).filter(m=>m._officialOnly||m._clubTeamIds?.length||(!privateSources.some(s=>s.match_id===m.id)&&clubList.length===1));sources=privateSources.map(s=>({...s}));
+ const loaded=await ClubCatalog.load(db,club);
+ if(request!==catalogueRequest||club!==selectedAdminClub)return false;
+ catalog=loaded;clubTeams=catalog.teams;clubEntries=catalog.entries;clubRoster=catalog.roster;clubPeople=catalog.people;
+ const officialIds=new Set(catalog.fixtures.map(f=>f.id));
+ const sourceByMatch=new Map(privateSources.map(source=>[source.match_id,source]));
+ const clubMatches=privateMatches.filter(match=>{
+  const owner=matchOwners.get(match.id);
+  if(owner)return owner.club_id===club;
+  const source=sourceByMatch.get(match.id);
+  return source?officialIds.has(source.official_data?.calendar_match_id):clubList.length===1;
+ });
+ const matchIds=new Set(clubMatches.map(match=>match.id));
+ sources=privateSources.filter(source=>matchIds.has(source.match_id));
+ matches=catalog.combine(clubMatches,sources);
  for(const m of matches)if(m._officialOnly&&!sources.some(s=>s.match_id===m.id)){const f=m._federationFixture;sources.push({match_id:m.id,home_name:f.home_team,away_name:f.away_team,official_data:{...f.raw_data,home_score:f.home_score,away_score:f.away_score}})}
+ return true;
 }
 function populate(){
  const previous=selection();const fill=(id,options,allLabel)=>{const el=$(id);el.innerHTML='<option value="all">'+allLabel+'</option>'+options.map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('');el.value=options.some(o=>o.value===previous[id])?previous[id]:'all'};
@@ -72,6 +87,7 @@ function renderMatches(ms,id='history'){
  return matchCards(rows,{id,state:cardStates.get(id)});
 }
 function render(){
+ if(catalogueLoading)return;
  const ms=filtered(),m=matches.find(m=>m.id===selectedMatch),team=catalog.teams.find(t=>t.id===selectedClubTeam);let out='';
  if(selectedFederationPerson)out=renderPerson(selectedFederationPerson);
  else if(tab==='admin')out=section('Superadministració · Clubs',dataTable(['Club','Acció'],clubList.map(c=>[btn(c.name,'adminclub',c.id),btn('Consultar','adminclub',c.id)])));
@@ -87,7 +103,10 @@ function render(){
 }
 function wire(){
  for(const id of ['season','category','team','match'])$(id).onchange=()=>{selectedFederationPerson=null;selectedPlayer=null;selectedClubTeam=null;selectedMatch=null;populate();if(id==='match')selectedMatch=$('match').value==='all'?null:$('match').value;render();saveNavigation()};
- $('clubPicker').onchange=async()=>{selectedAdminClub=$('clubPicker').value;paintHistoryClub(clubList.find(club=>club.id===selectedAdminClub)?.name);selectedClubTeam=selectedFederationPerson=selectedMatch=null;for(const id of ['season','category','team','match'])$(id).value='all';$('status').textContent='Carregant el catàleg autoritzat…';try{await loadClubCatalog();populate();render();$('status').textContent='Catàleg del club carregat · '+catalog.teams.length+' equips · '+catalog.fixtures.length+' partits oficials'}catch(e){$('status').textContent=e.message}};
+ $('clubPicker').onchange=async()=>{selectedAdminClub=$('clubPicker').value;paintHistoryClub(clubList.find(club=>club.id===selectedAdminClub)?.name,{club_id:selectedAdminClub});selectedClubTeam=selectedFederationPerson=selectedMatch=null;for(const id of ['season','category','team','match'])$(id).value='all';$('status').textContent='Carregant el catàleg autoritzat…';const club=selectedAdminClub, request=catalogueRequest+1;catalogueLoading=true;$('content').replaceChildren();$('tabs').inert=true;
+  try{if(!await loadClubCatalog())return;catalogueLoading=false;populate();render();saveNavigation();$('status').textContent='Catàleg del club carregat · '+catalog.teams.length+' equips · '+catalog.fixtures.length+' partits oficials'}
+  catch(e){if(request===catalogueRequest&&club===selectedAdminClub){catalog=new ClubCatalog();matches=[];sources=[];populate();$('status').textContent=e.message;}}
+  finally{if(request===catalogueRequest&&club===selectedAdminClub){catalogueLoading=false;$('tabs').inert=false;}}};
  $('filter').oninput=()=>{render();saveNavigation()};$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;selectedFederationPerson=null;selectedPlayer=null;selectedClubTeam=null;selectedMatch=$('match').value==='all'?null:$('match').value;syncFilterMode();render();saveNavigation()};
  $('content').onclick=e=>{const list=e.target.closest('[data-card-list]')?.dataset.cardList;
   if(list&&cardStates.has(list)&&handleMatchCards(e.target,list,cardStates.get(list))){render();return;}
@@ -112,6 +131,6 @@ function wire(){
  const person=rosterRow?catalog.personKey(rosterRow):rawPerson;
  if(params.has('match')){selectedFederationPerson=null;selectedClubTeam=null;}else if(person&&catalog.roster.some(r=>catalog.personKey(r)===person)){selectedFederationPerson=person;selectedClubTeam=null;selectedMatch=null;tab=catalog.roster.find(r=>catalog.personKey(r)===person).role==='player'?'jugadors':'equip'}else if(team&&catalog.teams.some(t=>t.id===team)){selectedClubTeam=team;selectedFederationPerson=null;selectedMatch=null;tab='equip'}
 }
-function saveNavigation(){const s=selection();sessionStorage.setItem('clubhoquei360.catalog.'+selectedAdminClub,JSON.stringify({...s,tab,person:selectedFederationPerson,detailTeam:selectedClubTeam,selectedMatch}));const url=new URL(location.href);url.search='';url.searchParams.set('view',tab);if(selectedFederationPerson)url.searchParams.set('person',selectedFederationPerson);if(selectedClubTeam)url.searchParams.set('team',selectedClubTeam);if(selectedMatch)url.searchParams.set('match',selectedMatch);history.replaceState(null,'',url)}
+function saveNavigation(){const s=selection();sessionStorage.setItem('clubhoquei360.catalog.'+selectedAdminClub,JSON.stringify({...s,tab,person:selectedFederationPerson,detailTeam:selectedClubTeam,selectedMatch}));const url=new URL(location.href);url.search='';if(selectedAdminClub)url.searchParams.set('club',selectedAdminClub);url.searchParams.set('view',tab);if(selectedFederationPerson)url.searchParams.set('person',selectedFederationPerson);if(selectedClubTeam)url.searchParams.set('team',selectedClubTeam);if(selectedMatch)url.searchParams.set('match',selectedMatch);history.replaceState(null,'',url)}
 function restoreNavigation(){try{const s=JSON.parse(sessionStorage.getItem('clubhoquei360.catalog.'+selectedAdminClub)||'null');if(!s)return;for(const key of ['season','category','team','match']){if([...$(key).options].some(o=>o.value===s[key]))$(key).value=s[key];populate()}if(['club','resum','partits','equip','jugadors','comparar','auditoria','admin'].includes(s.tab))tab=s.tab;selectedFederationPerson=catalog.roster.some(r=>catalog.personKey(r)===s.person)?s.person:null;selectedClubTeam=catalog.teams.some(t=>t.id===s.detailTeam)?s.detailTeam:null;selectedMatch=matches.some(m=>m.id===s.selectedMatch)?s.selectedMatch:null}catch{}}
 function internalPersonStats(person){const ids=new Set(person.rows.map(r=>r.player_id)),refs=catalog.people.filter(p=>ids.has(p.id)),records=[];for(const p of players){const s=privateSources?.find(s=>s.match_id===p.match_id);if(!refs.some(r=>r.external_player_id===p.federation_player_id&&r.federation===s?.federation))continue;const m=matches.find(m=>m.id===p.match_id),sp=state(p.match_id).players?.find(sp=>sp.id===p.id);if(m&&sp)records.push({match:m,player:sp})}if(!records.length)return emptyStats+'<p class="small muted">No es vinculen estadístiques per coincidència de nom.</p>';return dataTable(['Partit','Minuts desats','Gols interns','Assist. internes','G/B/V'],records.map(r=>{const st=pStats(r);return[btn(matchTitle(r.match),'match',r.match.id),fmt(st.minutes),show(st.goals),show(st.assists),[st.yellows,st.blues,st.reds].map(show).join(' / ')]}))}

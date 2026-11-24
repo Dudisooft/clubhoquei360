@@ -1,3 +1,4 @@
+import {applyWorkspaceSkin} from './workspace-skin.js';
 import {profileLink} from './profile-links.js';
 import {mountOfficialPreview} from './official-source-preview.js';
 import {db} from './app-client.js';
@@ -12,7 +13,13 @@ const href=id=>operativeMatchHref(id,mode,fixture);
  const auth=await db.auth.getUser();if(auth.error)throw auth.error;if(!auth.data.user)throw Error('Inicia sessió al Dashboard.');
  access=await readModeAccess(db,{catalogue});if(mode&&!modeAllowed(access,mode))throw Error(access.read?'Aquest mode no està autoritzat per a la categoria i el teu rol.':'No tens accés al partit sol·licitat.');
  const r=await db.from('federation_matches').select('*').eq('id',catalogue).maybeSingle();if(r.error)throw r.error;if(!r.data)throw Error('El partit no és accessible.');
- const f=r.data;fixture=f;mountOfficialPreview({db,root:document.querySelector('main'),getCatalogue:()=>catalogue});readLineupSummary(db,f).then(summary=>{$('lineupStatus').textContent=summary.text;});$('fixtureTitle').textContent=f.home_team+' – '+f.away_team;
+ const f=r.data;
+ const owner=await db.from('federation_groups').select('federation_competitions(club_id,clubs(name))').eq('id',f.group_id).maybeSingle();
+ if(owner.error)throw owner.error;
+ const club=owner.data?.federation_competitions;
+ if(params.get('club')&&club?.club_id!==params.get('club'))throw Error('El partit no correspon al club actiu.');
+ applyWorkspaceSkin(club?.clubs?.name||'',{club_id:club?.club_id});
+ fixture=f;mountOfficialPreview({db,root:document.querySelector('main'),getCatalogue:()=>catalogue});readLineupSummary(db,f).then(summary=>{$('lineupStatus').textContent=summary.text;});$('fixtureTitle').textContent=f.home_team+' – '+f.away_team;
  const relation=await db.from('federation_match_teams').select('side,federation_team_entries(club_team_id)').eq('match_id',catalogue);
  if(!relation.error){
   const titleSide=side=>{
@@ -29,7 +36,7 @@ const href=id=>operativeMatchHref(id,mode,fixture);
    if(!modeAllowed(access,name))continue;
    const action=document.createElement('a');
    action.className='primary';
-   action.href='./partit-consulta.html?'+new URLSearchParams({catalogue,mode:name});
+   action.href='./partit-consulta.html?'+new URLSearchParams({...(club?.club_id?{club:club.club_id}:{}),catalogue,mode:name});
    action.textContent='Mode '+(name==='base'?'Base':'Avançat');
    modes.append(action,' ');
   }

@@ -58,3 +58,11 @@ Historial integrat: `6931868` referència local de PR #54 → `e0bf0ab` pilot pr
 S'han pogut llegir el traspàs ChatGPT i deu converses Codex recents del projecte via el connector, incloent «Recupera dades reals de ClubHoquei360», «Recupera l’aplicació IHC completa», «Redissenya el pilot ClubHoquei360», «Integra jerarquia ClubHoquei360» i «Diagnostica l’inici de sessió local». Les sortides finals s'han contrastat amb el codi i els informes; els adjunts, les converses anteriors i les decisions que només puguin constar en sortides truncades tenen cobertura pendent.
 
 Candidats futurs després de revisar el contingut complet i els fitxers pendents associats: «Recupera l’aplicació IHC completa» (commits integrats i matriu), «Redissenya el pilot ClubHoquei360» (commit i disseny), «Integra jerarquia ClubHoquei360» (commits i guia). Es mantenen de moment les converses de recuperació de dades i còpies, amb feina activa. No hi ha cap arxivament verificat com a segur encara.
+
+## Aïllament multiclub
+
+El selector del tauler parteix del catàleg autoritzat per PostgreSQL i limita equips i targetes al club actiu. Els enllaços conserven el club i les consultes directes comproven que l'equip o el partit els pertany. Canviar de club tanca la convocatòria anterior i invalida les seves peticions pendents.
+
+La migració `20261124140935_scope_catalogue_operational_context_by_club.sql` resol el vincle entre calendari i registre operatiu dins el club i la temporada. Els codis de competició i d'acta poden coincidir en dues còpies. L'historial combina les dades internes només amb la còpia del club corresponent. El nom i el resultat d'un rival en una fitxa federativa segueixen disponibles segons les polítiques del catàleg. Les plantilles i les operacions internes mantenen els controls de club, equip i assignació al partit.
+
+La regressió usa dos clubs sintètics en una base descartable. El pilot actual conserva el compte global existent. La verificació de comptes operatius al navegador queda pendent fins que se n'autoritzin les afiliacions.

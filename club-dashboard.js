@@ -24,6 +24,7 @@ const date=value=>value?new Date(value).toLocaleString('ca-ES',{dateStyle:'mediu
 const title=f=>f.home_team+' – '+f.away_team;
 const status=f=>f.pending_amendment?'Modificació pendent d’aprovació':f.published?(f.modified?'Publicada · modificada':'Publicada'):f.revision?'Esborrany':f.can_edit?'Pendent de preparar':'Pendent de publicació';
 const description=p=>[p.dorsal==null?'Sense dorsal':'#'+p.dorsal,p.full_name,p.position==='goalkeeper'?'Porteria':'Jugador/a de pista',p.reinforcement?p.origin_team:null].filter(Boolean).join(' · ');
+let detailRequest=0;
 let fixtures=[],detail=null,selection=new Set(),sessionVersion=0,working=false,acknowledged=[];
 let access=null;
 let teams=new Map();
@@ -43,7 +44,7 @@ let monday=/^\d{4}-\d{2}-\d{2}$/.test(initialWeek||'')&&
  Number.isFinite(Date.parse(initialWeek+'T12:00:00Z'))?mondayOf(initialWeek+'T12:00:00Z'):mondayOf(new Date());
 
 function link(f){
- const query=new URLSearchParams({vista:'convocatories',partit:f.fixture_id,equip:f.team_id});
+ const query=new URLSearchParams({vista:'convocatories',club:f.club_id,partit:f.fixture_id,equip:f.team_id});
  if(weekly)query.set('setmana',monday);
  return './dashboard.html?'+query;
 }
@@ -52,18 +53,18 @@ function baseLink(f){
  if(f.kind!=='catalogue')return './base.html?'+new URLSearchParams({match:f.fixture_id});
  return ['FECAPA','RFEP'].includes(f.federation)?'./partit-consulta.html?'+new URLSearchParams({catalogue:f.fixture_id,mode:'base'}):null;
 }
-let matchCatalogue=null,calendarRows=[];
+let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
 function renderWorkspaceCalendar(){
  const root=$('workspaceCalendar');
- root.hidden=callupPage||!matchCatalogue||!!detail;
+ root.hidden=callupPage||!matchCatalogue||!!detail||!$('clubPicker').value;
  if(root.hidden)return;
  const club=$('clubPicker').value,team=$('teamPicker').value;
  const competitions=new Map(matchCatalogue.competitions.map(c=>[c.id,c]));
- const rows=calendarRows.filter(f=>(!club||competitions.get(f.competition)?.club_id===club)&&(!team||f.teams.includes(team)));
+ const rows=calendarRows.filter(f=>competitions.get(f.competition)?.club_id===club&&(!team||f.teams.includes(team)));
  root.innerHTML=matchCards(rows.map(fixture=>catalogueCard({fixture,competition:competitions.get(fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},matchCatalogue.entries,
-  './partit-consulta.html?'+new URLSearchParams({catalogue:fixture.id}))),{id:'home',state:dashboardCards});
+  './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}))),{id:'home',state:dashboardCards});
 }
 $('workspaceCalendar').onclick=event=>{
  if(handleMatchCards(event.target,'home',dashboardCards))renderWorkspaceCalendar();
@@ -96,7 +97,7 @@ $('toggleGuide').onclick=()=>{
 };
 
 function brand(f){
- const name=f?.club_name||(isIgualadaPilot?'Igualada Hoquei Club':'');
+ const name=f?.club_name||'';
  const skin=applyWorkspaceSkin(name,{...f, side_crest:safeCrest(f?.[f.side+'_crest'])});
  $('clubName').textContent=name;
  const image=$('clubCrest');
@@ -439,24 +440,28 @@ async function rpc(name,args){
  return response.data;
 }
 async function loadDetail(fixtureId,teamId,version){
+ const request=++detailRequest, club=$('clubPicker').value;
+ if(!club||teams.get(teamId)?.club_id!==club)throw Error('Selecciona el club i un equip d’aquest club abans d’obrir la convocatòria.');
  const args={p_fixture:fixtureId,p_team:teamId};
  let response=await db.rpc('read_callup_workflow',args,{get:true});
  if(!response.error&&!response.data?.workflow_supported)response={error:{code:'PGRST202'}};
  if(response.error?.code==='PGRST202')response=await db.rpc('read_club_callup_detail',args,{get:true});
  if(response.error&&response.error.code!=='PGRST202')throw response.error;
  const incoming=response.data||await rpc('read_club_callups',args);
- if(version!==sessionVersion)return;
+ if(version!==sessionVersion||request!==detailRequest||$('clubPicker').value!==club)return;
+ if(incoming?.fixture?.club_id!==club||incoming.fixture.team_id!==teamId)
+  throw Error('La convocatòria no correspon al club actiu i l’equip seleccionat.');
  detail=incoming;
  selection=new Set(((detail.amendment||detail.callup)?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
- const selected=fixtures.find(f=>f.team_id===teamId);
- brand(selected);
+ brand({...teams.get(teamId),...incoming.fixture});
  renderDetail();
 }
 async function save(publish){
  if(working||previewRole()||!detail?.can_edit||typeof detail.can_publish!=='boolean'||publish&&!detail.can_publish)return;
  working=true;
- const version=sessionVersion;
+ const version=sessionVersion, request=detailRequest;
  const f=detail.fixture;
+ if(f.club_id!==$('clubPicker').value){working=false;return;}
  $('editor').inert=true;
  $('workspaceStatus').textContent='Desant…';
  try{
@@ -466,7 +471,7 @@ async function save(publish){
    p_players:[...selection],p_publish:publish,p_acknowledged:publish?acknowledged:[],
    ...(staff?{p_staff:staff}:{})
   });
-  if(version!==sessionVersion)return;
+  if(version!==sessionVersion||request!==detailRequest||detail?.fixture?.club_id!==f.club_id)return;
   if(saved.requires_confirmation){
    detail.overlaps=[...new Set([...detail.overlaps,...saved.overlaps])];
    $('workspaceStatus').textContent='Revisa el solapament abans de publicar.';
@@ -487,7 +492,8 @@ async function save(publish){
 }
 
 function renderTeamPicker(preferred){
- const visible=[...teams.values()].filter(t=>!$('clubPicker').value||t.club_id===$('clubPicker').value);
+ const club=$('clubPicker').value;
+ const visible=[...teams.values()].filter(t=>club&&t.club_id===club);
  $('teamPicker').replaceChildren(...(visible.length?[new Option('Tots els equips del club','')]:[]),...visible.map(t=>{
   const category=t.category&&!t.team_name.toLocaleLowerCase('ca').includes(t.category.toLocaleLowerCase('ca'))?t.category:'';
   return new Option([$('clubControl').hidden?t.club_name:'',t.team_name,category,t.season_name].filter(Boolean).join(' · '),t.id);
@@ -515,16 +521,21 @@ function renderAccess(incoming){
  if(previewRole())weekly=false;
  configureSetup(previewRole()?null:access);
  const scoped=access?.teams.filter(team=>team.operational)||[];
- teams=new Map(scoped.map(team=>[team.id,team]));
+ const clubNames=new Map(catalogueClubs.map(club=>[club.id,club.name]));
+ teams=new Map(catalogueTeams.filter(team=>clubNames.has(team.club_id)).map(team=>
+  [team.id,{...team,team_name:team.name,club_name:clubNames.get(team.club_id)}]));
+ for(const team of scoped)teams.set(team.id,team);
  for(const f of fixtures){
   if(!teams.has(f.team_id))teams.set(f.team_id,{...f,id:f.team_id});
  }
  const previous=$('teamPicker').options.length?$('teamPicker').value:params.get('equip');
- const clubs=[...new Map([...(access?.clubs||[]).map(c=>[c.id,c]),
+ const clubs=[...new Map([...catalogueClubs.map(c=>[c.id,c]),...(access?.clubs||[]).map(c=>[c.id,c]),
   ...[...teams.values()].filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])]).values()];
- const club=teams.get(previous)?.club_id||$('clubPicker').value||params.get('club');
+ const requested=$('clubPicker').value||params.get('club');
+ const club=clubs.find(c=>c.id===requested)||
+  (isIgualadaPilot&&clubs.find(c=>isIgualadaName(c.name)))||clubs[0];
  $('clubPicker').replaceChildren(...clubs.map(c=>new Option(c.name,c.id)));
- if(clubs.some(c=>c.id===club))$('clubPicker').value=club;
+ if(club)$('clubPicker').value=club.id;
  $('clubControl').hidden=clubs.length<2;
  $('callupLink').hidden=!teams.size;
  $('rolePanel').hidden=allowedRoles.length<2;
@@ -542,10 +553,16 @@ function updateWorkspaceContext(){
  const club=$('clubPicker').value;
  const team=teams.get($('teamPicker').value)||[...teams.values()].find(t=>t.club_id===club);
  const clubName=$('clubPicker').selectedOptions[0]?.textContent;
- if(!detail)brand(team||(clubName?{club_name:clubName}:null));
+ for(const link of $('navLinks').querySelectorAll('a[href]')){
+  const url=new URL(link.href,location.href);
+  if(!['dashboard.html','partit.html','historial.html'].some(page=>url.pathname.endsWith('/'+page)))continue;
+  if(club)url.searchParams.set('club',club);else url.searchParams.delete('club');
+  link.setAttribute('href','.'+url.pathname.slice(url.pathname.lastIndexOf('/'))+url.search+url.hash);
+ }
+ if(!detail)brand(team||(clubName?{club_id:club,club_name:clubName}:null));
  $('tasksLink').hidden=callupPage||$('overview').hidden;
  if(!isIgualadaPilot)return;
- const igualadaSelected=!clubName||isIgualadaName(clubName);
+ const igualadaSelected=Boolean(clubName&&isIgualadaName(clubName));
  showPilotInventory(igualadaSelected&&access?.global_admin===true&&!callupPage);
  showPilotCalendar(igualadaSelected&&callupPage&&!detail);
  $('callupLink').hidden=false;
@@ -553,6 +570,7 @@ function updateWorkspaceContext(){
 
 $('clubPicker').onchange=()=>{
  const url=new URL(location.href);
+ detailRequest++;weekRequest++;
  detail=null;
  $('detail').hidden=true;
  $('detail').replaceChildren();
@@ -604,7 +622,7 @@ document.addEventListener('club-auth-changed',async event=>{
  $('pageTitle').textContent=overviewTitle;
  $('previewRole').value='';
  $('rolePanel').hidden=true;
- allowedRoles=[];matchCatalogue=null;calendarRows=[];renderWorkspaceCalendar();
+ allowedRoles=[];matchCatalogue=null;calendarRows=[];catalogueTeams=[];catalogueClubs=[];renderWorkspaceCalendar();
  $('callupLink').hidden=true;
  $('clubControl').hidden=true;
  fixtures=[];
@@ -614,6 +632,8 @@ document.addEventListener('club-auth-changed',async event=>{
   showPilotCalendar(false);
  }
  teams.clear();
+ $('clubPicker').replaceChildren();
+ $('teamPicker').replaceChildren();
  access=null;
  configureSetup(null);
  if($('publication').open)$('publication').close('cancel');
@@ -630,10 +650,12 @@ document.addEventListener('club-auth-changed',async event=>{
  if(!user)return;
  $('workspaceStatus').textContent='Carregant els equips i partits…';
  try{
-  const [list,setup,roles]=await Promise.all([
+  const [list,setup,roles,visibleClubs,visibleTeams]=await Promise.all([
    rpc('read_club_callups',{}),
    db.rpc('club_setup_access',{}),
-   db.rpc('workspace_roles',{})
+   db.rpc('workspace_roles',{}),
+   db.from('clubs').select('id,name').order('name'),
+   db.from('teams').select('id,club_id,season_id,name,category').order('name')
   ]);
   if(version!==sessionVersion)return;
   fixtures=list.filter(excludePilotClub);
@@ -645,6 +667,8 @@ document.addEventListener('club-auth-changed',async event=>{
    accessData={global_admin:platform.data===true,teams:[]};
   }
   allowedRoles=(roles.error?[]:roles.data||[]).filter(role=>assignedRoles.has(role));
+  catalogueClubs=(visibleClubs.data||[]).filter(club=>!excludedClubs.has(club.id));
+  catalogueTeams=(visibleTeams.data||[]).filter(excludePilotClub);
   renderAccess(accessData);
   if(!callupPage)loadMatchCatalogue(db).then(catalogue=>{
    if(version!==sessionVersion)return;

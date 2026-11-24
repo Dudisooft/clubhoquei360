@@ -6,6 +6,7 @@ const fmt=v=>{let n=Math.max(0,Math.round(Number(v)||0));return Math.floor(n/60)
 const num=v=>Number.isFinite(Number(v))?Number(v):0;
 let paintHistoryClub=()=>{};
 let profileLink,catalogueCard,handleMatchCards,matchCards,newMatchCardState;
+let matchOwners=new Map();
 let isPlatformAdmin=false,clubList=[],selectedAdminClub=null;let matches=[],sources=[],members=[],states=[],players=[],allEvents=[],active=[],tab='club',selectedPlayer=null,comparePlayers=[],selectedMatch=null,selectedTeam=null,selectedCategory=null,clubTeams=[],clubEntries=[],clubRoster=[],clubPeople=[],selectedClubTeam=null,selectedFederationPerson=null,clubLoadError='';
 const memberIds=()=>new Set(members.map(m=>m.match_id));
 const hasHistoryMatch=id=>isPlatformAdmin||memberIds().has(id);
@@ -188,7 +189,7 @@ async function init(){
  const requestedClub=new URLSearchParams(location.search).get('club');
  selectedAdminClub=clubList.find(c=>c.id===requestedClub)?.id||clubList.find(c=>c.short_name==='IHC'||isIgualadaName(c.name))?.id||clubList[0]?.id||null;
  const initialClub=clubList.find(club=>club.id===selectedAdminClub);
- if(initialClub)paintHistoryClub(initialClub.name);
+ if(initialClub)paintHistoryClub(initialClub.name,{club_id:initialClub.id});
  if(isPlatformAdmin){
   const adminTab=document.createElement('button');
   adminTab.dataset.tab='admin';
@@ -197,13 +198,16 @@ async function init(){
  }
  const ids=[...memberIds()];
  if(!isPlatformAdmin&&!ids.length)$('status').textContent='Comprovant el catàleg del club…';
- [matches,sources,states,players,allEvents]=await Promise.all([
+ let ownership;
+ [matches,sources,states,players,allEvents,ownership]=await Promise.all([
   historyRows('pilot_matches','id,title,home_team,away_team,starts_at,status','id','id',ids),
   historyRows('federation_match_sources','match_id,federation,competition_id,season_id,federation_match_id,federation_url,home_name,away_name,official_data','match_id','match_id',ids),
   historyRows('pilot_operator_state','match_id,state','match_id','match_id',ids),
   historyRows('pilot_players','id,match_id,team,dorsal,full_name,federation_player_id','id','match_id',ids),
-  historyRows('pilot_events','id,match_id,event_type,team,player_label,payload,related_event_id,match_second,created_at','id','match_id',ids)
+  historyRows('pilot_events','id,match_id,event_type,team,player_label,payload,related_event_id,match_second,created_at','id','match_id',ids),
+  historyRows('stats_matches','match_id,club_id,season_id','match_id','match_id',ids)
  ]);
+ matchOwners=new Map(ownership.map(row=>[row.match_id,row]));
  matches=matches.filter(match=>!excludedMatches.has(match.id));
  allEvents=allEvents.filter(event=>!excludedMatches.has(event.match_id));
  const operationalCount=matches.length;

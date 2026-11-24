@@ -1,3 +1,4 @@
+import {applyWorkspaceSkin} from './workspace-skin.js';
 import {catalogueCard,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
 import {excludedMatches} from './pilot-visibility.js';
 import {db} from './app-client.js';
@@ -9,6 +10,7 @@ let data,rows=[],modeAccess=null,modeRequest=0;const ids=['season','competition'
 const set=(id,list)=>{$(id).innerHTML='<option value="">Selecciona…</option>'+list.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');$(id).disabled=!list.length;};
 const choice=()=>({season:$('season').value,competition:$('competition').value,team:$('team').value});
 const calendarState=newMatchCardState();
+const requestedClub=new URLSearchParams(location.search).get('club');
 const label=r=>`${r.federation_start_at?new Date(r.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Data pendent'} · ${r.home_team} – ${r.away_team} · ${r.external_match_id?'Acta '+r.external_match_id+' · ':''}${r.operational?'Context operatiu disponible':'Només calendari federatiu'}`;
 function teamFixtures(){
  const list=filteredRows(rows,choice());
@@ -21,7 +23,7 @@ function drawCalendar() {
  const list=rows.filter(row=>(!selected.season||row.season===selected.season)&&
   (!selected.competition||row.competition===selected.competition)&&(!selected.team||row.teams.includes(selected.team)));
  const cards=list.map(fixture=>catalogueCard({fixture,competition:data?.competitions.find(c=>c.id===fixture.competition),
-  homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},data?.entries||[],'./partit-consulta.html?'+new URLSearchParams({catalogue:fixture.id})));
+  homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},data?.entries||[],'./partit-consulta.html?'+new URLSearchParams({club:data.competitions.find(c=>c.id===fixture.competition)?.club_id||'',catalogue:fixture.id})));
  $('calendar').innerHTML=matchCards(cards,{id:'selector',state:calendarState});
 }
 function draw(){const list=teamFixtures(),row=list.find(r=>r.id===$('fixture').value),mode=$('navigationMode'),video=mode.querySelector('[value=video]');
@@ -40,7 +42,12 @@ async function checkMode(){
  try{const access=await readModeAccess(db,{catalogue:id});if(request===modeRequest){modeAccess=access;draw();}}
  catch(error){if(request===modeRequest)$('selectionStatus').textContent=error.message;}
 }
-function changed(index){calendarState.limit=newMatchCardState().limit;$('navigationMode').value='';for(const id of ids.slice(index+1))set(id,[]);const s=choice();if(index===0)set('competition',data.competitions.filter(c=>c.season_id===s.season).map(c=>[c.id,`${c.federation} · ${c.name||c.category||c.external_competition_id}`]));if(index===1)set('team',navigationTeams(data,s).map(t=>[t.id,t.name]));if(index===2)set('fixture',teamFixtures().map(r=>[r.id,label(r)]));void checkMode();}
+function paintSelectionClub(){
+ const season=data.seasons.find(s=>s.id===$('season').value);
+ const club=data.clubs.find(c=>c.id===(season?.club_id||requestedClub))||(data.clubs.length===1?data.clubs[0]:null);
+ applyWorkspaceSkin(club?.name||'',{club_id:club?.id});
+}
+function changed(index){paintSelectionClub();calendarState.limit=newMatchCardState().limit;$('navigationMode').value='';for(const id of ids.slice(index+1))set(id,[]);const s=choice();if(index===0)set('competition',data.competitions.filter(c=>c.season_id===s.season).map(c=>[c.id,`${c.federation} · ${c.name||c.category||c.external_competition_id}`]));if(index===1)set('team',navigationTeams(data,s).map(t=>[t.id,t.name]));if(index===2)set('fixture',teamFixtures().map(r=>[r.id,label(r)]));void checkMode();}
 $('reportSearch').onsubmit=event=>{
  event.preventDefault();
  const code=$('reportCode').value.trim();
@@ -75,6 +82,11 @@ $('calendar').addEventListener('click',event=>{
 });
 ids.forEach((id,i)=>$(id).onchange=()=>changed(i));$('navigationMode').onchange=draw;ids.forEach(id=>set(id,[]));
 (async()=>{const auth=await db.auth.getUser();if(auth.error&&auth.error.name!=='AuthSessionMissingError')throw auth.error;if(!auth.data.user){$('selectionStatus').textContent='Inicia sessió al Dashboard per consultar el catàleg del club.';return;}void showTemporaryMatches().catch(()=>{});data=await loadMatchCatalogue(db,{operational:true});
+if(requestedClub){
+ data.seasons=data.seasons.filter(season=>season.club_id===requestedClub);
+ data.competitions=data.competitions.filter(competition=>competition.club_id===requestedClub);
+}
+paintSelectionClub();
 rows=navigationRows(data);set('season',data.seasons.map(s=>[s.id,s.label]));draw();if(!data.seasons.length){$('selectionStatus').textContent='La sessió és activa. El catàleg no retorna cap temporada accessible per a aquest compte.';$('calendar').textContent='Cap temporada accessible.';return;}$('reportCode').disabled=false;$('findReport').disabled=false;
 const requested=rows.find(row=>row.id===new URLSearchParams(location.search).get('fixture'));
 const team=requested&&navigationTeams(data,requested).find(t=>requested.teams.includes(t.id));
