@@ -28,9 +28,13 @@ CREATE PUBLICATION supabase_realtime;
 CREATE ROLE supabase_admin NOLOGIN;
 SQL
   cat "$schema"
-  for migration in supabase/migrations/202611{16,17,23}*.sql \
+  for migration in supabase/migrations/20261027170248_match_mode_access.sql \
+    supabase/migrations/20261027183214_temporary_match_operators.sql \
+    supabase/migrations/202611{16,17,23}*.sql \
     supabase/migrations/20261124092829_revoke_legacy_pilot_claim.sql \
-    supabase/migrations/20261124100222_restore_authenticated_private_schema_usage.sql; do
+    supabase/migrations/20261124100222_restore_authenticated_private_schema_usage.sql \
+    supabase/migrations/20261124102623_assigned_workspace_roles.sql \
+    supabase/migrations/20261124103218_mark_undated_catalogue_consultation_only.sql; do
     printf '\n'
     cat "$migration"
   done

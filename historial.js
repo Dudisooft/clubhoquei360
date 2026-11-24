@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,
 const fmt=v=>{let n=Math.max(0,Math.round(Number(v)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 const num=v=>Number.isFinite(Number(v))?Number(v):0;
 let paintHistoryClub=()=>{};
+let profileLink,catalogueCard,handleMatchCards,matchCards,newMatchCardState;
 let isPlatformAdmin=false,clubList=[],selectedAdminClub=null;let matches=[],sources=[],members=[],states=[],players=[],allEvents=[],active=[],tab='club',selectedPlayer=null,comparePlayers=[],selectedMatch=null,selectedTeam=null,selectedCategory=null,clubTeams=[],clubEntries=[],clubRoster=[],clubPeople=[],selectedClubTeam=null,selectedFederationPerson=null,clubLoadError='';
 const memberIds=()=>new Set(members.map(m=>m.match_id));
 const hasHistoryMatch=id=>isPlatformAdmin||memberIds().has(id);
@@ -167,6 +168,8 @@ async function loadVisibleClubs(){
 }
 
 async function init(){
+ [{profileLink},{catalogueCard,handleMatchCards,matchCards,newMatchCardState}]=await Promise.all([import('./profile-links.js'),import('./match-cards.js')]);
+
  const {excludedClubs, excludedMatches}=await import('./pilot-visibility.js');
  const {isIgualadaName}=await import('./pilot-igualada.js');
  ({applyWorkspaceSkin:paintHistoryClub}=await import('./workspace-skin.js'));
@@ -182,7 +185,8 @@ async function init(){
  members=memberResponse.data||[];
  isPlatformAdmin=adminCheck;
  clubList=(clubsResponse.data||[]).filter(club=>!excludedClubs.has(club.id));
- selectedAdminClub=clubList.find(c=>c.short_name==='IHC'||isIgualadaName(c.name))?.id||clubList[0]?.id||null;
+ const requestedClub=new URLSearchParams(location.search).get('club');
+ selectedAdminClub=clubList.find(c=>c.id===requestedClub)?.id||clubList.find(c=>c.short_name==='IHC'||isIgualadaName(c.name))?.id||clubList[0]?.id||null;
  const initialClub=clubList.find(club=>club.id===selectedAdminClub);
  if(initialClub)paintHistoryClub(initialClub.name);
  if(isPlatformAdmin){

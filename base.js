@@ -1,3 +1,5 @@
+import {activateCatalogue,readModeAccess} from './match-mode-access.js';
+import {profileLink} from './profile-links.js';
 import {db} from './app-client.js';
 import {basicState,makeRow,cards,comparison,playerTotals,benchTotals,provisionalRoster,rivalPlayer} from './basic-model.js?v=manual-rival1';
 import {officialReportHref, federationPortalHref} from './match-navigation.js?v=manual-rival1';
@@ -87,7 +89,7 @@ function renderHistory(){
 function renderSummary(){
  const s=state(),ids=[...new Set([...s.participants,...s.events.map(e=>e.actor).filter(Boolean)])];
  const records=ids.map(id=>recordFor(id)||s.active.find(r=>r.payload?.actor===id)?.payload?.details?.player_snapshot||{id,full_name:'Jugador no disponible',team:s.active.find(r=>r.payload?.actor===id)?.team});
- $('playerSummary').innerHTML=['home','away'].map(side=>`<h3>${esc(teamName(side))}</h3>${records.filter(p=>p.team===side).map(p=>`<div class="summary-player"><span>${esc(p.dorsal?'#'+p.dorsal+' · ':'')}${esc(p.full_name)}</span><strong>${esc(countsText(playerTotals(s.events,p.id))||'Sense gols ni targetes')}</strong></div>`).join('')||'<p class="muted">Sense jugadors convocats o identificats.</p>'}`).join('');
+ $('playerSummary').innerHTML=['home','away'].map(side=>`<h3>${esc(teamName(side))}</h3>${records.filter(p=>p.team===side).map(p=>`<div class="summary-player"><span>${esc(p.dorsal?'#'+p.dorsal+' · ':'')}${profileLink(p.full_name,p.catalog_player_id?{person:'player:'+p.catalog_player_id}:null)}</span><strong>${esc(countsText(playerTotals(s.events,p.id))||'Sense gols ni targetes')}</strong></div>`).join('')||'<p class="muted">Sense jugadors convocats o identificats.</p>'}`).join('');
  $('benchSummary').innerHTML=['home','away'].map(side=>`<p><strong>Banqueta ${side==='home'?'local':'visitant'}:</strong> ${esc(countsText(benchTotals(s.events,side))||'Sense targetes locals')}</p>`).join('');
  $('comparison').innerHTML=['home','away'].map(side=>`<h3>${esc(sideLabel(side))} · ${esc(teamName(side))}</h3><table><thead><tr><th>Concepte</th><th>Registre local</th><th>Dades federatives</th><th>Estat</th></tr></thead><tbody>${comparison(store?.all()||[],source,side).map(r=>`<tr>${[r.label,r.local,r.official,r.status].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
 }
@@ -208,6 +210,8 @@ async function open(id){
  history.replaceState(null,'','?match='+encodeURIComponent(id));render();
 }
 async function openCatalogue(id,training){
+ const access=await readModeAccess(db,{catalogue:id});
+ if(!access.base)throw Error('El Mode Base no està autoritzat per a aquest partit.');
  if(store?.pending.length)throw Error('Desa les anotacions pendents abans de canviar de partit.');
  catalogueId=id;practiceId=training?id:null;store=null;role=null;match=id;activationNeeded=true;players=[];publishedCallups=[];callupParticipants.clear();source=null;legacyRows=[];render();
  let q=db.from('basic_match_contexts').select('*').eq('catalogue_match_id',id).eq('practice',training);if(training)q=q.eq('owner_id',uid);
@@ -215,6 +219,7 @@ async function openCatalogue(id,training){
  if(context.data){match=context.data.pilot_match_id;const member=await db.from('pilot_members').select('role').eq('match_id',match).eq('user_id',uid).maybeSingle();if(member.error)throw member.error;role=member.data?.role||null;activationNeeded=role!=='operator';}
  await metadata();
  if(!training&&fixture?.raw_data?.report_status==='verified'&&fixture.raw_data?.report_data?.official_status==='FINALIZAT'){await openCatalogue(id,true);return;}
+ if(!access.activate_base)activationNeeded=false;
  if(context.data){const next=new BasicStore(db,localStorage,render);await next.open(match,uid);store=next;}
  if(training){const legacy=new PracticeStore(localStorage);await legacy.open(id,uid);legacyRows=legacy.all();}
  draft=new Set(state().participants);preparing=!state().confirmed;activeSide='home';expandedReinforcements.clear();
@@ -223,13 +228,9 @@ async function openCatalogue(id,training){
  history.replaceState(null,'','?'+(training?'practice':'catalogue')+'='+encodeURIComponent(id));
 }
 async function activateContext(){
- const members=await allRows(db,'pilot_members',q=>q.eq('user_id',uid).eq('role','operator'));
- let reference=null;
- if(members.length){const r=await db.from('federation_match_sources').select('*').in('match_id',members.map(m=>m.match_id));if(r.error)throw r.error;let comp;try{comp=new URL(fixture.raw_data.source_url).pathname.split('/').at(-1);}catch{}reference=r.data?.find(s=>s.federation==='FECAPA'&&s.competition_id===comp)?.match_id||null;}
- const r=await db.rpc('basic_open_catalogue_match',{p_catalogue:catalogueId,p_reference:reference,p_practice:!!practiceId});
- if(r.error)throw Error('No s’ha activat el registre compartit: '+r.error.message+'. Comprova la migració i els permisos.');
- if(typeof r.data!=='string')throw Error('El servidor no ha confirmat el context de partit.');
- await openCatalogue(catalogueId,!!practiceId);if(!store||activationNeeded)throw Error('No hi ha una assignació operativa confirmada.');flash='Registre compartit activat';
+ const id=await activateCatalogue(db,{catalogue:catalogueId,mode:'base',practice:!!practiceId});
+ await open(id);
+ flash='Registre compartit activat';
 }
 async function action(fn){if(busy)return;busy=true;flash='';render();let error;try{await fn();}catch(e){error=e;}finally{busy=false;render();}if(error){flash='No s’ha completat: '+error.message;render();}}
 async function addBatch(batch){if(!editable())throw Error('No tens permís per modificar aquest registre o el partit està finalitzat.');await store.enqueue(batch);}

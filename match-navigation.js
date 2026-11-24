@@ -6,7 +6,8 @@ export function navigationRows(data){
  const source=sources.find(s=>s.official_data?.calendar_match_id===f.id||(s.federation===c.federation&&s.competition_id===c.external_competition_id&&s.season_id===f.match_fingerprint?.split(':')[1]&&((f.external_match_id&&s.federation_match_id===f.external_match_id)||(calendarIdentity(s.official_data)&&calendarIdentity(s.official_data)===calendarIdentity({...f.raw_data,round:f.raw_data?.round||f.round_label})))));
  const context=contexts.find(b=>b.catalogue_match_id===f.id&&!b.practice);
  const operational=matches.find(m=>m.id===(context?.pilot_match_id||source?.match_id||f.id));
- return {...f,season:c.season_id,competition:c.id,externalCompetition:c.external_competition_id,teams,operational:operational?.id||null,federation:c.federation};
+ const sideTeam=side=>entries.find(e=>e.competition_id===c.id&&links.some(l=>l.match_id===f.id&&l.entry_id===e.id&&l.side===side))?.club_team_id;
+ return {...f,homeTeam:sideTeam('home'),awayTeam:sideTeam('away'),season:c.season_id,competition:c.id,externalCompetition:c.external_competition_id,teams,operational:operational?.id||null,federation:c.federation};
  }).filter(Boolean).sort((a,b)=>String(a.federation_start_at||'9999').localeCompare(String(b.federation_start_at||'9999'))||a.id.localeCompare(b.id));
 }
 
