@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { root, secrets, work } from './staging-runtime.mjs';
+import { root, secrets, work, mainPilot } from './staging-runtime.mjs';
 
-const webPort = Number(process.env.CH360_PILOT_WEB_PORT ?? 56380);
+const webPort = mainPilot ? 56382 : Number(process.env.CH360_PILOT_WEB_PORT ?? 56380);
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'docs/ihc-inventory-2026-27.json'), 'utf8'));
 const calendar = fs.readFileSync(path.join(root, 'docs/ihc-rfep-calendar-2026-11-10.json'), 'utf8');
 const publicSources = new Map([
@@ -16,13 +16,13 @@ const publicSources = new Map([
 ]);
 
 const fixturePath = path.join(work, 'fixture-public.json');
-const fixture = process.env.CH360_PILOT_SHOW_TEST_DATA !== '1' && fs.existsSync(fixturePath)
+const fixture = !mainPilot && process.env.CH360_PILOT_SHOW_TEST_DATA !== '1' && fs.existsSync(fixturePath)
   ? JSON.parse(fs.readFileSync(fixturePath, 'utf8')) : null;
 const files = new Map();
 for (const name of fs.readdirSync(root).filter(name => /\.(html|js|css)$/.test(name))) {
   let source = fs.readFileSync(path.join(root, name), 'utf8');
   const client = 'window.supabase.createClient(window.location.origin,' + JSON.stringify(secrets.anonKey) +
-    ',{auth:{storageKey:"ch360-wsl-pilot-auth",detectSessionInUrl:false}})';
+    ',{auth:{storageKey:' + JSON.stringify(mainPilot ? 'ch360-ihc-main-auth' : 'ch360-wsl-pilot-auth') + ',detectSessionInUrl:false}})';
   if (name === 'pilot-test-ids.js' && fixture) source = 'export default ' + JSON.stringify({
     clubs: [fixture.club, fixture.foreign], matches: [...fixture.matches, fixture.future], competitions: fixture.comps
   });

@@ -1,0 +1,19 @@
+# Còpies i recuperació
+
+| Evidència | Ubicació | Validació |
+|---|---|---|
+| Git protegit | `../git-protection-2026-11-09T10-15-44-439Z-69aa2364-18f5-4634-ab57-2f86864d6ca5/` | Bundle, refs, manifest SHA-256, pendents i repositori de restauració presents. L'informe del 10/11 va validar 46 artefactes. Cobertura de canvis posteriors pendent. |
+| Sis arxius de pilots del 23/11 | `C:/Users/dudis/ClubHoquei360-local-backups/` | Noms localitzats. L'informe anterior verifica `pilot-20261123T162648Z-f655a0d-zCPi7V.tar.gpg` comparant comptatges i empremtes de 74 taules a `ch360_restore_20261123162649_42441`, una base del clúster antic. |
+| Directoris xifrats de l'origen | `C:/ClubHoquei360-Backups/Encrypted/` | Tres directoris (dos del 10/11 i un del 16/11). L'informe anterior identifica dues exportacions xifrades i restauració pendent. Dos directoris contenen un dump xifrat. S’ha autenticat el flux age del 16/11 i se n’ha extret l’esquema, sense restaurar dades d’origen. |
+| Destí principal | `ch360_ihc_main_pgdata` | Còpia xifrada de l’esquema i rols, amb zero usuaris i zero files esportives, restaurada i contrastada en un contenidor sense xarxa. |
+
+Per fer la còpia de preimport, comprovar la identitat del clúster i fer `pg_dump -Fc` del destí amb xifrat durant l'exportació. Guardar la identitat de recuperació i el dump en espais privats fora del Git. Restaurar en un clúster nou sense ports ni muntatges compartits, recrear els rols NOLOGIN necessaris i verificar claus, comptatges, empremtes, definicions, grants i RLS. Les còpies dels pilots antics no serveixen com a evidència de restauració del nou destí.
+
+Procediments existents: [pilot WSL](docs/WSL_PRIVATE_PILOT.md), [backup independent verificat amb dades fictícies](docs/PHASE_3A13_ENCRYPTED_BACKUP_VALIDATION.md) i [operativa de còpia](ops/cloud-backup/RUNBOOK.md). La custòdia de recuperació independent del portàtil queda pendent de comprovació per a les còpies de producció.
+
+
+## Còpia del principal del 24/11
+
+Directori privat WSL `/root/.local/state/clubhoquei360-ihc-main/preimport-20261124.QGbp5d`. Conté `database.dump.age`, `roles.sql.age` sense contrasenyes, `SHA256SUMS` i `restore-proof.txt`. La identitat es guarda al subdirectori privat `backup-keys`, fora del paquet i al mateix portàtil. Les empremtes de dumps d'esquema (inclou ACL i RLS) i de dades de destí i restauració coincideixen. PostgreSQL va emetre un avís de referències circulars de `pilot_events` durant l'empremta `--data-only`; la restauració va fer servir el dump complet amb `--exit-on-error` i va acabar correctament.
+
+El DDL per inicialitzar una base buida prové de la còpia xifrada `20261116T135128Z-f93ff097d028474a9ce22cdad5bbe193`. Es va extreure amb `pg_restore --schema-only --no-owner --schema=public --schema=app_private` i es conserva amb mode 0600 a `/root/.local/state/clubhoquei360-ihc-main/source-schema-20261116.JUtfxT`. El procés d'instal·lació inclou els prerequisits locals i les migracions posteriors. La còpia del 24/11 acredita el destí actual, mentre que les proves finals de permisos i la còpia just abans de l'import s'han de repetir quan hi hagi comptes autoritzats.
