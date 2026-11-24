@@ -22,6 +22,14 @@ wsl -u root -- env PATH=/root/clubhoquei360-pilot/node-v24.16.0-linux-x64/bin:/u
 
 La sessió manté el web i el gateway. Aturar-la conserva PostgreSQL i el volum. Els pilots antics tenen la seva [guia pròpia](docs/WSL_PRIVATE_PILOT.md). Per recrear l’esquema en una base principal buida, `scripts/ihc-main-schema.sh` rep el DDL privat extret del backup i aplica les migracions posteriors en una sola transacció. Les instruccions de la font i de la còpia del destí són a [BACKUP_RECOVERY](BACKUP_RECOVERY.md). Cap script que acabi provisionant fixtures s’ha d’utilitzar per preparar les dades del principal.
 
+L'alta personal com a superadministrador global ha estat autoritzada el 24/11. L'ordre local següent demana el correu habitual i la contrasenya nova amb l'entrada de contrasenya oculta. Verifica una sessió sense afiliació abans de l'assignació i el permís global després.
+
+```powershell
+wsl -u root -- env PATH=/root/clubhoquei360-pilot/node-v24.16.0-linux-x64/bin:/usr/bin:/bin bash scripts/ihc-main-superadmin.sh
+```
+
+La càrrega federativa preparada consta de `scripts/ihc-main-export-readonly.sql` (snapshot de només lectura) i `scripts/ihc-main-import.mjs` (stdin privat, destí principal fix, validació de recomptes, FK i conflictes, i transacció). Repetir la còpia de destí després de l'alta. Verificar la lectura global i les denegacions abans de fer circular el paquet amb dades personals.
+
 ## Inventari Git
 
 Carpetes germanes. La columna «pendents» és el nombre d'entrades del porcelain Git al començament de l'auditoria, inclosos fitxers nous. Hi ha clons/còpies separats i worktrees que comparteixen el Git comú de `release-selector-20261114`; el directori pare és un espai de treball, no un repositori.

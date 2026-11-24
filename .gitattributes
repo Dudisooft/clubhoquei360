@@ -4,3 +4,4 @@ scripts/wsl-pilot-backup.sh text eol=lf
 scripts/wsl-pilot-tailscale.sh text eol=lf
 scripts/ihc-main.sh text eol=lf
 scripts/ihc-main-schema.sh text eol=lf
+scripts/ihc-main-superadmin.sh text eol=lf
