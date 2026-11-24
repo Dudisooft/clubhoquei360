@@ -4,7 +4,7 @@
 |---|---|---|---|
 | 56380 | `ops/wsl-private-pilot`, `60f6255` | 56321, proves | Port sense listener durant la sessió. Codi i clúster conservats. |
 | 56381 | `ops/ihc-redesign`, `4e49e16` | 56321, proves | Listener a 127.0.0.1. Contenidors antics actius, gateway 56321 sense listener. |
-| 56382 | `ops/ihc-integrated`, base `5767c1d` / `f655a0d` | **56327, principal** | Web i GoTrue responen. Esquema instal·lat: 45 taules públiques amb RLS, 0 usuaris i 0 files esportives importades. |
+| 56382 | `ops/ihc-integrated`, base `5767c1d` / `f655a0d` | **56327, principal** | Web i GoTrue responen. Esquema instal·lat: 45 taules públiques amb RLS, 1 superadministrador global autoritzat i 7.333 files federatives i de suport importades. |
 
 El clúster antic és `ch360_3a3_db`, volum `ch360_3a3_pgdata`, xarxa `ch360_3a3_isolated`. Inicialment es va tornar a invocar la seva rutina d'arrencada quan va fallar l'eina d'edició. Els contenidors seguien en marxa, la rutina va reafirmar els propietaris de dues funcions Auth i no va executar el provisionament de fixtures.
 
@@ -28,7 +28,7 @@ L'alta personal com a superadministrador global ha estat autoritzada el 24/11. L
 wsl -u root -- env PATH=/root/clubhoquei360-pilot/node-v24.16.0-linux-x64/bin:/usr/bin:/bin bash scripts/ihc-main-superadmin.sh
 ```
 
-La càrrega federativa preparada consta de `scripts/ihc-main-export-readonly.sql` (snapshot de només lectura) i `scripts/ihc-main-import.mjs` (stdin privat, destí principal fix, validació de recomptes, FK i conflictes, i transacció). Repetir la còpia de destí després de l'alta. Verificar la lectura global i les denegacions abans de fer circular el paquet amb dades personals.
+La càrrega federativa del 24/11 es va fer amb `scripts/ihc-main-export-readonly.sql` (snapshot de només lectura) i `scripts/ihc-main-import.mjs` (stdin privat, destí principal fix, validació de recomptes, FK i conflictes, i transacció). La còpia posterior a l'alta es va restaurar correctament abans d'importar. L'alta havia fallat perquè la restauració d'esquema ometia el permís USAGE sobre app_private. La migració 20261124100222 el restitueix a authenticated. S'ha completat l'alta sobre l'únic compte existent i s'ha verificat l'accés global via GoTrue i PostgREST.
 
 ## Inventari Git
 

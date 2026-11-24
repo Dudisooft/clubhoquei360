@@ -29,7 +29,8 @@ CREATE ROLE supabase_admin NOLOGIN;
 SQL
   cat "$schema"
   for migration in supabase/migrations/202611{16,17,23}*.sql \
-    supabase/migrations/20261124092829_revoke_legacy_pilot_claim.sql; do
+    supabase/migrations/20261124092829_revoke_legacy_pilot_claim.sql \
+    supabase/migrations/20261124100222_restore_authenticated_private_schema_usage.sql; do
     printf '\n'
     cat "$migration"
   done

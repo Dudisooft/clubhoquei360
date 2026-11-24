@@ -1,20 +1,22 @@
 # Inventari i correspondència de dades
 
-Font Supabase `oevprbchlhyglhvopnvy`, només lectura. Recomptes federatius repetits el 24/11 amb una consulta per club IHC, les seves inscripcions, partits vinculats i competicions. El pilot principal ja té esquema esportiu i **zero files importades**.
+Font Supabase `oevprbchlhyglhvopnvy`, només lectura. Recomptes federatius repetits el 24/11 amb una consulta per club IHC, les seves inscripcions, partits vinculats i competicions. El pilot principal ja conté les dades federatives i de suport verificades. La càrrega del 24/11 ha inserit 7.333 files, totes les quals concordaven amb els recomptes i les empremtes de l’origen per taula. Una segona execució ha inserit zero files.
 
-| Conjunt | Font i clau de correspondència | Supabase | Laboratori anterior, abans → després | Principal |
+| Conjunt | Font i clau de correspondència | Supabase | Laboratori anterior, abans → després | Principal, abans → després |
 |---|---|---:|---|---:|
-| Equips | `teams.club_id`, temporada `seasons` | 36 | 7 → 7 | 0 |
-| Partits | `federation_matches.id` a través de `federation_match_teams.entry_id` | 560 | 9 → 9 | 0 |
-| Identitats | `federation_players.id` referenciat per `federation_team_roster.player_id` | 237 | 0 → 0 | 0 |
-| Plantilla federativa | `federation_team_roster.entry_id → federation_team_entries.id` | 983 | 0 → 0 | 0 |
-| Alineacions | `federation_match_lineups.match_id` | 2.769 | 0 → 0 | 0 |
-| Estadística federativa | `federation_player_competition_stats.competition_id` | 510 | Taula absent | 0 |
-| Incidències federatives | `federation_match_events.match_id` | 422 | Taula absent | 0 |
+| Equips | `teams.club_id`, temporada `seasons` | 36 | 7 → 7 | 0 → 36 |
+| Partits | `federation_matches.id` a través de `federation_match_teams.entry_id` | 560 | 9 → 9 | 0 → 560 |
+| Identitats | `federation_players.id` referenciat per `federation_team_roster.player_id` | 237 | 0 → 0 | 0 → 237 |
+| Plantilla federativa | `federation_team_roster.entry_id → federation_team_entries.id` | 983 | 0 → 0 | 0 → 983 |
+| Alineacions | `federation_match_lineups.match_id` | 2.769 | 0 → 0 | 0 → 2.769 |
+| Estadística federativa | `federation_player_competition_stats.competition_id` | 510 | Taula absent | 0 → 510 |
+| Incidències federatives | `federation_match_events.match_id` | 422 | Taula absent | 0 → 422 |
 | Partits / fitxes operatives | `pilot_matches` / `pilot_players`, pendent verificar origen | 34 / 225¹ | 8 / 16 → 8 / 16 | 0 |
 | Partits / esdeveniments / sessions d'estadístiques | `stats_matches` / `stats_events` / `stats_sessions`, pendent verificar origen | 30 / 3 / 1¹ | 8 / 0 / 0 → 8 / 0 / 0 | 0 |
 
 ¹ Informe de «Recupera dades reals de ClubHoquei360» (`01a2093a-12b3-7161-b7af-bbcd25d2bbb3`); no recomptat en aquesta sessió. Les seves còpies de l'origen donen 506 partits FECAPA i 54 RFEP, 193 resultats i 182 partits amb alguna alineació.
+
+La càrrega també conserva 22 competicions, 36 grups, 38 inscripcions, 566 enllaços entre partits i inscripcions, 261 identitats de staff i 891 presències de staff, i les files de club i temporada. La sessió global ha confirmat els recomptes via REST i a Chrome s'han verificat els equips, el selector amb 560 partits, una fitxa federativa i una alineació oficial. El resum d'historial operatiu continua a zero perquè el comptador es refereix a registres interns del mòdul pilot, pendents de verificar per separat.
 
 S'han recomptat 38 inscripcions i 22 competicions, amb 36 equips. Les 38 inscripcions CSV/JSON i la instantània dels 54 partits RFEP del 10/11 són fonts de consulta de l'aplicació. Els 983 registres són plantilla **federativa** i la cobertura de plantilles esportives operatives i convocatòries reals segueix pendent d'acreditació. Els registres d'un partit poden incloure l'equip rival. Cal que l'abast d'una dada de partit derivi del partit autoritzat i el rol corresponent.
 
