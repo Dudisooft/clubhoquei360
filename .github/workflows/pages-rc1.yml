@@ -1,0 +1,46 @@
+name: Publish ClubHoquei360 RC1
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Reviewed commit SHA
+        required: true
+      approval:
+        description: Type PUBLICA to confirm the authorized release
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: clubhoquei360-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: inputs.expected_sha == github.sha && inputs.approval == 'PUBLICA'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: node ops/rc1/check-pages.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: work/site
+  deploy:
+    permissions:
+      pages: write
+      id-token: write
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
