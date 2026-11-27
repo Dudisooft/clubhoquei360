@@ -25,7 +25,7 @@ export function mountOfficialPreview({db,root,getMatch=()=>null,getCatalogue=()=
      }catch{}
     }
     const timeline=document.createElement('p');timeline.textContent='Incidències oficials: pendents de recuperar. Els totals no defineixen la cronologia.';output.append(timeline);
-    const note=document.createElement('p');note.textContent=(data.state==='stale'?'Còpia temporal pendent d’actualització':'Acta oficial consultada')+' · '+data.cache.report_verified_at+' · No modifica convocatòries, titulars ni estadístiques.';output.append(note);
+    const note=document.createElement('p');note.textContent=(data.state==='saved'?'Acta oficial desada':data.state==='stale'?'Còpia temporal pendent d’actualització':'Acta oficial consultada')+' · '+data.cache.report_verified_at+' · No modifica convocatòries, titulars ni estadístiques.';output.append(note);
     for(const side of ['home','away']){
      const title=document.createElement('h3');title.textContent=side==='home'?'Local':'Visitant';const list=document.createElement('ul');
      for(const p of data.report.sides[side]||[]){const item=document.createElement('li');item.textContent=(p.number??'—')+' · '+(p.name||'Nom no disponible')+(p.position==='goalkeeper'?' · Porter':'')+(p.starter===true?' · Cinc inicial':'');

@@ -13,3 +13,4 @@
 20261124140935_scope_catalogue_operational_context_by_club.sql
 20261127110835_match_whatsapp_scope.sql
 20261127111916_revoke_client_truncate_rc1.sql
+20261127142500_ihc_verified_team_age_groups.sql
