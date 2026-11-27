@@ -96,6 +96,11 @@ test('shared federation identifiers keep each club’s operational match and per
   [manresa.fixture,manresa.group,JSON.stringify({data_layer:'public_federation',home_team_id:'9001',away_team_id:'12419'})]);
  await asOwner(db,"insert into federation_match_teams values($1,$2,'home')",[manresa.fixture,manresa.entry]);
  assert.equal((await access('delegate',{p_catalogue:manresa.fixture})).read,false);
+ await asOwner(db,"insert into club_memberships values($1,$2,$3,'delegate')",[ID.manager,manresa.club,manresa.team]);
+ const delegated=await asUser(db,'manager','select * from public.match_whatsapp_teams($1)',[manresa.fixture]);
+ assert.deepEqual(delegated.rows.map(row=>row.id),[manresa.team]);
+ assert.deepEqual((await asUser(db,'delegate','select * from public.match_whatsapp_teams($1)',[manresa.fixture])).rows,[]);
+
  assert.equal((await access('alien',{p_catalogue:manresa.fixture})).operational,null);
  assert.equal((await access('secondary',{p_catalogue:manresa.fixture})).operational,null);
  assert.equal((await access('alien',{p_match:ID.match})).read,false);

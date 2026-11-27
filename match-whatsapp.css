@@ -1,0 +1,9 @@
+#matchWhatsAppDialog{width:min(44rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;border:1px solid var(--line,#68738a);border-radius:1rem;padding:clamp(.85rem,3vw,1.4rem);background:var(--workspace-panel,var(--panel,Canvas));color:inherit;box-sizing:border-box}
+#matchWhatsAppDialog::backdrop{background:#101827a8}
+#matchWhatsAppDialog h2{margin:0 0 .8rem}
+.whatsapp-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.6rem .8rem}
+#matchWhatsAppDialog label{display:grid;gap:.25rem;min-width:0}
+#matchWhatsAppDialog input:not([type=checkbox]),#matchWhatsAppDialog textarea,#matchWhatsAppDialog select{width:100%;box-sizing:border-box}
+#matchWhatsAppDialog .whatsapp-check{display:flex;align-items:center}
+.whatsapp-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.65rem}
+#matchWhatsAppDialog [role=status]{min-height:1.4em}

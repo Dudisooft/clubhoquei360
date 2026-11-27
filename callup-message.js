@@ -41,3 +41,23 @@ JORNADA ${value(f.round)} ${value(f.competition_name)}
 EQUIP I FORÇA!!🔴🔵💪🤟`;
  return {text,warnings,maps};
 }
+
+export function whatsappFixtureMessage(f){
+ const value=x=>String(x??'').trim();
+ const round=value(f.round).replace(/^JORNADA\s*/i,'');
+ const competition=[round?'JORNADA '+round:'',value(f.competition)].filter(Boolean).join(' · ');
+ return [
+  '‼️ *CONVOCATÒRIA '+value(f.team).toLocaleUpperCase('ca')+'*',
+  competition?'\n*'+competition+'*':'',
+  f.day?'\n📅 '+value(f.day):'',
+  f.hour?'⏰ Hora Partit: '+value(f.hour)+'h':'',
+  f.home&&f.away?'🏑 '+value(f.home)+' - '+value(f.away):'',
+  f.venue?'\n📍 Pista: '+value(f.venue):'',
+  verifiedMaps({maps_url:f.maps,maps_verified:f.mapsVerified})||'',
+  f.meeting?'\n⏰ *Convocats: '+value(f.meeting)+'h*':'',
+  f.kit?'\n👕 Samarreta: '+value(f.kit):'',
+  f.street?'\n👕 '+value(f.street):'',
+  f.notes?'\n'+value(f.notes):'',
+  f.cheer?'\n*'+value(f.cheer)+'*':''
+ ].filter(Boolean).join('\n');
+}

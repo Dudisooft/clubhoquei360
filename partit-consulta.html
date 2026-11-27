@@ -1,2 +1,37 @@
 <!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClubHoquei360 · Consulta del partit</title><link rel="stylesheet" href="basic.css"><link rel="stylesheet" href="./club-theme.css"><link rel="stylesheet" href="./workspace-skin.css">
-<script src="./dashboard-theme.js"></script><script type="module" src="./workspace-skin.js"></script><link rel="stylesheet" href="./match-cards.css"></head><body><header><div id="workspaceIdentity"></div><h1>ClubHoquei360 · Partit</h1><a href="dashboard.html">Dashboard</a><label class="workspace-theme">Tema <select id="themePicker"><option value="dark">Fosc</option><option value="light">Clar</option></select></label></header><main><p><a href="./convocatoria.html">Prepara convocatòria per WhatsApp</a></p><p><a href="partit.html">Canvia de partit</a></p><section class="panel"><h2 id="fixtureTitle">Consulta del partit</h2><p id="fixtureDetails"></p><p id="lineupStatus" class="muted" aria-live="polite">Consultant alineacions…</p><nav id="preparationModes" aria-label="Modes de preparació" hidden></nav><p id="previewStatus" role="status">Verificant accés…</p><a id="openExisting" class="primary wide" hidden>Obre el registre existent</a><button id="activateMatch" class="primary wide" hidden>Activa el registre d’aquest partit</button><p id="activationNote" class="muted">Consultar el calendari no crea partits, convocatòries ni estadístiques.</p></section></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script><script type="module" src="match-preview.js?v=readonly20261104"></script></body></html>
+<script src="./dashboard-theme.js"></script><script type="module" src="./workspace-skin.js"></script><link rel="stylesheet" href="./match-cards.css"><link rel="stylesheet" href="./match-whatsapp.css"></head><body><header><div id="workspaceIdentity"></div><h1>ClubHoquei360 · Partit</h1><a href="dashboard.html">Dashboard</a><label class="workspace-theme">Tema <select id="themePicker"><option value="dark">Fosc</option><option value="light">Clar</option></select></label></header><main><p><a href="partit.html">Canvia de partit</a></p><section class="panel"><h2 id="fixtureTitle">Consulta del partit</h2><p id="fixtureDetails"></p>
+<button type="button" id="matchWhatsApp" hidden><span aria-hidden="true">💬</span> Generar convocatòria WhatsApp</button>
+<dialog id="matchWhatsAppDialog" aria-labelledby="whatsappTitle">
+ <form>
+  <h2 id="whatsappTitle">Convocatòria WhatsApp</h2>
+  <div class="whatsapp-fields">
+   <label>Equip propi<select name="team"></select></label>
+   <label>Competició<input name="competition"></label>
+   <label>Jornada<input name="round"></label>
+   <label>Dia i data<input name="day"></label>
+   <label>Hora del partit<input name="hour" type="time"></label>
+   <label>Hora de convocatòria<input name="meeting" type="time"></label>
+   <label>Equip local<input name="home"></label>
+   <label>Equip visitant<input name="away"></label>
+   <label>Pavelló<input name="venue"></label>
+   <label>Google Maps<input name="maps" type="url" inputmode="url"></label>
+   <label class="whatsapp-check"><input name="mapsVerified" type="checkbox"> He verificat la ubicació</label>
+   <label>Marge de convocatòria (minuts)<input name="margin" type="number" min="0" max="240" required></label>
+   <label>Equipació<input name="kit" maxlength="250"></label>
+   <label>Indumentària de carrer<input name="street" maxlength="250"></label>
+   <label>Missatge d’ànim<input name="cheer" maxlength="250"></label>
+   <label>Observacions<textarea name="notes" rows="2"></textarea></label>
+  </div>
+  <div class="whatsapp-actions">
+   <button type="submit">Generar text</button>
+   <button type="button" data-save>Recorda les preferències</button>
+  </div>
+  <label>Missatge editable<textarea name="message" rows="9"></textarea></label>
+  <p role="status" aria-live="polite"></p>
+  <div class="whatsapp-actions">
+   <button type="button" data-copy>Copiar text</button>
+   <button type="button" data-whatsapp>Obrir WhatsApp</button>
+   <button type="button" data-close>Tancar</button>
+  </div>
+ </form>
+</dialog><p id="lineupStatus" class="muted" aria-live="polite">Consultant alineacions…</p><nav id="preparationModes" aria-label="Modes de preparació" hidden></nav><p id="previewStatus" role="status">Verificant accés…</p><a id="openExisting" class="primary wide" hidden>Obre el registre existent</a><button id="activateMatch" class="primary wide" hidden>Activa el registre d’aquest partit</button><p id="activationNote" class="muted">Consultar el calendari no crea partits, convocatòries ni estadístiques.</p></section></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script><script type="module" src="match-preview.js?v=readonly20261104"></script></body></html>

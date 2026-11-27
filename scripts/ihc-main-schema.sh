@@ -36,7 +36,8 @@ SQL
     supabase/migrations/20261124102623_assigned_workspace_roles.sql \
     supabase/migrations/20261124103218_mark_undated_catalogue_consultation_only.sql \
     supabase/migrations/20261124104445_persist_match_preparation_drafts.sql \
-    supabase/migrations/20261124140935_scope_catalogue_operational_context_by_club.sql; do
+    supabase/migrations/20261124140935_scope_catalogue_operational_context_by_club.sql \
+    supabase/migrations/20261127110835_match_whatsapp_scope.sql; do
     printf '\n'
     cat "$migration"
   done
