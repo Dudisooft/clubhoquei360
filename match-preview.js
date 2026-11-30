@@ -6,6 +6,7 @@ import {db} from './app-client.js';
 import {operativeMatchHref} from './match-navigation.js';
 import {readLineupSummary} from './match-provenance.js';
 import {readModeAccess,modeAllowed,activateCatalogue} from './match-mode-access.js';
+import {renderCalendarChanges} from './match-calendar-changes.js';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),catalogue=params.get('catalogue'),mode=params.get('mode');
 let access,fixture;
 const href=id=>operativeMatchHref(id,mode,fixture);
@@ -19,6 +20,32 @@ const href=id=>operativeMatchHref(id,mode,fixture);
  if(owner.error)throw owner.error;
  const club=owner.data?.federation_competitions;
  if(params.get('club')&&club?.club_id!==params.get('club'))throw Error('El partit no correspon al club actiu.');
+ let calendarState=null;
+ const calendarRoot=document.createElement('section');
+ calendarRoot.className='panel';
+ calendarRoot.hidden=true;
+ document.querySelector('main').append(calendarRoot);
+ try{
+  const {data}=await db.rpc('match_calendar_state',{p_match:catalogue},{get:true});
+  calendarState=data;
+  if(data?.effective){
+   f.federation_start_at=data.effective.starts_at;
+   if(f.venue!==data.effective.venue){
+    f.raw_data={...f.raw_data,address:null,address_verified:false,maps_url:null,maps_verified:false};
+    f.calendar_venue_override=true;
+   }
+   f.venue=data.effective.venue;
+   renderCalendarChanges(calendarRoot,data,async(changes,reason)=>{
+    const {error}=await db.rpc('match_calendar_correct',{p_match:catalogue,p_revision:data.revision,p_changes:changes,p_reason:reason});
+    if(error)throw error;
+    location.reload();
+   },async review=>{
+    const {error}=await db.rpc('match_calendar_acknowledge',{p_match:catalogue,p_team:review.team_id,p_revision:review.revision});
+    if(error)throw error;
+    location.reload();
+   });
+  }
+ }catch{}
  applyWorkspaceSkin(club?.clubs?.name||'',{club_id:club?.club_id});
  fixture=f;mountOfficialPreview({db,root:document.querySelector('main'),getCatalogue:()=>catalogue});readLineupSummary(db,f).then(summary=>{$('lineupStatus').textContent=summary.text;});$('fixtureTitle').textContent=f.home_team+' – '+f.away_team;
  const relation=await db.from('federation_match_teams').select('side,federation_team_entries(club_team_id)').eq('match_id',catalogue);
@@ -30,9 +57,10 @@ const href=id=>operativeMatchHref(id,mode,fixture);
   $('fixtureTitle').innerHTML=titleSide('home')+' <span aria-hidden="true">–</span> '+titleSide('away');
  }
  $('fixtureDetails').textContent=(f.federation_start_at?new Date(f.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Data pendent')+(mode?' · Mode '+(mode==='base'?'Base':'Avançat'):'')+(f.venue?' · '+f.venue:'')+' · '+(f.home_score!=null&&f.away_score!=null?'Resultat publicat '+f.home_score+'–'+f.away_score:Date.parse(f.federation_start_at)>Date.now()?'Partit futur':'Sense resultat publicat / estat en curs no acreditat');
+ if(calendarState?.manual)$('fixtureDetails').textContent+=' · Correcció provisional del club';
  void db.rpc('match_whatsapp_teams',{p_fixture:catalogue}).then(({data,error})=>{
   const teams=error?[]:(data||[]).filter(team=>team.club_id===club?.club_id);
-  if(teams.length)mountMatchWhatsApp({fixture:f,competition:club.name,teams,userId:auth.data.user.id});
+  if(teams.length)mountMatchWhatsApp({db,fixture:f,competition:club.name,teams,userId:auth.data.user.id});
  }).catch(()=>{});
  $('previewStatus').textContent=access.operational?'El partit té context operatiu. La consulta no el modifica.':'Calendari federatiu disponible. Encara no hi ha context operatiu; el fet de ser futur no impedeix consultar-lo.';
  if(!mode){

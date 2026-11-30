@@ -1,6 +1,6 @@
 import {meetingTime, verifiedMaps, whatsappFixtureMessage} from './callup-message.js';
 
-export function mountMatchWhatsApp({fixture,competition,teams,userId}){
+export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
  const button=document.getElementById('matchWhatsApp');
  const dialog=document.getElementById('matchWhatsAppDialog');
  const field=name=>dialog.querySelector('[name="'+name+'"]');
@@ -14,16 +14,36 @@ export function mountMatchWhatsApp({fixture,competition,teams,userId}){
   const team=teams.find(item=>item.id===picker.value);
   return 'ch360-whatsapp:'+userId+':'+team.club_id+':'+team.id;
  };
- const locationKey=()=>key()+':fixture:'+fixture.id;
+ const venuePicker=field('venueChoice');
+ const saveVenue=dialog.querySelector('[data-save-maps]');
+ let venueData=null;
+ let messageEdited=false;
+ const statusLabels={usual:'Habitual',alternative:'Alternatiu',closed:'Tancat',works:'En obres',verified:'Verificat'};
+ const active=venue=>!['closed','works'].includes(venue.status);
  const locationFields=['venue','address','maps'];
- function matchLocation(){
-  let saved;
-  try{saved=JSON.parse(localStorage.getItem(locationKey()));}catch{}
-  field('venue').value=saved?.venue??fixture.venue??'';
+ function matchLocation(saved){
+  const selectable=venueData?.options||[];
+  const options=selectable.filter(active);
+  const normalize=text=>(text||'').trim().toLocaleLowerCase('ca');
+  const matching=options.filter(venue=>normalize(venue.name)===normalize(fixture.venue));
+  if(saved===undefined)saved=selectable.find(venue=>venue.selected&&(!fixture.calendar_venue_override||normalize(venue.name)===normalize(fixture.venue)))||
+   (fixture.venue ? matching.length===1&&matching[0] : selectable.length===1&&options[0]?.status==='usual'&&options[0]);
+  venuePicker.value=saved?.id||'';
+  field('venue').value=saved?.name??fixture.venue??'';
   field('address').value=saved?.address??fixture.raw_data?.address??'';
-  const maps=verifiedMaps(saved?{maps_url:saved.maps,maps_verified:true}:fixture.raw_data);
+  field('venueStatus').value=saved?.status||'verified';
+  field('assignVenue').checked=!saved||active(saved);
+  const blocked=selectable.some(venue=>!active(venue)&&normalize(venue.name)===normalize(fixture.venue));
+  const maps=saved?active(saved)&&verifiedMaps({maps_url:saved.maps_url,maps_verified:true}):!blocked&&verifiedMaps(fixture.raw_data);
   field('maps').value=maps||'';
   field('mapsVerified').checked=Boolean(maps);
+ }
+ function showVenues(data){
+  venueData=data;
+  venuePicker.replaceChildren(new Option('Ubicació del partit',''),...data.options.map(venue=>
+   new Option(venue.name+' · '+statusLabels[venue.status],venue.id)));
+  saveVenue.disabled=false;
+  matchLocation();
  }
  function updateMeeting(){
   const hour=field('hour').value, margin=Number(field('margin').value);
@@ -43,14 +63,17 @@ export function mountMatchWhatsApp({fixture,competition,teams,userId}){
  }
  function generate(){
   const fields=Object.fromEntries(new FormData(dialog.querySelector('form')));
-  const maps=verifiedLocation();
-  if(fields.mapsVerified && !maps){
+  const open=active({status:fields.venueStatus});
+  const maps=open?verifiedLocation():null;
+  if(open&&fields.mapsVerified&&!maps){
    status.textContent='Verifica l’enllaç de Google Maps o deixa’l buit.';
    return;
   }
   fields.maps=maps;
+  if(!open){fields.venue='';fields.mapsVerified=false;}
   fields.team=picker.selectedOptions[0].textContent;
   field('message').value=whatsappFixtureMessage(fields);
+  messageEdited=false;
   status.textContent='Text generat. El pots editar abans de copiar-lo o obrir WhatsApp.';
  }
  function verifiedLocation(){
@@ -66,21 +89,40 @@ export function mountMatchWhatsApp({fixture,competition,teams,userId}){
   venue:fixture.venue,round:fixture.round_label,competition}))field(name).value=value||'';
  for(const name of locationFields)field(name).oninput=()=>{field('mapsVerified').checked=false;};
  dialog.querySelector('[data-search-maps]').onclick=()=>{
-  const query=[field('venue').value.trim(),field('address').value.trim()].filter(Boolean).join(', ');
+  const query=[field('venue').value.trim(),field('address').value.trim(),
+   venueData?.host_name||fixture.raw_data?.home_club_name||fixture.home_team,
+   fixture.raw_data?.venue_municipality||fixture.raw_data?.municipality].filter(Boolean).join(', ');
   if(!query){status.textContent='Introdueix el pavelló o l’adreça.';return;}
   window.open('https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query}),'_blank','noopener,noreferrer');
  };
- dialog.querySelector('[data-save-maps]').onclick=()=>{
+ venuePicker.onchange=()=>{
+  const venue=venueData?.options.find(item=>item.id===venuePicker.value);
+  matchLocation(venue||null);
+  if(venue&&!active(venue)){field('maps').value=venue.maps_url;field('mapsVerified').checked=true;}
+  else if(venue)field('mapsVerified').checked=false;
+ };
+ field('venueStatus').onchange=()=>{
+  if(!active({status:field('venueStatus').value}))field('assignVenue').checked=false;
+ };
+ field('message').oninput=()=>{messageEdited=true;};
+ saveVenue.onclick=async()=>{
   const maps=verifiedLocation();
   if(!maps){status.textContent='Confirma l’adreça o un enllaç vàlid de Google Maps.';return;}
+  if(!field('venue').value.trim()){status.textContent='Introdueix el nom del pavelló.';return;}
+  saveVenue.disabled=true;
   try{
-   localStorage.setItem(locationKey(),JSON.stringify({venue:field('venue').value,address:field('address').value,maps}));
-   field('maps').value=maps;
-   status.textContent='Ubicació verificada desada per al partit en aquest navegador.';
-  }catch{status.textContent='No s’ha pogut desar la ubicació.';}
+   const {data,error}=await db.rpc('save_match_venue',{p_fixture:fixture.id,p_venue:venuePicker.value||null,
+    p_name:field('venue').value.trim(),p_address:field('address').value.trim(),p_maps_url:maps,
+    p_status:field('venueStatus').value,p_assign:field('assignVenue').checked});
+   if(error)throw error;
+   showVenues(data);
+   if(!messageEdited)generate();
+   status.textContent=messageEdited?'Ubicació desada. Prem «Generar text» per actualitzar el missatge.':'Ubicació verificada desada al catàleg compartit.';
+  }catch(error){status.textContent=error.code==='22023'?error.message:'No s’ha pogut desar la ubicació compartida.';}
+  finally{saveVenue.disabled=false;}
  };
  field('hour').onchange=field('margin').onchange=updateMeeting;
- picker.onchange=()=>{preferences();matchLocation();generate();};
+ picker.onchange=()=>{preferences();generate();};
  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();generate();};
  dialog.querySelector('[data-save]').onclick=()=>{
   if(!field('margin').reportValidity())return;
@@ -101,6 +143,17 @@ export function mountMatchWhatsApp({fixture,competition,teams,userId}){
  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
  preferences();
  matchLocation();
- button.onclick=()=>{if(!field('message').value)generate();dialog.showModal();};
+ saveVenue.disabled=true;
+ button.onclick=async()=>{
+  if(!field('message').value)generate();
+  dialog.showModal();
+  if(!db||venueData)return;
+  try{
+   const {data,error}=await db.rpc('read_match_venues',{p_fixture:fixture.id},{get:true});
+   if(error||!data)return;
+   showVenues(data);
+   if(!messageEdited&&!field('message').matches(':focus'))generate();
+  }catch{}
+ };
  button.hidden=false;
 }

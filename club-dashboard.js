@@ -7,6 +7,7 @@ import {safeCrest} from './basic-roster.js';
 import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
 import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
+import {calendarChangeText} from './match-calendar-changes.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
 import {compareCallup} from './callup-review.js';
@@ -56,16 +57,67 @@ function baseLink(f){
 }
 let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
+let calendarNoticeRequest=0;
+let calendarNoticeKey='';
+let calendarNotices=new Map();
+function showCalendarNotices(rows,club,team){
+ const target=$('calendarNotices');
+ const key=JSON.stringify([club,team,sessionVersion]);
+ if(key===calendarNoticeKey)return;
+ calendarNoticeKey=key;
+ const request=++calendarNoticeRequest;
+ calendarNotices=new Map();
+ target.replaceChildren();
+ target.hidden=true;
+ if(!rows.length)return;
+ const byId=new Map(rows.map(row=>[row.id,row]));
+ void (async()=>{
+  const ids=[...byId.keys()];
+  const batches=[];
+  for(let i=0;i<ids.length;i+=100)batches.push(ids.slice(i,i+100));
+  const responses=await Promise.all(batches.map(p_matches=>db.rpc('match_calendar_notices',{p_matches})));
+  if(request!==calendarNoticeRequest||responses.some(response=>response.error))return;
+  const notices=responses.flatMap(response=>response.data||[]);
+  calendarNotices=new Map(notices.map(notice=>[notice.match_id||notice.id,notice]));
+  const changed=notices.filter(notice=>byId.has(notice.match_id||notice.id));
+  const heading=document.createElement('h2');
+  heading.textContent='Avisos del calendari';
+  const list=document.createElement('ul');
+  for(const notice of changed){
+   const row=byId.get(notice.match_id||notice.id);
+   const fixture=document.createElement('a');
+   fixture.href='./partit-consulta.html?'+new URLSearchParams({club,catalogue:row.id});
+   fixture.textContent=[row.home_team,row.away_team].filter(Boolean).join(' – ');
+   const item=document.createElement('li');
+   item.append(fixture,notice.review_required?' · Convocatòria pendent de revisió':'');
+   const change=notice.changes?.[0];
+   if(change){
+    const diff=document.createElement('p');
+    diff.textContent=calendarChangeText(change.previous)+' → '+calendarChangeText(change.current);
+    item.append(diff);
+   }
+   list.append(item);
+  }
+  target.append(heading,list);
+  target.hidden=!changed.length;
+  renderWorkspaceCalendar();
+ })().catch(()=>{});
+}
 function renderWorkspaceCalendar(){
  const root=$('workspaceCalendar');
  root.hidden=callupPage||!matchCatalogue||!!detail||!$('clubPicker').value;
- if(root.hidden)return;
+ if(root.hidden){showCalendarNotices([], '', '');return;}
  const club=$('clubPicker').value,team=$('teamPicker').value;
  const competitions=new Map(matchCatalogue.competitions.map(c=>[c.id,c]));
  const rows=calendarRows.filter(f=>competitions.get(f.competition)?.club_id===club&&(!team||f.teams.includes(team)));
- root.innerHTML=matchCards(rows.map(fixture=>catalogueCard({fixture,competition:competitions.get(fixture.competition),
+ showCalendarNotices(rows,club,team);
+ root.innerHTML=matchCards(rows.map(original=>{
+ const notice=calendarNotices.get(original.id);
+ const fixture=notice?.effective?{...original,federation_start_at:notice.effective.starts_at}:original;
+ return catalogueCard({fixture,competition:competitions.get(fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},matchCatalogue.entries,
-  './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}))),{id:'home',scope:true,state:dashboardCards});
+  './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}));
+ }),{id:'home',scope:true,state:dashboardCards});
 }
 $('workspaceCalendar').onchange=event=>handleMatchCardScope(event.target,'home',dashboardCards,renderWorkspaceCalendar);
 $('workspaceCalendar').onclick=event=>{
