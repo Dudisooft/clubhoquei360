@@ -17,10 +17,14 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await page.route('https://sidgad.cloud/**',r=>r.fulfill({status:404,body:''}));
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`
  const fixture=${JSON.stringify(fixture)},candidates=${JSON.stringify(candidates)};
+ const club={id:'club-fixture',name:'Igualada Hoquei Club'};
+ fixture.club_id=club.id;
  let callup=null,history=[];
  export const db={
   auth:{getUser:async()=>({data:{user:{id:'fictici',email:'coordinador@example.test'}}})},
+  from(table){return {select(){return this;},order:async()=>({data:table==='clubs'?[club]:table==='teams'?[{id:fixture.team_id,club_id:club.id,name:fixture.team_name}]:[]})};},
   async rpc(name,args){
+   if(name==='workspace_roles')return {data:['section_coordinator']};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{teams:[]}};
    if(name==='read_club_callup_detail')return {error:{code:'PGRST202'}};
@@ -32,14 +36,19 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
    return {data:{revision:callup.revision}};
   }
  };`}));
- await page.goto('/clubhoquei360/dashboard.html');
+ await page.goto('/clubhoquei360/dashboard.html?vista=convocatories');
  await expect(page.locator('#teamPicker')).toBeVisible();
- await expect(page.locator('#tasks')).toContainText('Prepara la convocatòria');
+ await expect(page.locator('#fixtures')).toContainText('Preparar convocatòria');
  await expect(page.locator('#toggleNavigation')).toHaveAttribute('aria-expanded','false');
  await page.locator('#toggleNavigation').click();
  await expect(page.locator('#toggleNavigation')).toHaveAttribute('aria-expanded','true');
  await page.getByRole('link',{name:'Preparar convocatòria'}).click();
  await expect(page.locator('#editor')).toBeVisible();
+ const search=page.getByRole('searchbox',{name:'Cerca a la plantilla i els reforços'});
+ await search.fill('reforc');
+ await expect(page.getByRole('checkbox',{name:/Reforç fictici/})).toBeVisible();
+ await expect(page.locator('.roster-option').filter({hasText:'Portera fictícia'})).toBeHidden();
+ await search.fill('');
  await page.locator('#toggleGuide').click();
  await expect(page.locator('#guide')).toContainText('Pas 2');
  await page.locator('#selectAll').click();
@@ -48,6 +57,7 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await page.locator('#clearSelection').click();
  await expect(page.locator('#reviewPublication')).toBeDisabled();
  await page.getByRole('checkbox',{name:/Portera fictícia/}).check();
+ await expect(page.locator('.roster-option').filter({hasText:'Portera fictícia'}).locator('[data-callup-choice]')).toHaveText('Convocat');
  await page.getByRole('button',{name:'Substitueix',exact:true}).click();
  await expect(page.getByRole('checkbox',{name:/Reforç fictici/})).toBeChecked();
  await expect(page.getByRole('checkbox',{name:/Portera fictícia/})).not.toBeChecked();
