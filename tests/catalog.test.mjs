@@ -19,4 +19,29 @@ test('category, team and player links navigate through the official catalogue',(
  h.run(`location.search='?club=club&person=player%3Ap1';wire();render();`);
  assert.match(h.document.querySelector('h2').textContent,/Fitxa individual/);
 });
+test('team presents roster staff and match observations as separate sources with an exact fixture link',()=>{
+ const h=ui();
+ h.run(`catalog.roster.push(
+  {id:'staff-roster',entry_id:'e1',role:'staff',display_name:'Staff de plantilla fictici',raw_data:{verification:'official_roster',staff_role:'DELEGADO'}},
+  {id:'staff-match',entry_id:'e1',role:'staff',display_name:'Staff observat fictici',raw_data:{verification:'official_match_participant',staff_role:'E1',observed_match_id:'200'}}
+ );location.search='?club=club&team=ta';wire();render();`);
+ const content=h.document.querySelector('#content');
+ const staff=Array.from(content.querySelectorAll('section')).find(section=>section.querySelector('h2').textContent==='Responsables esportius');
+ assert.match(staff.querySelector('table').textContent,/Staff de plantilla ficticiDelegat/);
+ assert.doesNotMatch(staff.querySelector('table').textContent,/Staff observat fictici/);
+ const observed=staff.querySelector('details');
+ assert.match(observed.textContent,/Staff observat ficticiEntrenador principal/);
+ assert.ok(observed.querySelector('a[href="./partit-consulta.html?club=club&catalogue=f1"]'));
+ assert.ok(observed.querySelector('a[href*="person=record%3Astaff-match"]'));
+});
+test('individual official appearances require a nonempty stable identity',()=>{
+ const c=new Cat({
+  lineups:[{id:'missing'},{id:'other',player_id:'other'},{id:'known',player_id:'p1'}],
+  staffPresences:[{id:'unlinked',display_name:'Same'},{id:'staff-other',display_name:'Same',staff_person_id:'s2'},{id:'staff-known',staff_person_id:'s1'}]
+ });
+ assert.equal(c.playerAppearances([{}]).length,0);
+ assert.deepEqual([...c.playerAppearances([{}, {player_id:'p1'}]).map(row=>row.id)],['known']);
+ assert.equal(c.staffAppearances([{display_name:'Same'}]).length,0);
+ assert.deepEqual([...c.staffAppearances([{staff_person_id:'s1'}]).map(row=>row.id)],['staff-known']);
+});
 test('all table column types sort ascending then descending without mixed-type crashes',()=>{const h=ui();h.run(`$('content').innerHTML=dataTable(['Dorsal','Data','Resultat','Minuts','Valor'],[['12','<span data-sort="200">2/1/2026</span>','<span data-sort="[3,2]">3 – 2</span>','10:20','—'],['2','<span data-sort="100">1/1/2026</span>','<span data-sort="[1,0]">1 – 0</span>','2:15','4']]);sortableTables();`);for(let i=0;i<5;i++){h.document.querySelectorAll('th')[i].click();h.document.querySelectorAll('th')[i].click();assert.equal(h.document.querySelectorAll('th')[i].getAttribute('aria-sort'),'descending');}h.document.querySelectorAll('th')[0].click();assert.equal(h.document.querySelector('tbody tr td').textContent,'2');});
