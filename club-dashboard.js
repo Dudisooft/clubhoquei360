@@ -6,6 +6,7 @@ import {db} from './app-client.js';
 import {safeCrest} from './basic-roster.js';
 import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
+import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
 import {compareCallup} from './callup-review.js';
@@ -155,7 +156,22 @@ async function loadWeek(scoped,club){
    :'No s’ha pogut actualitzar la setmana. Mostrem els partits disponibles.';
   return;
  }
+ const visible=scopeCallupFixtures(data,teams,club,$('teamPicker').value);
  renderWeek(scopeCallupFixtures([...data,...scoped.filter(f=>!f.starts_at)],teams,club,$('teamPicker').value));
+ const rows=weeklyCallupRows(groupWeek(visible,pickedWeek).flatMap(day=>day.matches));
+ const download=$('downloadCallupWeek');
+ download.disabled=rows.length<2;
+ download.onclick=()=>{
+  if(request!==weekRequest||!weekly||detail||previewRole()||download.disabled)return;
+  const url=URL.createObjectURL(weeklyCallupWorkbook(rows));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='convocatories-'+pickedWeek+'.xlsx';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
 }
 
 let syncTeam='';
@@ -214,6 +230,8 @@ function renderList(){
  showTeamRoster($('teamPicker').value);
  void showFederationSync();
  weekRequest++;
+ $('downloadCallupWeek').disabled=true;
+ $('downloadCallupWeek').onclick=null;
  const club=$('clubPicker').value;
  const selected=scopeCallupFixtures(fixtures,teams,club,$('teamPicker').value).map(visibleFixture);
  const visible=selected.filter(f=>!f.past||callupPage&&$('showPast').checked);
@@ -320,10 +338,10 @@ function selectedStaff(){
  return {coaches:names('staffCoaches'),delegates:names('staffDelegates')};
 }
 function group(label,players){
- return '<fieldset><legend>'+esc(label)+'</legend>'+players.map(p=>`
+ return '<fieldset data-callup-group><legend>'+esc(label)+'</legend>'+players.map(p=>`
  <label class="roster-option"><input type="checkbox" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
  <span><strong>${esc(p.dorsal==null?'—':'#'+p.dorsal)} · ${esc(p.full_name)}</strong>
- <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'}</small></span></label>`).join('')+'</fieldset>';
+ <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'} · <span data-callup-choice>${selection.has(p.id)?'Convocat':'No convocat'}</span></small></span></label>`).join('')+'</fieldset>';
 }
 function renderDetail(){
  const {fixture:f,candidates,history:versions}=detail;
@@ -360,6 +378,7 @@ function renderDetail(){
   </fieldset>
   <p id="overlapWarning" class="warning" role="status" hidden></p>
   ${missing.length?'<p class="warning">Jugadors de l’última versió que han deixat de ser elegibles: '+esc(missing.map(p=>p.full_name).join(', '))+'.</p>':''}
+  ${candidates.length?'<label>Cerca a la plantilla i els reforços <input type="search" id="callupPlayerSearch"></label><p id="callupSearchEmpty" hidden>Cap jugador amb aquesta cerca.</p>':''}
   <h3>Plantilla</h3>${original}
   <h3>Reforços elegibles</h3>${groups.size?[...groups.values()].map(players=>group(players[0].origin_team,players)).join(''):'<p>Cap reforç elegible.</p>'}
   ${Array.isArray(detail.official_lineup)?'<details><summary>Acta federativa de l’equip</summary><ul>'+
@@ -383,12 +402,28 @@ function renderDetail(){
   onReload:()=>workflowVersion===sessionVersion?loadDetail(f.fixture_id,f.team_id,workflowVersion):Promise.resolve()});
  showGuide();
  if(!canEdit)return;
+ if($('callupPlayerSearch'))$('callupPlayerSearch').oninput=()=>{
+  const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('ca').trim();
+  const query=normalize($('callupPlayerSearch').value);
+  let any=false;
+  for(const group of $('editor').querySelectorAll('[data-callup-group]')){
+   let visible=false;
+   for(const option of group.querySelectorAll('.roster-option')){
+    option.hidden=!normalize(option.querySelector('strong').textContent).includes(query);
+    visible ||= !option.hidden;
+   }
+   group.hidden=!visible;
+   any ||= visible;
+  }
+  $('callupSearchEmpty').hidden=any;
+ };
  if($('importRoster'))$('importRoster').onclick=()=>openSetup(f.team_id);
  $('editor').onchange=event=>{
   const input=event.target;
   if(!input.matches('input[type="checkbox"]'))return;
   if(input.checked)selection.add(input.value);
   else selection.delete(input.value);
+  input.closest('.roster-option')?.querySelector('[data-callup-choice]')?.replaceChildren(input.checked?'Convocat':'No convocat');
   updateSelection();
  };
  $('selectAll').onclick=()=>setSelection(candidates.map(p=>p.id));
@@ -415,7 +450,10 @@ function renderDetail(){
 }
 function setSelection(ids){
  selection=new Set(ids);
- $('editor').querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=selection.has(input.value));
+ $('editor').querySelectorAll('.roster-option input[type="checkbox"]').forEach(input=>{
+  input.checked=selection.has(input.value);
+  input.closest('.roster-option').querySelector('[data-callup-choice]').textContent=input.checked?'Convocat':'No convocat';
+ });
  updateSelection();
 }
 function review(conflicts){
