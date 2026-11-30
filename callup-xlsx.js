@@ -3,21 +3,23 @@ const ns = 'http://schemas.openxmlformats.org';
 const office = ns + '/officeDocument/2006/relationships';
 const sheet = ns + '/spreadsheetml/2006/main';
 const xml = body => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + body;
-const escape = value => String(value ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')
+const escape = value => String(value ?? '').toWellFormed().replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'')
+ .replace(/_x[\da-f]{4}_/gi,match=>'_x005F_'+match.slice(1))
  .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const columns = ['Equip','Data i hora (Madrid)','Local','Visitant','Jugador/a','Dorsal','Reforç de'];
+const columns = ['Equip','Data i hora (Madrid)','Local','Visitant','Jugador/a','Dorsal','Reforç de','Competició','Jornada'];
 const formatDate = new Intl.DateTimeFormat('ca-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Madrid'});
+const startOrder = fixture => Number.isFinite(Date.parse(fixture.starts_at)) ? Date.parse(fixture.starts_at) : Number.MAX_SAFE_INTEGER;
 
 export function weeklyCallupRows(fixtures) {
  const ordered = fixtures.slice().sort((a,b)=>
   String(a.team_name??'').localeCompare(String(b.team_name??''),'ca') ||
-  String(a.starts_at??'').localeCompare(String(b.starts_at??'')));
+  startOrder(a)-startOrder(b));
  return [columns,...ordered.flatMap(fixture=>{
   const at=Date.parse(fixture.starts_at);
   const match=[fixture.team_name,Number.isFinite(at)?formatDate.format(at):'',fixture.home_team,fixture.away_team];
-  if(!fixture.published_players?.length)return [];
+  if(fixture.published===false||!fixture.published_players?.length)return [];
   return fixture.published_players.map(player=>[...match,player.full_name,player.dorsal,
-   player.reinforcement ? player.origin_team : '']);
+   player.reinforcement ? player.origin_team : '',fixture.competition_name,fixture.round]);
  })];
 }
 
@@ -57,13 +59,19 @@ function zip(parts) {
 
 export function weeklyCallupWorkbook(rows) {
  const cells=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>
-  '<c r="'+String.fromCharCode(65+j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+escape(value)+'</t></is></c>'
+  '<c r="'+String.fromCharCode(65+j)+(i+1)+'"'+(i===0?' s="1"':'')+' t="inlineStr"><is><t xml:space="preserve">'+escape(value)+'</t></is></c>'
  ).join('')+'</row>').join('');
  return zip({
-  '[Content_Types].xml':'<Types xmlns="'+ns+'/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+  '[Content_Types].xml':'<Types xmlns="'+ns+'/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
   '_rels/.rels':'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+office+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-  'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+office+'"><sheets><sheet name="Convocatòries" sheetId="1" r:id="rId1"/></sheets></workbook>',
-  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+office+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+sheet+'"><cols><col min="1" max="5" width="26" customWidth="1"/><col min="6" max="6" width="10" customWidth="1"/><col min="7" max="7" width="26" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A1:G'+rows.length+'"/></worksheet>'
+  'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+office+'"><bookViews><workbookView/></bookViews><sheets><sheet name="Convocatòries" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+office+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+office+'/styles" Target="styles.xml"/></Relationships>',
+  'xl/styles.xml':'<styleSheet xmlns="'+sheet+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'+
+   '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF112F64"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+   '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'+
+   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+sheet+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>'+
+   '<cols><col min="1" max="5" width="26" customWidth="1"/><col min="6" max="6" width="10" customWidth="1"/><col min="7" max="8" width="26" customWidth="1"/><col min="9" max="9" width="16" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A1:I'+rows.length+'"/></worksheet>'
  });
 }
