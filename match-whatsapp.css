@@ -1,6 +1,9 @@
 #matchWhatsAppDialog{width:min(44rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;border:1px solid var(--line,#68738a);border-radius:1rem;padding:clamp(.85rem,3vw,1.4rem);background:var(--workspace-panel,var(--panel,Canvas));color:inherit;box-sizing:border-box}
 #matchWhatsAppDialog::backdrop{background:#101827a8}
 #matchWhatsAppDialog h2{margin:0 0 .8rem}
+#matchWhatsAppDialog details{border-top:1px solid var(--line,#68738a);margin-top:.65rem;padding-top:.55rem}
+#matchWhatsAppDialog summary{cursor:pointer}
+#matchWhatsAppDialog details .whatsapp-fields{margin-block:.65rem}
 .whatsapp-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.6rem .8rem}
 #matchWhatsAppDialog label{display:grid;gap:.25rem;min-width:0}
 #matchWhatsAppDialog input:not([type=checkbox]),#matchWhatsAppDialog textarea,#matchWhatsAppDialog select{width:100%;box-sizing:border-box}

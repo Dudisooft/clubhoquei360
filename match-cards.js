@@ -12,8 +12,25 @@ export function fixtureState(row, now = Date.now()) {
   return 'pending';
 }
 
-export function matchCards(rows, {id, state, empty = 'Cap partit amb aquests filtres.'}) {
-  const selected = rows.filter(row => state.filter === 'all' || fixtureState(row) === state.filter);
+export function matchCards(rows, {id, state, scope = false, empty = 'Cap partit amb aquests filtres.'}) {
+  const categories = new Map(scope ? rows.filter(row => row.category).map(row => [row.category,row.category]) : []);
+  if (!categories.has(state.category)) state.category = '';
+  const categoryRows = rows.filter(row => !state.category || row.category === state.category);
+  const teams = new Map();
+  for (const row of categoryRows) {
+    for (const side of [row.home,row.away]) {
+      if (scope && side.target?.team) teams.set(side.target.team,side.filterName || side.name);
+    }
+  }
+  if (!teams.has(state.team)) state.team = '';
+  const selected = categoryRows.filter(row =>
+    (state.filter === 'all' || fixtureState(row) === state.filter) &&
+    (!state.team || [row.home.target?.team,row.away.target?.team].includes(state.team)));
+  const picker = (key,label,all,options) => options.size ?
+    '<label>'+label+'<select data-card-list="'+esc(id)+'" data-match-scope="'+key+'"><option value="">'+all+'</option>'+
+    [...options].sort((a,b)=>a[1].localeCompare(b[1],'ca')).map(([value,name]) =>
+      '<option value="'+esc(value)+'"'+(state[key]===value?' selected':'')+'>'+esc(name)+'</option>').join('')+
+    '</select></label>' : '';
   const sorted = selected.slice().sort((a,b) => {
     const upcoming = fixtureState(a) === 'upcoming', otherUpcoming = fixtureState(b) === 'upcoming';
     if (upcoming !== otherUpcoming) return upcoming ? -1 : 1;
@@ -23,12 +40,14 @@ export function matchCards(rows, {id, state, empty = 'Cap partit amb aquests fil
   return '<div class="match-card-list"><div class="match-card-filters" aria-label="Estat dels partits">' +
     filters.map(([filter,label]) => '<button type="button" data-card-list="'+esc(id)+'" data-match-filter="'+filter+
       '" aria-pressed="'+(state.filter===filter)+'">'+label+'</button>').join('') + '</div>' +
+    (scope ? '<div class="match-card-scope">'+picker('category','Categoria','Totes les categories',categories)+
+    picker('team','Equip','Tots els equips',teams)+'</div>' : '') +
     (visible.length ? '<div class="match-card-grid">' + visible.map(card).join('') + '</div>' : '<p>'+esc(empty)+'</p>') +
     (visible.length < sorted.length ? '<button type="button" class="match-card-more" data-card-list="'+esc(id)+
       '" data-match-more>Mostra més partits ('+visible.length+' de '+sorted.length+')</button>' : '') + '</div>';
 }
 
-export function newMatchCardState() {return {filter:'all',limit:pageSize};}
+export function newMatchCardState() {return {filter:'all',category:'',team:'',limit:pageSize};}
 
 export function handleMatchCards(target, id, state) {
   const button = target.closest('button[data-card-list]');
@@ -36,6 +55,14 @@ export function handleMatchCards(target, id, state) {
   if (button.hasAttribute('data-match-more')) state.limit += pageSize;
   else Object.assign(state, {filter:button.dataset.matchFilter,limit:pageSize});
   return true;
+}
+
+export function handleMatchCardScope(target,id,state,render) {
+  const key = target.dataset?.matchScope;
+  if (target.dataset?.cardList !== id || !['category','team'].includes(key)) return;
+  state[key] = target.value;
+  state.limit = pageSize;
+  render();
 }
 
 function card(row) {
@@ -58,6 +85,7 @@ export function catalogueCard(row, entries, href) {
     const entry = entries.find(e => e.club_team_id === teamId && e.competition_id === competition?.id);
     return {
       name: fixture[name+'_team'],
+      filterName: entry?.display_name,
       crest: fixture.raw_data?.[name+'_crest'] || entry?.raw_data?.crest_url,
       target: teamId ? {club:competition?.club_id,team:teamId} : null
     };

@@ -1,5 +1,5 @@
 import {profileHref,profileLink} from './profile-links.js';
-import {catalogueCard,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
+import {catalogueCard,handleMatchCardScope,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
 import {loadMatchCatalogue} from './match-catalogue.js';
 import {navigationRows} from './match-navigation.js';
 import {db} from './app-client.js';
@@ -64,8 +64,9 @@ function renderWorkspaceCalendar(){
  const rows=calendarRows.filter(f=>competitions.get(f.competition)?.club_id===club&&(!team||f.teams.includes(team)));
  root.innerHTML=matchCards(rows.map(fixture=>catalogueCard({fixture,competition:competitions.get(fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},matchCatalogue.entries,
-  './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}))),{id:'home',state:dashboardCards});
+  './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}))),{id:'home',scope:true,state:dashboardCards});
 }
+$('workspaceCalendar').onchange=event=>handleMatchCardScope(event.target,'home',dashboardCards,renderWorkspaceCalendar);
 $('workspaceCalendar').onclick=event=>{
  if(handleMatchCards(event.target,'home',dashboardCards))renderWorkspaceCalendar();
 };

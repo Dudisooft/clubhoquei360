@@ -6,6 +6,9 @@
 .profile-link img{inline-size:1.75rem;block-size:1.75rem;object-fit:contain;flex:none}
 .match-card-side strong{font-variant-numeric:tabular-nums}
 .match-card-filters{display:flex;flex-wrap:wrap;gap:.4rem}
+.match-card-scope{display:flex;flex-wrap:wrap;gap:.5rem;max-width:34rem}
+.match-card-scope label{flex:1 1 10rem;min-width:0;font-size:.85rem}
+.match-card-scope select{display:block;width:100%;min-width:0}
 .match-card-filters button[aria-pressed=true]{background:var(--brand,#315caa);color:var(--brand-ink,#fff)}
 .match-card-action{margin-top:.3rem}.match-card-action a{font-weight:700}
 .match-card :focus-visible,.match-card-list :focus-visible{outline:2px solid currentColor;outline-offset:3px}
