@@ -18,10 +18,13 @@
    <label>Equip local<input name="home"></label>
    <label>Equip visitant<input name="away"></label>
    <label>Pavelló<input name="venue"></label>
+   <label>Pavellons compartits<select name="venueChoice"><option value="">Ubicació del partit</option></select></label>
    <label>Adreça<input name="address"></label>
    <button type="button" data-search-maps>Cerca el pavelló a Google Maps</button>
    <label>Enllaç de Google Maps<input name="maps" type="url" inputmode="url"></label>
    <label class="whatsapp-check"><input name="mapsVerified" type="checkbox"> He verificat la ubicació</label>
+   <label>Estat del pavelló<select name="venueStatus"><option value="verified">Verificat</option><option value="usual">Habitual</option><option value="alternative">Alternatiu</option><option value="closed">Temporalment tancat</option><option value="works">En obres</option></select></label>
+   <label class="whatsapp-check"><input name="assignVenue" type="checkbox" checked> Assigna’l a aquest partit</label>
    <button type="button" data-save-maps>Desa la ubicació del partit</button>
   </div>
   </details>
