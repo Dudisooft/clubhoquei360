@@ -6,25 +6,36 @@
   <h2 id="whatsappTitle">Convocatòria WhatsApp</h2>
   <div class="whatsapp-fields">
    <label>Equip propi<select name="team"></select></label>
+   <label>Hora de convocatòria<input name="meeting" type="time"></label>
+   <label>Observacions<textarea name="notes" rows="2"></textarea></label>
+  </div>
+  <details><summary>Dades del partit i ubicació</summary>
+  <div class="whatsapp-fields">
    <label>Competició<input name="competition"></label>
    <label>Jornada<input name="round"></label>
    <label>Dia i data<input name="day"></label>
    <label>Hora del partit<input name="hour" type="time"></label>
-   <label>Hora de convocatòria<input name="meeting" type="time"></label>
    <label>Equip local<input name="home"></label>
    <label>Equip visitant<input name="away"></label>
    <label>Pavelló<input name="venue"></label>
-   <label>Google Maps<input name="maps" type="url" inputmode="url"></label>
+   <label>Adreça<input name="address"></label>
+   <button type="button" data-search-maps>Cerca el pavelló a Google Maps</button>
+   <label>Enllaç de Google Maps<input name="maps" type="url" inputmode="url"></label>
    <label class="whatsapp-check"><input name="mapsVerified" type="checkbox"> He verificat la ubicació</label>
+   <button type="button" data-save-maps>Desa la ubicació del partit</button>
+  </div>
+  </details>
+  <details><summary>Preferències habituals de l’equip</summary>
+  <div class="whatsapp-fields">
    <label>Marge de convocatòria (minuts)<input name="margin" type="number" min="0" max="240" required></label>
    <label>Equipació<input name="kit" maxlength="250"></label>
    <label>Indumentària de carrer<input name="street" maxlength="250"></label>
    <label>Missatge d’ànim<input name="cheer" maxlength="250"></label>
-   <label>Observacions<textarea name="notes" rows="2"></textarea></label>
   </div>
+  <button type="button" data-save>Recorda les preferències</button>
+  </details>
   <div class="whatsapp-actions">
    <button type="submit">Generar text</button>
-   <button type="button" data-save>Recorda les preferències</button>
   </div>
   <label>Missatge editable<textarea name="message" rows="9"></textarea></label>
   <p role="status" aria-live="polite"></p>

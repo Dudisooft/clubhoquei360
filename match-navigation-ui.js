@@ -1,5 +1,5 @@
 import {applyWorkspaceSkin} from './workspace-skin.js';
-import {catalogueCard,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
+import {catalogueCard,handleMatchCardScope,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
 import {excludedMatches} from './pilot-visibility.js';
 import {db} from './app-client.js';
 import {readModeAccess} from './match-mode-access.js';
@@ -24,7 +24,7 @@ function drawCalendar() {
   (!selected.competition||row.competition===selected.competition)&&(!selected.team||row.teams.includes(selected.team)));
  const cards=list.map(fixture=>catalogueCard({fixture,competition:data?.competitions.find(c=>c.id===fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},data?.entries||[],'./partit-consulta.html?'+new URLSearchParams({club:data.competitions.find(c=>c.id===fixture.competition)?.club_id||'',catalogue:fixture.id})));
- $('calendar').innerHTML=matchCards(cards,{id:'selector',state:calendarState});
+ $('calendar').innerHTML=matchCards(cards,{id:'selector',scope:true,state:calendarState});
 }
 function draw(){const list=teamFixtures(),row=list.find(r=>r.id===$('fixture').value),mode=$('navigationMode'),video=mode.querySelector('[value=video]');
  mode.disabled=!modeAccess?.read;
@@ -71,6 +71,7 @@ function selectFixture(row,team) {
  }
  $('navigationMode').focus();
 }
+$('calendar').addEventListener('change',event=>handleMatchCardScope(event.target,'selector',calendarState,drawCalendar));
 $('calendar').addEventListener('click',event=>{
  if(handleMatchCards(event.target,'selector',calendarState)){drawCalendar();return;}
  const button=event.target.closest('[data-choose-fixture]');
