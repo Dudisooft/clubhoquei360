@@ -125,6 +125,12 @@
     <section id="detail" hidden></section>
     <details id="clubSetup" class="panel" hidden>
      <summary>Configuració del club i importació CSV</summary>
+     <section id="clubAccessDirectory" hidden aria-label="Afiliacions del club">
+      <label>Club <select id="accessDirectoryClub"></select></label>
+      <button type="button" id="loadAccessDirectory">Consulta les afiliacions</button>
+      <p id="accessDirectoryStatus" role="status"></p>
+      <ul id="accessDirectoryRows"></ul>
+     </section>
      <p>Utilitza un CSV UTF-8 facilitat o autoritzat pel club. Revisa les coincidències abans de confirmar.</p>
      <form id="csvForm">
       <label>Què vols importar? <select id="csvKind"></select></label>

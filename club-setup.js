@@ -5,6 +5,15 @@ const $=id=>document.getElementById(id);
 const labels={clubs:'Clubs',seasons:'Temporades',teams:'Equips',roster:'Plantilla interna'};
 const statuses={new:'Nova',repeated:'Repetida al fitxer',existing:'Ja existeix',ambiguous:'Coincidència ambigua'};
 let scopes={},prepared=null,generation=0;
+let directoryGeneration=0;
+const roleLabels={admin:'Administració',general_coordinator:'Coordinació general',
+ section_coordinator:'Coordinació de secció',coach:'Entrenador/a',delegate:'Delegat/da'};
+
+function clearDirectory(){
+ directoryGeneration++;
+ $('accessDirectoryRows').replaceChildren();
+ $('accessDirectoryStatus').textContent='';
+}
 
 function clearPreview(){
  generation++;
@@ -28,6 +37,9 @@ function updateScope(preferred){
 
 export function configureSetup(access){
  const clubs=access?.clubs||[];
+ clearDirectory();
+ $('clubAccessDirectory').hidden=!clubs.length;
+ $('accessDirectoryClub').replaceChildren(...clubs.map(club=>new Option(club.name,club.id)));
  scopes={
   clubs:access?.global_admin?[{id:'',label:'Plataforma'}]:[],
   seasons:clubs.map(c=>({id:c.id,label:c.name})),
@@ -54,6 +66,24 @@ export function openSetup(team,kind='roster'){
 }
 
 $('csvKind').onchange=()=>updateScope();
+$('accessDirectoryClub').onchange=clearDirectory;
+$('loadAccessDirectory').onclick=async()=>{
+ clearDirectory();
+ const version=directoryGeneration, club=$('accessDirectoryClub').value;
+ if(!club)return;
+ $('accessDirectoryStatus').textContent='Consultant afiliacions…';
+ try{
+  const {data,error}=await db.rpc('club_access_directory',{p_club:club},{get:true});
+  if(version!==directoryGeneration)return;
+  if(error)throw error;
+  for(const row of data){
+   const item=document.createElement('li');
+   item.textContent=[roleLabels[row.role]||row.role,row.team||'Tot el club','Compte '+row.account.slice(0,8)].join(' · ');
+   $('accessDirectoryRows').append(item);
+  }
+  $('accessDirectoryStatus').textContent=data.length?'Afiliacions: '+data.length:'El club encara no té afiliacions ordinàries.';
+ }catch{if(version===directoryGeneration)$('accessDirectoryStatus').textContent='La consulta no està disponible per a aquest compte.';}
+};
 $('csvScope').onchange=clearPreview;
 $('csvFile').onchange=clearPreview;
 $('csvForm').onsubmit=async event=>{
