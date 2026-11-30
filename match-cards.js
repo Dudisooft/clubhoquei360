@@ -5,8 +5,10 @@ const date = new Intl.DateTimeFormat('ca-ES', {dateStyle:'medium', timeZone:'Eur
 const dateTime = new Intl.DateTimeFormat('ca-ES', {dateStyle:'medium', timeStyle:'short', timeZone:'Europe/Madrid'});
 const filters = [['all','Tots'], ['upcoming','Pròxims'], ['played','Disputats'], ['pending','Pendents']];
 const timestamp = row => Date.parse(row.startsAt);
+const unavailable = new Map([['postponed','Ajornat'],['suspended','Suspès'],['cancelled','Cancel·lat']]);
 
 export function fixtureState(row, now = Date.now()) {
+  if (unavailable.has(row.scheduleStatus)) return 'pending';
   if (Number.isFinite(timestamp(row)) && timestamp(row) > now) return 'upcoming';
   if ([row.homeScore,row.awayScore].every(score => score !== null && score !== undefined && score !== '')) return 'played';
   return 'pending';
@@ -74,7 +76,8 @@ function card(row) {
   const action = row.href ? '<a href="'+esc(row.href)+'">'+esc(row.action || 'Consulta el partit')+' →</a>' :
     '<button type="button" data-choose-fixture="'+esc(row.id)+'">'+esc(row.action || 'Selecciona el partit')+' →</button>';
   return '<article class="match-card"><p class="match-card-context">'+esc([row.competition,row.category].filter(Boolean).join(' · '))+'</p>'+
-    '<p class="match-card-date">'+dateLabel+(status==='pending'?' · Resultat pendent':'')+'</p>'+
+    '<p class="match-card-date">'+dateLabel+(unavailable.has(row.scheduleStatus)?' · '+unavailable.get(row.scheduleStatus):
+      row.scheduleStatus==='rescheduled'?' · Reprogramat':status==='pending'?' · Resultat pendent':'')+'</p>'+
     side(row.home,row.homeScore)+side(row.away,row.awayScore)+'<div class="match-card-action">'+action+'</div></article>';
 }
 
@@ -92,7 +95,7 @@ export function catalogueCard(row, entries, href) {
   };
   return {
     id:fixture.id, competition:competition?.name || competition?.external_competition_id,
-    category:competition?.category || row.category, startsAt:fixture.federation_start_at,
+    category:competition?.category || row.category, startsAt:fixture.federation_start_at,scheduleStatus:fixture.schedule_status,
     home:side('home'), away:side('away'), homeScore:fixture.home_score, awayScore:fixture.away_score, href
   };
 }
