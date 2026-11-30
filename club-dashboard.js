@@ -113,7 +113,7 @@ function renderWorkspaceCalendar(){
  showCalendarNotices(rows,club,team);
  root.innerHTML=matchCards(rows.map(original=>{
  const notice=calendarNotices.get(original.id);
- const fixture=notice?.effective?{...original,federation_start_at:notice.effective.starts_at}:original;
+ const fixture=notice?.effective?{...original,federation_start_at:notice.effective.starts_at,schedule_status:notice.effective.status}:original;
  return catalogueCard({fixture,competition:competitions.get(fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},matchCatalogue.entries,
   './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}));
