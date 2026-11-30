@@ -8,6 +8,7 @@ import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
 import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
 import {calendarChangeText} from './match-calendar-changes.js';
+import {mountCallupDocuments} from './callup-documents.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
 import {compareCallup} from './callup-review.js';
@@ -449,6 +450,7 @@ function renderDetail(){
  ${versions.length?`<article><h2>Historial de publicacions</h2>
  ${versions.map((v,i)=>`<details><summary>${esc(date(v.published_at))} · ${i===0?'Versió actual':'Versió anterior'}</summary>${playerList(v.players)}${staffList(v.staff)}</details>`).join('')}</article>`:''}`;
  const workflowVersion=sessionVersion;
+ if(callup?.published&&!previewRole())mountCallupDocuments($('detail').querySelector('article'),db,f);
  const workflow=document.createElement('section');workflow.id='callupWorkflow';$('detail').append(workflow);
  mountCallupWorkflow({root:workflow,db,detail,canEdit,canImport:!!access?.teams.some(t=>t.id===f.team_id&&t.roster_import),disabled:!!previewRole(),
   onReload:()=>workflowVersion===sessionVersion?loadDetail(f.fixture_id,f.team_id,workflowVersion):Promise.resolve()});
