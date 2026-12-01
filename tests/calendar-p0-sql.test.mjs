@@ -24,6 +24,16 @@ test('P0 reviewed evidence, confirmation, later changes and cross-club permissio
  await asUser(db,'external','select public.match_calendar_correct($1,0,$2,$3)',[match,JSON.stringify({starts_at:'2026-12-04T19:30:00Z'}),'Reprogramació interna fictícia']);
  await asUser(db,'external','select public.confirm_calendar_reliability($1,1,$2)',[match,'Confirmació coordinació fictícia']);
  assert.equal((await read()).rows[0].result.status,'coordination_confirmed');
+ // Reverification is distinct from historical confirmation; source outage does not override club authority.
+ await asOwner(db,"update app_private.calendar_confirmations set confirmed_at=now()-interval '4 days' where match_id=$1",[match]);
+ await asOwner(db,"update app_private.calendar_source_checks set checked_at=now()-interval '4 days' where match_id=$1",[match]);
+ assert.equal((await read()).rows[0].result.stale,true);
+ await asUser(db,'external','select public.record_club_calendar_evidence($1,1,$2,$3)',[match,args[2],args[3]]);
+ assert.equal((await read()).rows[0].result.status,'coordination_confirmed');
+ await asUser(db,'external','select public.record_club_calendar_evidence($1,1,$2,$3)',[match,JSON.stringify({starts_at:'2026-12-19T12:45:00Z'}),JSON.stringify({kind:'club_manual',source_url:'https://example.test/older-calendar'})]);
+ assert.equal((await read()).rows[0].result.status,'changed_after_confirmation');
+ await asUser(db,'external','select public.confirm_calendar_reliability($1,1,$2)',[match,'La coordinació ratifica la correcció interna, sense confirmació federativa']);
+ assert.equal((await read()).rows[0].result.status,'coordination_confirmed');
  await asUser(db,'external','select public.record_club_calendar_evidence($1,1,$2,$3)',[match,JSON.stringify({starts_at:'2026-12-04T20:30:00Z'}),JSON.stringify({...source,range:'C22:C23'})]);
  assert.equal((await read()).rows[0].result.status,'changed_after_confirmation');
  await assert.rejects(asUser(db,'alien','select public.read_calendar_reliability($1)',[match]),{code:'42501'});

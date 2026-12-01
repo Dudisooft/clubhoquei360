@@ -7,7 +7,7 @@ export function calendarGate(data){
  if(!data||data.supported!==true)return {allowed:false,status:'pending',label:CALENDAR_LABELS.pending};
  const status=data.status in CALENDAR_LABELS?data.status:'pending';
  const allowed=['coordination_confirmed','federation_confirmed'].includes(status)&&
-  data.review_required!==true&&Number.isFinite(Date.parse(data.effective?.starts_at))&&Boolean(data.effective?.venue?.trim())&&Boolean(data.effective?.maps_url);
+  data.stale!==true&&data.review_required!==true&&Number.isFinite(Date.parse(data.effective?.starts_at))&&Boolean(data.effective?.venue?.trim())&&Boolean(data.effective?.maps_url);
  return {allowed,status,label:CALENDAR_LABELS[status]};
 }
 export async function readCalendarGate(db,match){

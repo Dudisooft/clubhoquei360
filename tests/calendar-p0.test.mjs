@@ -126,3 +126,7 @@ test('only the actual Pista link can validate Maps; duplicate schedule headers r
  assert.equal(messageMatchesCalendar(text+'\n📅 Dissabte 19/12',effective),false);
  assert.equal(messageMatchesCalendar(text+'\n⏰ Hora Partit: 13:45h',effective),false);
 });
+
+test('stale server evidence blocks final copying even with a confirmed label',()=>{
+ assert.equal(calendarGate({supported:true,status:'coordination_confirmed',stale:true,effective}).allowed,false);
+});
