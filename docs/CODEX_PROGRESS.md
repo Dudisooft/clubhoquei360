@@ -1,3 +1,99 @@
+
+# Checkpoint vigent — P0 i reconciliació RC2, 01/12/2026
+
+Aquesta entrada substitueix els estats històrics següents. Autorització específica del responsable REBUDA per corregir només Manlleu A–IHC D; no tornar-la a demanar.
+
+## Estat recuperable
+
+- PR55, fix/calendar-callup-p0: runtime b30c723d5493383e5586d57678d168a62d8d6180. CI [46718049804](https://github.com/Dudisooft/clubhoquei360/actions/runs/46718049804): **377 Node, 124 Chromium, zero fallades**, check/build, regressions natives PostgreSQL17 i AMBDÓS scripts d'integració PASS.
+- PR56, integration/rc2-p0-private-tools-20261201: runtime 6d347abde61d1de9540cf65d103cb34f526b0d51. CI [46718063437](https://github.com/Dudisooft/clubhoquei360/actions/runs/46718063437): **382 Node, 124 Chromium, zero fallades**, mateixos controls i scripts PASS.
+- Ambdues PR obertes, mergeable i en esborrany en la lectura final. PR56 depèn de PR55; no fusionades ni publicades. release/rc2-private-tools17e7188 preservada.
+- Aquest checkpoint només canvia documentació/evidències, amb [skip ci]; les proves s'associen als runtime SHA exactes anteriors, sense repetir-les per documentar.
+
+## Completat
+
+- Error Table not in local fixture resolt en el transport de prova, metadades mínimes i accés SELECT amb RLS de fixture a través de match_mode_access. Sense concedir DML ni debilitar permisos productius. Proves de denegació anònima, entre usuaris i POST.
+- Patch Maps APLICAT i provat: l'enllaç correcte en observacions no valida una Pista amb Maps erroni; capçaleres duplicades rebutjades. L'antic PENDING_MAP_LINK_HARDENING.patch és històric: NO reaplicar.
+- Confirmació amb permisos existents, historial, validesa72h, detecció de canvis posteriors, relectura abans de copiar. WhatsApp definitiu bloquejat si caducat/no verificat/discrepant o ajornat/suspès/cancel·lat; esborrany disponible.
+- Coordinació pot confirmar una correcció manual raonada encara que una font externa continuï amb la data antiga; es preserven discrepàncies i marca d'evidència. Cap absència de federació concedeix permisos.
+- Dashboard existent: lector Google Sheets GET-only amb OAuth propi, àmbit spreadsheets.readonly verificat, dues seccions configurades, mappings revisables, comparació i desament explícit d'evidències autoritzades. Manual JSON restringit només a les files de calendari; rebutja camps personals addicionals.
+- Comparador existent recuperat de release/rc2-private-tools17e7188: implementació única calendar-observation.js, CLI antic reexporta. b2f3183 segueix sense trobar-se al remot; Windows no accessible, no s'afirma correspondència exacta d'aquest SHA.
+- Reconciliació privada: notes esportives, lector documental, directori i exportació setmanal, mantenint controls de servidor. Resolució Dashboard conserva P0 i eines privades.
+
+## Bloqueig productiu concret
+
+Última relectura del registre858d9c6a-27a6-f7f6-9d68-8ac6f213347e: MARTINELIA MANLLEU A–IGUALADA HC D,4786/4920/J13, 19/12/2026 13:45 Madrid (12:45Z), revisió0, manual_values{}, pavelló/codi acta nuls. Sense canvi respecte de l'autorització.
+Correcció autoritzada:04/12/2026 20:30 Madrid (19:30Z), font interna Drive5-6Des!B21:B23; no confirmació federativa.
+**NO executada:** connector SQL current_user=postgres, auth.uid()=null, sense claims; cap navegador connectat ni sessió Auth legítima disponible. No suplantar identitats ni usar set_config per executar l'RPC. Cal reprendre amb l'aplicació i el compte autoritzat en un entorn accessible; permís de correcció ja concedit.
+Calendari/WhatsApp productius i persistència física entre dispositius NO comprovats amb la nova data. Incidència oberta.
+
+## Pendents per ordre
+
+1. Amb sessió Auth legítima, rellegir identitat/revisió; si continua igual, executar només match_calendar_correct amb ops/calendar-p0/MANLLEU_CORRECTION.json. Verificar historial, antic oficial conservat, effective04/12 20:30 i convocatòries preservades. No inventar pavelló/acta.
+2. Configurar client OAuth públic propi i provar consentiment/lectura real des de l'aplicació candidate. Passos a docs/COORDINATION_CALENDAR_OAUTH.md. Tokens només en memòria, no secrets al xat.
+3. Revisar candidata/migració P0 i demanar autorització diferenciada d'instal·lació/publicació. Migració20261201085720_calendar_reliability_p0.sql NO aplicada; dues RC2 originals ja instal·lades, no reaplicar. TRUNCATE client0 en última lectura, no ressuscitar bloqueig antic49.
+4. Si es publica també el bloc privat, comprovar ledger i les tres migracions pròpies sense suposar instal·lació; veure informe de reconciliació PR56.
+5. Validació Auth real i lectura independent mòbil/tauleta/ordinador, data/Maps i WhatsApp. No incorporar delegats reals.
+
+## Limitacions explícites
+
+Configuració del connector per club en aquest navegador; no configuració backend compartida. Revisió periòdica configurable6h/1h des de dimecres18h Madrid, només mentre la pàgina està oberta i el token és vigent; no servei24/7 ni Cron. Evidències només es desen després de revisió explícita. OAuth real de l'aplicació i vigilància permanent pendents, no simular-los.
+Proves SQL/PGlite i dobles Auth del transport: no són sessions Supabase Auth Cloud reals. Fixtures Chromium de diversos clients no acrediten persistència productiva.
+35 equips vinculats al full; Minis sense mapping i Rigat absent dels blocs coneguts. Cap jugador importat.
+No canvis productius, migracions, publicacions, backups repetits, delegats ni permisos del Drive.
+
+## Instrucció exacta de represa
+
+«CONTINUA CLUBHOQUEI360 P0: recupera PR55 i PR56 i llegeix aquesta entrada i docs/P0_FINAL_CANDIDATE_20261201.md. Conserva els runtime b30c723/6d347ab i les CI completes 46718049804/46718063437; no repetir-les si no canvia el codi. La correcció exclusiva Manlleu està autoritzada però pendent de sessió Auth legítima; verifica revisió abans d'executar el RPC existent, sense suplantar l'usuari. Continua OAuth real i validació dirigida. No aplicar migració P0, fusionar ni desplegar sense autorització específica. No declarar resolt fins que calendari i WhatsApp mostrin la mateixa data validada.»
+
+---
+
+# Historial anterior (les autoritzacions i resultats vigents són els de l'entrada superior)
+
+# Informe d'estat — 01/12/2026, represa P0
+
+L'usuari ha demanat un informe, sense auditories generals noves, repetició de proves ni canvis productius. Desenvolupament pausat al checkpoint. No s'han executat noves proves per elaborar l'informe.
+
+- **Codi P0:** branca fix/calendar-callup-p0, PR55 en esborrany. Últim codi/proves: c92fc6e20c5427302418978a9bf8ef0d81543fc0.
+- **CI final recuperada:** [46620152193](https://github.com/Dudisooft/clubhoquei360/actions/runs/46620152193), 09:53 UTC: 367/367 Node, 123/123 Chromium, check/build i regressions PostgreSQL17 existents PASS. **Workflow FALLIT** al pas addicional verify-match-mode-integration.mjs:22, «Table not in local fixture»; verify-temporary-integration.mjs no s'executa. No dir CI global verda.
+- Les fallades Chromium s'han conciliat: 91/32 → 102/21 → 116/7 → 120/3 → 123/0. El workflow final conserva tots els controls.
+- **Enduriment pendent:** abans de l'informe es va reproduir a V8 un cas de text editable que posa un Maps erroni a Pista i el correcte en observacions. El validador c92fc6e l'acceptava. El patch ops/calendar-p0/PENDING_MAP_LINK_HARDENING.patch conserva la proposta i la regressió no executada. No està aplicat al runtime ni verificat amb Node/Chromium. V8 previ admet els dos formats correctes i rebutja l'enllaç principal erroni. No atribuir-li els 367/123.
+- **Producció:** última lectura d'aquesta execució, Manlleu–InfantilD UUID858d9c6a-27a6-f7f6-9d68-8ac6f213347e continua 19/12 13:45 Madrid, pavelló nul, revisió0, manual_values{}. Correcció no executada. Drive real5-6Des!B21:B23 acredita internament04/12 20:30, sense Maps ni confirmació federativa. Dues migracionsRC2 instal·lades aquest matí, ledger53; TRUNCATE client0. Nova migracióP0 no aplicada.
+- **Remot reconsultat per a l'informe:** main2a1c093; RC2venues/calendar5894eed; branca independent release/rc2-private-tools17e71887d322f47edfb07cbc0e81599dba951d1b (01/12 13:58UTC). Aquesta darrera conté notes privades, lector de documents dels convocats i directori d'accessos; no està integrada en P0. SQL nous identificats:20261130223000_private_callup_documents i20261130223500_club_access_directory. Instal·lació productiva i CI d'aquest head no acreditades.
+- **Publicació:** últim Pages acreditat675abc1/run46524469614. Consulta web posterior no accessible; no es certifica cap desplegament posterior. 675abc1 no conté player-sports-notes.js ni callup-documents.js.
+- **Entorn:** LinuxCloud notificatstarting després de la fallada anterior; sense HEAD Windows ni listener56382 verificats. No esperar l'entorn només per redactar l'informe. No s'ha recuperat l'informe Antigravity actual ni el comparador b2f3183.
+- **Represa exacta:** «CONTINUA CLUBHOQUEI360 P0: llegeix aquest checkpoint i docs/CALENDAR_CALLUPS_P0_20261201.md; preserva tots els canvis. Resol el fixture de la integració addicional sense debilitar permisos; revisa/aplica el patch pendent i executa les proves afectades. Recupera b2f3183; completa ingesta Sheets amb OAuth propi o circuit manual autoritzat i valida ubicació/Maps. No canviar el partit, instal·lar SQL ni publicar sense autoritzacions específiques. No declarar resolt fins a coincidència validada entre calendari i WhatsApp amb persistència real.»
+
+Aquest commit és documental i conserva un patch inactiu, amb [skip ci] per respectar la petició de no executar noves proves només per fer l'informe. Runtime encara c92fc6e; CI esmentada FALLIDA al pas d'integració.
+
+---
+
+# Checkpoint P0 — 367 Node i 11 Chromium dirigides verificades
+
+PR [#55](https://github.com/Dudisooft/clubhoquei360/pull/55), esborrany, branca `fix/calendar-callup-p0` sobre RC2. Últim runtime verificat: `92c47ffb80712045f32a6f81051570232d722e70`, CI [46615833158](https://github.com/Dudisooft/clubhoquei360/actions/runs/46615833158): 367 Node PASS, 11 Chromium dirigides PASS, check/build PASS i regressions PostgreSQL 17 existents PASS. P0 SQL executat a PGlite, no Auth productiu. La suite completa anterior tenia 91 PASS/32 FAIL; no s'oculta. El workflow complet original es restaura en aquest checkpoint; llegir-ne el resultat abans de considerar una publicació.
+
+Incidència real continua OBERTA: Supabase llegit en mode estrictament no mutatiu encara té 19/12 13:45; Drive 5-6 Des!B21:B23 acredita internament 04/12 20:30, sense pavelló/Maps verificats ni confirmació federativa. Payload de correcció preparat, no aplicat. Dues migracions RC2 instal·lades; nova migració P0 no aplicada. Zero escriptures productives, zero desplegaments i cap canvi al Drive.
+
+Represa exacta: «CONTINUA CLUBHOQUEI360 P0: llegeix docs/CALENDAR_CALLUPS_P0_20261201.md, revisa l'estat i CI de PR #55 sense perdre canvis; conserva els resultats vàlids de 92c47ff; resol les fallades dirigides si n'hi ha; recupera b2f3183 sense substituir-lo silenciosament; completa el connector OAuth propi o la importació manual de només calendari; no executis cap correcció, migració o publicació productiva sense l'autorització específica. No declarar resolt fins que calendari i WhatsApp coincideixin en 04/12/2026 20:30 amb ubicació validada i persistència real.»
+
+---
+
+# P0 vigent — calendari fiable i bloqueig de WhatsApp no validat
+
+Prioritat única: Manlleu A–Infantil D, FECAPA 4786/4920 jornada 13. Producció continua 19/12 13:45; Drive real 5-6 Des!B21:B23 corrobora divendres 04/12 20:30. Font interna del club, no confirmació federativa. Registre existent 858d9c6a-27a6-f7f6-9d68-8ac6f213347e; codi d'acta nul. Payload de correcció preparat a ops/calendar-p0/MANLLEU_CORRECTION.json, NO executat.
+
+Branca candidata fix/calendar-callup-p0, base 5894eed (RC2). Cap publicació ni canvi productiu autoritzat/efectuat. Dues migracions RC2 ja instal·lades: NO reaplicar; el bloqueig antic TRUNCATE ja no és vigent (zero de client). No repetir còpies/restauracions acreditades.
+
+Implementat guard compartit als dos generadors, estats explícits, relectura abans de copiar i validació del text/camps contra el servidor; errors/manca d'RPC deixen només esborrany. Migració P0 generada amb CLI en CI: 20261201085720_calendar_reliability_p0.sql, revisable i NO aplicada. Connector Sheets GET-only amb credencial pròpia, parser de tres files de calendari, alternativa manual i pla de freqüències sense jobs activats.
+
+Accés de lectura al document real comprovat amb el connector autoritzat: només capçaleres/partits/hores, cap nom de menor importat ni document modificat. Això no configura automàticament l'OAuth de l'aplicació. Configuració revisable amb 35 capçaleres vinculades a 35 IDs; Minis sense correspondència, Rigat absent del full. Correspondències de rivals/comparador pendents.
+
+Comparador b2f3183 no recuperable al remot (422/cerca buida), pot existir al portàtil. No substituir-lo silenciosament: adaptador retorna comparator_unavailable si no es proporciona. Entorn Cloud FALLIT per capabilities; no utilitzable per execució local. Proves natives via CI existent de la PR candidata; primer resultat 365 Node PASS; full Chromium 91 PASS/32 FAIL (run 46611550610), no és una candidata verda. Regressions dirigides en correcció. Les suites anteriors no es reclassifiquen.
+
+Represa: llegeix docs/CALENDAR_CALLUPS_P0_20261201.md, revisa PR/CI de la candidata, corregeix només regressions dirigides, recupera b2f3183 i valida la migració P0 ja generada amb CLI, sense regenerar-la. Completa permisos i comprovacions abans de demanar autorització concreta de correcció del partit i publicació. No donar la incidència per resolta fins que calendari i WhatsApp publicats mostrin la mateixa data validada amb ubicació verificada i persistència real entre dispositius.
+
+---
+
 # RC2 — backend productiu confirmat i correcció de recàrrega preparada
 
 Les migracions 20261130150000/20261130150100 consten al ledger productiu (53 versions); 8 taules RLS, 20 cossos de funció coincidents amb 675abc1, trigger i permisos comprovats només en lectura. TRUNCATE de client actual: 0. No repetir ni aplicar aquestes migracions.

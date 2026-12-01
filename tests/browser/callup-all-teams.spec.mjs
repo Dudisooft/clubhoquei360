@@ -15,14 +15,17 @@ async function mock(page,{coach=false,weekUnavailable=false}={}){
  await page.route('https://sidgad.cloud/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><circle cx="22" cy="22" r="20" fill="#194b9b"/><text x="22" y="28" text-anchor="middle" fill="white" font-size="18">F</text></svg>'}));
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`
  const teams=${JSON.stringify(teams)},matches=${JSON.stringify(matches)},coach=${coach},weekUnavailable=${weekUnavailable};
- export const db={auth:{getUser:async()=>({data:{user:{id:'fixture-only',email:'fixture@example.test'}}})},
+ export const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},then(resolve,reject){return db.rpc('club_setup_access',{}).then(({data})=>{const teams=data?.teams||[];const clubs=data?.clubs||[...new Map(teams.filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])).values()];return {data:table==='clubs'?clubs:table==='teams'?teams.map(t=>({...t,name:t.name||t.team_name})):[]};}).then(resolve,reject);}};return q;},auth:{getUser:async()=>({data:{user:{id:'fixture-only',email:'fixture@example.test'}}})},
  async rpc(name,args){
+ if(name==='workspace_roles')return {data:[coach?'coach':'general_coordinator']};
+ if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
   const allowed=coach?teams.slice(0,1):teams;
   if(name==='club_setup_access')return {data:{teams:allowed,global_admin:false}};
   if(name==='read_club_callup_week')return weekUnavailable?{error:{code:'PGRST202'}}:{data:matches.map(f=>({...f,can_edit:!coach}))};
   if(name==='read_club_callups'&&!args.p_fixture)return {data:matches.filter(f=>allowed.some(t=>t.id===f.team_id)).map(f=>({...f,can_edit:!coach}))};
   const f=matches.find(f=>f.fixture_id===args.p_fixture);
+  if(!f)return {data:[]};
   const candidates=f.team_id==='team-3'?[]:[{id:f.team_id+'-keeper',full_name:'Porteria fictícia '+f.team_name,dorsal:'1',position:'goalkeeper'}];
   if(name==='read_club_callup_detail')return {data:{fixture:f,candidates,can_edit:!coach,can_publish:!coach,
    callup:JSON.parse(sessionStorage.getItem(f.fixture_id)||'null'),history:[],overlaps:[]}};
@@ -51,7 +54,7 @@ for(const width of [390,820,1280])test('all-team coordinator prepares own roster
  await page.goto('/clubhoquei360/dashboard.html?vista=convocatories&setmana=2030-01-14');
  await page.locator('#teamPicker').selectOption('team-1');
  await expect(page.locator('#fixtures article')).toHaveCount(1);
- await expect(page.locator('#fixtures .club-side strong')).toHaveText(['Rival fictici','Infantil D']);
+ await expect(page.locator('#fixtures .club-side .profile-link > span')).toHaveText(['Rival fictici','Infantil D']);
  await expect(page.locator('#fixtures .club-side img')).toHaveCount(2);
  await expect(page.locator('#fixtures .club-side img').first()).toHaveAttribute('src',matches[1].home_crest);
  await page.locator('#teamPicker').selectOption('');

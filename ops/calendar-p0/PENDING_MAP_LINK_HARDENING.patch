@@ -1,0 +1,45 @@
+diff --git a/calendar-reliability.js b/calendar-reliability.js
+--- a/calendar-reliability.js
++++ b/calendar-reliability.js
+@@ -55,11 +55,17 @@
+  if(!Number.isFinite(Date.parse(effective?.starts_at)))return false;
+  const norm=x=>String(x??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ca');
+  const lines=String(text).split('\n');
+- const day=lines.find(l=>l.trim().startsWith('📅'))?.replace(/^\s*📅\s*/,'').trim();
+- const hour=/^\s*⏰\s*Hora Partit:\s*(\d{1,2}:\d{2})h\s*$/m.exec(text)?.[1];
+- const place=lines.find(l=>/^\s*📍\s*Pista:/.test(l))?.replace(/^\s*📍\s*Pista:\s*/,'').split(/\s+https:\/\//)[0].trim();
+- const expectedDay=new Intl.DateTimeFormat('ca-ES',{weekday:'long',day:'2-digit',month:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(effective.starts_at)).replace(',','');
+- const expectedHour=new Intl.DateTimeFormat('ca-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(effective.starts_at));
+- const links=String(text).match(/https:\/\/[^\s]+/g)||[];
+- return norm(day)===norm(expectedDay)&&hour===expectedHour&&norm(place)===norm(effective.venue)&&links.includes(effective.maps_url);
++ const dayLines=lines.filter(l=>/^\s*📅/.test(l)),hourLines=lines.filter(l=>/^\s*⏰\s*Hora Partit:/.test(l));
++ const placeIndexes=lines.map((l,i)=>/^\s*📍\s*Pista:/.test(l)?i:-1).filter(i=>i>=0);
++ if(dayLines.length!==1||hourLines.length!==1||placeIndexes.length!==1)return false;
++ const day=lines.find(l=>l.trim().startsWith('📅'))?.replace(/^\s*📅\s*/,'').trim();
++ const hour=/^\s*⏰\s*Hora Partit:\s*(\d{1,2}:\d{2})h\s*$/m.exec(text)?.[1];
++ const place=lines.find(l=>/^\s*📍\s*Pista:/.test(l))?.replace(/^\s*📍\s*Pista:\s*/,'').split(/\s+https:\/\//)[0].trim();
++ const expectedDay=new Intl.DateTimeFormat('ca-ES',{weekday:'long',day:'2-digit',month:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(effective.starts_at)).replace(',','');
++ const expectedHour=new Intl.DateTimeFormat('ca-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(effective.starts_at));
++ // Both approved generators place Maps inline or on the immediately following line.
++ const placeLine=lines[placeIndexes[0]];
++ const locationLine=placeLine.includes('https://')?placeLine:lines[placeIndexes[0]+1]||'';
++ const links=locationLine.match(/https:\/\/[^\s]+/g)||[];
++ return norm(day)===norm(expectedDay)&&hour===expectedHour&&norm(place)===norm(effective.venue)&&links.length===1&&links[0]===effective.maps_url;
+ }
+diff --git a/tests/calendar-p0.test.mjs b/tests/calendar-p0.test.mjs
+--- a/tests/calendar-p0.test.mjs
++++ b/tests/calendar-p0.test.mjs
+@@ -116,3 +116,13 @@
+  const next=calendarRows({config,tab,blocks:[b],fixtures:[fixture]}).observations[0];
+  assert.notEqual(obs.fingerprint,next.fingerprint);
+ });
++
++
++test('only the actual Pista link can validate Maps; duplicate schedule headers remain a draft',()=>{
++ const text='📅 Divendres 04/12\n⏰ Hora Partit: 20:30h\n📍Pista: Pavelló FICTICI '+effective.maps_url;
++ const wrong=text.replace(effective.maps_url,'https://maps.app.goo.gl/erroni-fictici')+'\nObservacions: '+effective.maps_url;
++ assert.equal(messageMatchesCalendar(wrong,effective),false);
++ assert.equal(messageMatchesCalendar(text.replace(' '+effective.maps_url,'\n'+effective.maps_url),effective),true);
++ assert.equal(messageMatchesCalendar(text+'\n📅 Dissabte 19/12',effective),false);
++ assert.equal(messageMatchesCalendar(text+'\n⏰ Hora Partit: 13:45h',effective),false);
++});

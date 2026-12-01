@@ -21,6 +21,33 @@ test('unavailable source is not converted into a successful empty official lineu
  const out=await readOfficialMatch(database(),match,{calendar(){throw Error('403')}});
  assert.equal(out.body.state,'unavailable');assert.equal(out.body.report,undefined);assert.match(out.body.message,/conserven/);
 });
+test('a federation outage serves only the verified saved report within the authorized catalogue scope',async()=>{
+ const origin='https://www.hockeypatines.fep.es/league/3575';
+ const provenance={source_url:origin,report_endpoint:'official',starter:true};
+ const report={...provenance,external_match_id:'35559',fetched_at:'2026-11-04T00:00:00Z'};
+ const fixtureRow={external_match_id:'35559',match_fingerprint:'RFEP:41:3575:35559',
+  raw_data:{home_team_id:'3697',away_team_id:'3727',report_status:'verified',report_data:report}};
+ const rows=[
+  {side:'home',display_name:'Local fictici',raw_data:provenance},
+  {side:'away',display_name:'Visitant fictici',raw_data:provenance},
+  {side:'away',display_name:'Font diferent',raw_data:{...provenance,report_endpoint:'other'}}
+ ];
+ let allowed=true;
+ const reads=[];
+ const db={rpc:async()=>({data:{read:allowed,catalogue_id:match,federation:'RFEP',competition_id:'3575'}}),
+  from(table){reads.push(table);return {select:()=>({eq:()=>table==='federation_matches'?
+   {maybeSingle:async()=>({data:fixtureRow})}:Promise.resolve({data:rows})})};}};
+ const api={async calendar(){throw Error('HTTP 403');}};
+ const {body}=await readOfficialMatch(db,'',api,{catalogue:match});
+ assert.equal(body.state,'saved');
+ assert.equal(body.persistence,'none');
+ assert.equal(body.cache.temporary,false);
+ assert.deepEqual(body.report.sides.away.map(p=>p.name),['Visitant fictici']);
+ assert.deepEqual(reads,['federation_matches','federation_match_lineups']);
+ allowed=false;
+ assert.equal((await readOfficialMatch(db,'',api,{catalogue:match})).status,403);
+ assert.equal(reads.length,2);
+});
 test('report refresh is coalesced, cached briefly and updates after TTL without inferred events',async()=>{
  let now=10000,count=0,goals='0';const api=new PublicFederation({now:()=>now,reportTtl:100});api.rfep=async()=>{count++;const data=raw();data.game_data.away_roster[1].goals=goals;return {data}};
  const [a,b]=await Promise.all([api.report(fixture),api.report(fixture)]);assert.deepEqual(a,b);assert.equal(count,1);await api.report(fixture);assert.equal(count,1);

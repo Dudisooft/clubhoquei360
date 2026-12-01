@@ -21,10 +21,12 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  fixture.club_id=club.id;
  let callup=null,history=[];
  export const db={
+
   auth:{getUser:async()=>({data:{user:{id:'fictici',email:'coordinador@example.test'}}})},
   from(table){return {select(){return this;},order:async()=>({data:table==='clubs'?[club]:table==='teams'?[{id:fixture.team_id,club_id:club.id,name:fixture.team_name}]:[]})};},
   async rpc(name,args){
    if(name==='workspace_roles')return {data:['section_coordinator']};
+   if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{teams:[]}};
    if(name==='read_club_callup_detail')return {error:{code:'PGRST202'}};
@@ -92,8 +94,11 @@ test('setup shows the superadministrator next step and previews CSV before commi
  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:'',contentType:'text/javascript'}));
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`
  export const db={
+ from(table){const q={select(){return q;},eq(){return q;},order(){return q;},then(resolve,reject){return db.rpc('club_setup_access',{}).then(({data})=>{const teams=data?.teams||[];const clubs=data?.clubs||[...new Map(teams.filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])).values()];return {data:table==='clubs'?clubs:table==='teams'?teams.map(t=>({...t,name:t.name||t.team_name})):[]};}).then(resolve,reject);}};return q;},
   auth:{getUser:async()=>({data:{user:{id:'fictici',email:'admin@example.test'}}})},
   async rpc(name,args){
+   if(name==='workspace_roles')return {data:['platform_superadmin','general_coordinator','coach']};
+   if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='read_club_callups')return {data:[]};
    if(name==='club_setup_access')return {data:{global_admin:true,teams:[]}};
@@ -128,10 +133,13 @@ test('an assigned team is selectable even with an empty fixture list',async({pag
  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:'',contentType:'text/javascript'}));
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`
  export const db={
+ from(table){const q={select(){return q;},eq(){return q;},order(){return q;},then(resolve,reject){return db.rpc('club_setup_access',{}).then(({data})=>{const teams=data?.teams||[];const clubs=data?.clubs||[...new Map(teams.filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])).values()];return {data:table==='clubs'?clubs:table==='teams'?teams.map(t=>({...t,name:t.name||t.team_name})):[]};}).then(resolve,reject);}};return q;},
   auth:{getUser:async()=>({data:{user:{id:'fictici',email:'coord@example.test'}}})},
   async rpc(name){
+   if(name==='workspace_roles')return {data:['general_coordinator']};
+   if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
    if(name==='read_club_callups')return {data:[]};
-   return {data:{teams:[{id:'equip',team_name:'Equip sense calendari',club_name:'Club fictici',season_name:'2026/27',operational:true}]}};
+   return {data:{teams:[{id:'equip',club_id:'club-fictici',team_name:'Equip sense calendari',club_name:'Club fictici',season_name:'2026/27',operational:true}]}};
   }
  };`}));
  await page.goto('/clubhoquei360/dashboard.html');
@@ -150,8 +158,11 @@ test('platform administrator with club memberships can select a club and preview
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`
  const fixture=${JSON.stringify(match)},candidates=${JSON.stringify(candidates)};
  export const db={
+ from(table){const q={select(){return q;},eq(){return q;},order(){return q;},then(resolve,reject){return db.rpc('club_setup_access',{}).then(({data})=>{const teams=data?.teams||[];const clubs=data?.clubs||[...new Map(teams.filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])).values()];return {data:table==='clubs'?clubs:table==='teams'?teams.map(t=>({...t,name:t.name||t.team_name})):[]};}).then(resolve,reject);}};return q;},
   auth:{getUser:async()=>({data:{user:{id:'global',email:'global@example.test'}}})},
   async rpc(name,args){
+   if(name==='workspace_roles')return {data:['platform_superadmin','general_coordinator','coach']};
+   if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{global_admin:true,clubs:${JSON.stringify(clubs)},teams:${JSON.stringify(teams)}}};
    if(name==='read_club_callup_detail')return {error:{code:'PGRST202'}};
@@ -195,8 +206,11 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`
  const matches=${JSON.stringify(matches)},candidates=${JSON.stringify(candidates)};
  export const db={
+ from(table){const q={select(){return q;},eq(){return q;},order(){return q;},then(resolve,reject){return db.rpc('club_setup_access',{}).then(({data})=>{const teams=data?.teams||[];const clubs=data?.clubs||[...new Map(teams.filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])).values()];return {data:table==='clubs'?clubs:table==='teams'?teams.map(t=>({...t,name:t.name||t.team_name})):[]};}).then(resolve,reject);}};return q;},
   auth:{getUser:async()=>({data:{user:{id:'global',email:'global@example.test'}}})},
   async rpc(name,args){
+   if(name==='workspace_roles')return {data:['platform_superadmin','general_coordinator','coach']};
+   if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{global_admin:true,clubs:${JSON.stringify(clubs)},teams:${JSON.stringify(teams)}}};
    if(name==='read_club_callup_week')return {data:args.p_monday==='${week}'?matches.filter(f=>f.club_id===args.p_club):[]};

@@ -1,3 +1,6 @@
+import {mountCallupDocuments} from './callup-documents.js';
+import {mountCoordinationCalendar} from './calendar-coordination.js';
+import {CALENDAR_LABELS} from './calendar-reliability.js';
 import {profileHref,profileLink} from './profile-links.js';
 import {catalogueCard,handleMatchCardScope,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
 import {loadMatchCatalogue} from './match-catalogue.js';
@@ -8,7 +11,6 @@ import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
 import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
 import {calendarChangeText} from './match-calendar-changes.js';
-import {mountCallupDocuments} from './callup-documents.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
 import {compareCallup} from './callup-review.js';
@@ -58,26 +60,47 @@ function baseLink(f){
 }
 let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
+const coordinationRoot=document.createElement('section');coordinationRoot.className='panel';coordinationRoot.hidden=true;document.querySelector('main').append(coordinationRoot);
+let coordinationKey='',disposeCoordination=null;
+function coordinationContext(){
+ const club=$('clubPicker').value;
+ const permitted=Boolean(club&&(access?.global_admin||access?.teams.some(t=>t.club_id===club&&(t.roster_import||t.can_edit))));
+ const key=JSON.stringify([club,sessionVersion,permitted]);
+ if(key===coordinationKey)return;
+ coordinationKey=key;disposeCoordination?.();disposeCoordination=null;coordinationRoot.hidden=true;
+ if(permitted)disposeCoordination=mountCoordinationCalendar(coordinationRoot,{db,clubId:club});
+}
 let calendarNoticeRequest=0;
 let calendarNoticeKey='';
 let calendarNotices=new Map();
+let calendarNoticesPending=false;
 function showCalendarNotices(rows,club,team){
  const target=$('calendarNotices');
- const key=JSON.stringify([club,team,sessionVersion]);
+ const byId=new Map(rows.map(row=>[row.id,row]));
+ const key=JSON.stringify([club,team,sessionVersion,[...byId.keys()]]);
  if(key===calendarNoticeKey)return;
  calendarNoticeKey=key;
  const request=++calendarNoticeRequest;
  calendarNotices=new Map();
  target.replaceChildren();
  target.hidden=true;
+ calendarNoticesPending=Boolean(rows.length);
  if(!rows.length)return;
- const byId=new Map(rows.map(row=>[row.id,row]));
+ const showError=()=>{
+  if(request!==calendarNoticeRequest)return;
+  calendarNoticesPending=false;
+  target.textContent='No s’han pogut comprovar els canvis del calendari. Les dates de les targetes poden estar pendents d’actualitzar.';
+  target.hidden=false;
+  renderWorkspaceCalendar();
+ };
  void (async()=>{
   const ids=[...byId.keys()];
   const batches=[];
   for(let i=0;i<ids.length;i+=100)batches.push(ids.slice(i,i+100));
   const responses=await Promise.all(batches.map(p_matches=>db.rpc('match_calendar_notices',{p_matches})));
-  if(request!==calendarNoticeRequest||responses.some(response=>response.error))return;
+  if(request!==calendarNoticeRequest)return;
+  if(responses.some(response=>response.error)){showError();return;}
+  calendarNoticesPending=false;
   const notices=responses.flatMap(response=>response.data||[]);
   calendarNotices=new Map(notices.map(notice=>[notice.match_id||notice.id,notice]));
   const changed=notices.filter(notice=>byId.has(notice.match_id||notice.id));
@@ -90,7 +113,7 @@ function showCalendarNotices(rows,club,team){
    fixture.href='./partit-consulta.html?'+new URLSearchParams({club,catalogue:row.id});
    fixture.textContent=[row.home_team,row.away_team].filter(Boolean).join(' – ');
    const item=document.createElement('li');
-   item.append(fixture,notice.review_required?' · Convocatòria pendent de revisió':'');
+   item.append(fixture,notice.calendar_reliability_status?' · '+(CALENDAR_LABELS[notice.calendar_reliability_status]||'Pendent de verificar'):notice.review_required?' · Convocatòria pendent de revisió':'');
    const change=notice.changes?.[0];
    if(change){
     const diff=document.createElement('p');
@@ -102,7 +125,7 @@ function showCalendarNotices(rows,club,team){
   target.append(heading,list);
   target.hidden=!changed.length;
   renderWorkspaceCalendar();
- })().catch(()=>{});
+ })().catch(showError);
 }
 function renderWorkspaceCalendar(){
  const root=$('workspaceCalendar');
@@ -112,6 +135,13 @@ function renderWorkspaceCalendar(){
  const competitions=new Map(matchCatalogue.competitions.map(c=>[c.id,c]));
  const rows=calendarRows.filter(f=>competitions.get(f.competition)?.club_id===club&&(!team||f.teams.includes(team)));
  showCalendarNotices(rows,club,team);
+ if(calendarNoticesPending){
+  const loading=document.createElement('p');
+  loading.setAttribute('role','status');
+  loading.textContent='Comprovant els canvis del calendari…';
+  root.replaceChildren(loading);
+  return;
+ }
  root.innerHTML=matchCards(rows.map(original=>{
  const notice=calendarNotices.get(original.id);
  const fixture=notice?.effective?{...original,federation_start_at:notice.effective.starts_at,schedule_status:notice.effective.status}:original;
@@ -643,6 +673,7 @@ function renderAccess(incoming){
 }
 
 function updateWorkspaceContext(){
+ coordinationContext();
  const club=$('clubPicker').value;
  const team=teams.get($('teamPicker').value)||[...teams.values()].find(t=>t.club_id===club);
  const clubName=$('clubPicker').selectedOptions[0]?.textContent;
@@ -709,6 +740,7 @@ document.addEventListener('club-setup-updated',async event=>{
 
 document.addEventListener('club-auth-changed',async event=>{
  const version=++sessionVersion;
+ disposeCoordination?.();disposeCoordination=null;coordinationKey='';coordinationRoot.hidden=true;
  weekRequest++;
  const user=event.detail;
  detail=null;

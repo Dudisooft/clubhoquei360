@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-01",
+  "productionWrites": 0,
+  "productionMigrations": 0,
+  "deployments": 0,
+  "ci": [
+    {
+      "pr": 55,
+      "sha": "b30c723d5493383e5586d57678d168a62d8d6180",
+      "run": 46718049804,
+      "job": 142895492899,
+      "node": {
+        "passed": 377,
+        "failed": 0,
+        "skipped": 0
+      },
+      "chromium": {
+        "passed": 124
+      },
+      "check": true,
+      "build": true,
+      "nativePostgres17": true,
+      "crossPrScripts": {
+        "matchMode": true,
+        "temporaryOperators": true
+      }
+    },
+    {
+      "pr": 56,
+      "sha": "6d347abde61d1de9540cf65d103cb34f526b0d51",
+      "run": 46718063437,
+      "job": 142895542616,
+      "node": {
+        "passed": 382,
+        "failed": 0,
+        "skipped": 0
+      },
+      "chromium": {
+        "passed": 124
+      },
+      "check": true,
+      "build": true,
+      "nativePostgres17": true,
+      "crossPrScripts": {
+        "matchMode": true,
+        "temporaryOperators": true
+      }
+    }
+  ],
+  "limitations": [
+    "PGlite/synthetic Auth fixtures are not real Supabase Cloud sessions",
+    "No production correction executed: legitimate application Auth session unavailable",
+    "Browser OAuth integration consent not yet tested",
+    "Periodic source reader requires an open page and a valid token; saving evidence is explicit",
+    "Physical cross-device validation pending"
+  ],
+  "authorizedCorrection": {
+    "match": "858d9c6a-27a6-f7f6-9d68-8ac6f213347e",
+    "revisionRead": 0,
+    "oldDateUTC": "2026-12-19T12:45:00Z",
+    "requestedDateUTC": "2026-12-04T19:30:00Z",
+    "executed": false,
+    "confirmationType": "internal_club"
+  }
+}
