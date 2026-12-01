@@ -94,15 +94,15 @@ revoke all on function app_private.read_calendar_reliability(uuid),app_private.r
 grant execute on function app_private.read_calendar_reliability(uuid),app_private.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),
  app_private.confirm_calendar_reliability(uuid,bigint,text) to authenticated;
 
-create function public.read_calendar_reliability(p_match uuid) returns jsonb language sql stable security invoker set search_path='' as $select app_private.read_calendar_reliability(p_match)$;
-create function public.record_club_calendar_evidence(p_match uuid,p_revision bigint,p_values jsonb,p_source_ref jsonb) returns jsonb language sql security invoker set search_path='' as $select app_private.record_club_calendar_evidence(p_match,p_revision,p_values,p_source_ref)$;
-create function public.confirm_calendar_reliability(p_match uuid,p_revision bigint,p_reason text) returns jsonb language sql security invoker set search_path='' as $select app_private.confirm_calendar_reliability(p_match,p_revision,p_reason)$;
+create function public.read_calendar_reliability(p_match uuid) returns jsonb language sql stable security invoker set search_path='' as $$select app_private.read_calendar_reliability(p_match)$$;
+create function public.record_club_calendar_evidence(p_match uuid,p_revision bigint,p_values jsonb,p_source_ref jsonb) returns jsonb language sql security invoker set search_path='' as $$select app_private.record_club_calendar_evidence(p_match,p_revision,p_values,p_source_ref)$$;
+create function public.confirm_calendar_reliability(p_match uuid,p_revision bigint,p_reason text) returns jsonb language sql security invoker set search_path='' as $$select app_private.confirm_calendar_reliability(p_match,p_revision,p_reason)$$;
 revoke all on function public.read_calendar_reliability(uuid),public.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),public.confirm_calendar_reliability(uuid,bigint,text) from public,anon,authenticated,service_role;
 grant execute on function public.read_calendar_reliability(uuid),public.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),public.confirm_calendar_reliability(uuid,bigint,text) to authenticated;
 
 -- Extend the existing scoped notice stream: source evidence also requires review.
 create or replace function app_private.match_calendar_notices(p_matches uuid[]) returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $$
 declare id uuid; notices jsonb:='[]';state jsonb;gate jsonb;
 begin
  if auth.uid() is null then raise exception 'Calendar access denied' using errcode='42501';end if;
@@ -118,4 +118,4 @@ begin
   end if;
  end loop;
  return notices;
-end $;
+end $$;
