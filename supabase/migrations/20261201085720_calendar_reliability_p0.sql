@@ -132,16 +132,16 @@ grant execute on function public.read_calendar_reliability(uuid),public.record_c
 -- Extend the existing scoped notice stream: source evidence also requires review.
 create or replace function app_private.match_calendar_notices(p_matches uuid[]) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
-declare id uuid; notices jsonb:='[]';state jsonb;gate jsonb;
+declare v_match_id uuid; notices jsonb:='[]';state jsonb;gate jsonb;
 begin
  if auth.uid() is null then raise exception 'Calendar access denied' using errcode='42501';end if;
  if coalesce(cardinality(p_matches),0)>100 then raise exception 'Too many fixtures' using errcode='22023';end if;
- for id in select distinct value from unnest(p_matches) value where value is not null loop
-  if app_private.calendar_can_read(id) and (
-   exists(select 1 from app_private.calendar_match_state s where s.match_id=id and s.revision>0)
-   or exists(select 1 from app_private.calendar_observations o where o.match_id=id)
-   or exists(select 1 from app_private.calendar_confirmations c where c.match_id=id)) then
-   state:=app_private.match_calendar_state(id);gate:=app_private.read_calendar_reliability(id);
+ for v_match_id in select distinct value from unnest(p_matches) value where value is not null loop
+  if app_private.calendar_can_read(v_match_id) and (
+   exists(select 1 from app_private.calendar_match_state s where s.match_id=v_match_id and s.revision>0)
+   or exists(select 1 from app_private.calendar_observations o where o.match_id=v_match_id)
+   or exists(select 1 from app_private.calendar_confirmations c where c.match_id=v_match_id)) then
+   state:=app_private.match_calendar_state(v_match_id);gate:=app_private.read_calendar_reliability(v_match_id);
    notices:=notices||jsonb_build_array(state||jsonb_build_object('calendar_reliability_status',gate->>'status',
     'review_required',coalesce((state->>'review_required')::boolean,false) or gate->>'status' in('pending','discrepancy','changed_after_confirmation')));
   end if;

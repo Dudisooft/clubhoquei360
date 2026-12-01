@@ -50,7 +50,7 @@ export function calendarRows({config,tab,blocks,fixtures,compare}){
    const binding=bindings[0];
    const matches=fixtures.filter(f=>f.clubId===config.clubId&&f.seasonId===config.seasonId&&f.teamId===binding.teamId&&
     f.acceptedLabels?.some(l=>norm(l)===norm(label)));
-   if(matches.length!==1){issues.push({kind:'fixture_unidentified_or_ambiguous',teamId:binding.teamId});continue;}
+   if(matches.length!==1){issues.push({kind:'fixture_unidentified_or_ambiguous',teamId:binding.teamId,label:String(label),time:String(time??''),row:block.firstRow,column:col+1});continue;}
    let startsAt;try{startsAt=sheetTime(time,week,config.seasonStartYear);}catch{issues.push({kind:'invalid_time',teamId:binding.teamId});continue;}
    const explicitStatus=({ajornat:'postponed','suspès':'suspended',suspes:'suspended','cancel·lat':'cancelled'})[norm(time)];
    if(!startsAt&&!explicitStatus){issues.push({kind:'time_unavailable',teamId:binding.teamId});continue;}
@@ -80,7 +80,7 @@ export async function readSheetCalendar({config,reader,fixtures,previousTabs=[],
   if(!Number.isInteger(firstRow)||firstRow<1||firstRow>100||!/^[A-Z]{1,2}$/.test(config.lastColumn))throw Error('Rang de calendari no autoritzat');
   blocks.push({firstRow,rows:await reader.readRows(config.documentId,selected.title,'A'+firstRow+':'+config.lastColumn+(firstRow+2))});
  }
- return {...calendarRows({config,tab:selected,blocks,fixtures,compare}),newTab:!previousTabs.includes(selected.id),tab:selected};
+ return {...calendarRows({config,tab:selected,blocks,fixtures,compare}),newTab:!previousTabs.includes(selected.id),newTabs:tabs.filter(t=>!previousTabs.includes(t.id)),tab:selected,blocks};
 }
 export function googleSheetsReader({fetchImpl=fetch,getAccessToken,allowedDocumentId}){
  async function request(id,suffix){

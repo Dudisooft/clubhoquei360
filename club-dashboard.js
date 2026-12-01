@@ -1,3 +1,4 @@
+import {mountCoordinationCalendar} from './calendar-coordination.js';
 import {CALENDAR_LABELS} from './calendar-reliability.js';
 import {profileHref,profileLink} from './profile-links.js';
 import {catalogueCard,handleMatchCardScope,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
@@ -58,6 +59,16 @@ function baseLink(f){
 }
 let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
+const coordinationRoot=document.createElement('section');coordinationRoot.className='panel';coordinationRoot.hidden=true;document.querySelector('main').append(coordinationRoot);
+let coordinationKey='',disposeCoordination=null;
+function coordinationContext(){
+ const club=$('clubPicker').value;
+ const permitted=Boolean(club&&(access?.global_admin||access?.teams.some(t=>t.club_id===club&&(t.roster_import||t.can_edit))));
+ const key=JSON.stringify([club,sessionVersion,permitted]);
+ if(key===coordinationKey)return;
+ coordinationKey=key;disposeCoordination?.();disposeCoordination=null;coordinationRoot.hidden=true;
+ if(permitted)disposeCoordination=mountCoordinationCalendar(coordinationRoot,{db,clubId:club});
+}
 let calendarNoticeRequest=0;
 let calendarNoticeKey='';
 let calendarNotices=new Map();
@@ -642,6 +653,7 @@ function renderAccess(incoming){
 }
 
 function updateWorkspaceContext(){
+ coordinationContext();
  const club=$('clubPicker').value;
  const team=teams.get($('teamPicker').value)||[...teams.values()].find(t=>t.club_id===club);
  const clubName=$('clubPicker').selectedOptions[0]?.textContent;
@@ -708,6 +720,7 @@ document.addEventListener('club-setup-updated',async event=>{
 
 document.addEventListener('club-auth-changed',async event=>{
  const version=++sessionVersion;
+ disposeCoordination?.();disposeCoordination=null;coordinationKey='';coordinationRoot.hidden=true;
  weekRequest++;
  const user=event.detail;
  detail=null;
