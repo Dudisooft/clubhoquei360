@@ -54,9 +54,9 @@ for(const width of [390,820,1280])test('all-team coordinator prepares own roster
  await page.goto('/clubhoquei360/dashboard.html?vista=convocatories&setmana=2030-01-14');
  await page.locator('#teamPicker').selectOption('team-1');
  await expect(page.locator('#fixtures article')).toHaveCount(1);
- await expect(page.locator('#fixtures .match-card-side .profile-link > span')).toHaveText(['Rival fictici','Infantil D']);
- await expect(page.locator('#fixtures .match-card-side img')).toHaveCount(2);
- await expect(page.locator('#fixtures .match-card-side img').first()).toHaveAttribute('src',matches[1].home_crest);
+ await expect(page.locator('#fixtures .club-side .profile-link > span')).toHaveText(['Rival fictici','Infantil D']);
+ await expect(page.locator('#fixtures .club-side img')).toHaveCount(2);
+ await expect(page.locator('#fixtures .club-side img').first()).toHaveAttribute('src',matches[1].home_crest);
  await page.locator('#teamPicker').selectOption('');
  await expect(page.locator('#fixtures article')).toHaveCount(4);
  for(let i=0;i<3;i++){
