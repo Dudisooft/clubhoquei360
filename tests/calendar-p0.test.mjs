@@ -135,3 +135,8 @@ test('postponed, suspended, cancelled and unknown operational fixtures cannot pr
  for(const status of ['postponed','suspended','cancelled','unknown'])assert.equal(calendarGate({supported:true,status:'coordination_confirmed',effective:{...effective,status}}).allowed,false);
  assert.equal(calendarGate({supported:true,status:'coordination_confirmed',effective:{...effective,status:'rescheduled'}}).allowed,true);
 });
+
+test('manual calendar exports reject unrelated personal fields rather than silently ignoring them',()=>{
+ const pack={clubId:config.clubId,seasonId:config.seasonId,documentId:config.documentId,tab,blocks:[block]};
+ assert.throws(()=>manualSheetReader({...pack,players:['PERSONA FICTÍCIA NO IMPORTAR']},config),/camp addicional/);
+});
