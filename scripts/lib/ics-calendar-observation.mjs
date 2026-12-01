@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {planCalendarBatch} from './calendar-observation.mjs';
 import {madridInstant} from '../../calendar-source-reader.js';
 
-const watched=new Set(['UID','DTSTART','LOCATION','STATUS','RRULE','RDATE','EXDATE','RECURRENCE-ID']);
+const watched=new Set(['UID','DTSTART','LOCATION','GEO','STATUS','RRULE','RDATE','EXDATE','RECURRENCE-ID']);
 const datePattern=/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/;
 
 function startValue(value,parameters){
@@ -10,14 +10,25 @@ function startValue(value,parameters){
  if(!match)throw Error('L’esdeveniment necessita data i hora de partit.');
  const [,year,month,day,hour,minute,seconds,utc]=match;
  const date=year+'-'+month+'-'+day;
- if(!utc&&parameters==='TZID=Europe/Madrid'&&seconds==='00')return madridInstant(date,+hour,+minute);
+ if(!utc&&parameters?.toUpperCase()==='TZID=EUROPE/MADRID'&&+seconds<60){
+  return new Date(Date.parse(madridInstant(date,+hour,+minute))+(+seconds)*1000).toISOString();
+ }
  const iso=date+'T'+hour+':'+minute+':'+seconds+'.000Z';
  if(!utc||parameters||!Number.isFinite(Date.parse(iso))||new Date(iso).toISOString()!==iso)
   throw Error('Data o zona horària ICS no admesa.');
  return iso;
 }
 
-export function previewIcsCalendar({text,bindings,source,observedAt,catalogue}){
+function geoValue(value){
+ const parts=value?.split(';');
+ if(parts?.length!==2||parts.some(part=>!/^[-+]?\d+(?:\.\d+)?$/.test(part)))
+  throw Error('Coordenades GEO no vàlides.');
+ const [latitude,longitude]=parts.map(Number);
+ if(Math.abs(latitude)>90||Math.abs(longitude)>180)throw Error('Coordenades GEO fora de rang.');
+ return {latitude,longitude};
+}
+
+function parseCalendar(text,bindings,statusMap){
  if(typeof text!=='string'||Buffer.byteLength(text)>2_000_000||!(bindings instanceof Map))
   throw Error('Cal un fitxer ICS i correspondències revisades.');
  const lines=text.replace(/^\uFEFF/,'').replace(/\r?\n[ \t]/g,'').trim().split(/\r?\n/);
@@ -36,9 +47,12 @@ export function previewIcsCalendar({text,bindings,source,observedAt,catalogue}){
   const observation={...identity,source_match_reference:reference,review_only:true};
   const start=fields.get('DTSTART');
   if(start)observation.starts_at=startValue(start.value,start.parameters);
-  if(fields.get('STATUS')?.value==='CANCELLED')observation.status='cancelled';
+  const status=fields.get('STATUS')?.value.trim().toUpperCase();
+  if(status==='CANCELLED')observation.status='cancelled';
+  else if(status&&Object.hasOwn(statusMap,status))observation.status=statusMap[status];
   const venue=fields.get('LOCATION')?.value.replace(/\\([\\,;nN])/g,(_,value)=>/[nN]/.test(value)?' ':value).trim();
   if(venue)observation.venue=venue;
+  if(fields.has('GEO'))observation.geo=geoValue(fields.get('GEO').value);
   observations.push(observation);
  };
  let depth=0,fields=null,events=0;
@@ -66,5 +80,32 @@ export function previewIcsCalendar({text,bindings,source,observedAt,catalogue}){
   fields.set(name,{value,parameters});
  }
  if(depth!==0)throw Error('Calendari ICS incomplet.');
- return {issues,results:observations.length?planCalendarBatch({source,observedAt,observations,catalogue}):[]};
+ return {issues,observations,uids};
+}
+
+export function previewIcsCalendar({text,previousText,bindings,source,observedAt,catalogue,statusMap={},feedTeamId}){
+ if(feedTeamId!=null&&(!(bindings instanceof Map)||[...bindings.values()].some(identity=>
+  ![identity.home_id,identity.away_id].some(team=>String(team)===String(feedTeamId)))))
+  throw Error('Una correspondència ICS queda fora de l’equip del calendari.');
+ const {issues,observations,uids}=parseCalendar(text,bindings,statusMap);
+ const results=observations.length?planCalendarBatch({source,observedAt,observations,catalogue}):[];
+ for(const result of results){
+  if(!result.match_id)continue;
+  const target=catalogue.find(row=>row.match_id===result.match_id);
+  result.fixture_state=target.status==='played'||Array.isArray(target.score)?'played':'pending';
+ }
+ if(previousText!==undefined){
+  const previous=parseCalendar(previousText,bindings,statusMap).observations;
+  const present=new Set([...uids].map(uid=>createHash('sha256').update(uid).digest('hex')));
+  const missing=previous.filter(row=>!present.has(row.source_match_reference));
+  const matches=missing.length?planCalendarBatch({source,observedAt,observations:missing,catalogue}):[];
+  for(const entry of matches){
+   if(entry.state!=='review_required')continue;
+   const target=catalogue.find(row=>row.match_id===entry.match_id);
+   if(!Array.isArray(target.score)&&!['played','cancelled'].includes(target.status)&&
+      Date.parse(target.starts_at)>Date.parse(observedAt))
+    issues.push({reason:'missing_future_fixture',match_id:entry.match_id,reference:entry.source_match_reference});
+  }
+ }
+ return {issues,results};
 }

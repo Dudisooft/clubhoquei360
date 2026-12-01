@@ -1,6 +1,7 @@
 const identity = row => [row.federation,row.season,row.competition_id,row.group,
  row.round_label,row.home_id,row.away_id].map(x=>String(x??'').trim());
 const key = parts => JSON.stringify(parts);
+const comparedVenue=value=>typeof value==='string'?value.normalize('NFC').trim().replace(/\s+/g,' '):value;
 const external = value => /^[1-9]\d{0,14}$/.test(String(value??'')) ? String(value) : null;
 const canonicalDate = value => {
  if(typeof value !== 'string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)||
@@ -72,8 +73,16 @@ export function planCalendarObservation({source,observedAt,observation,catalogue
  }
  const changes=Object.entries(values).filter(([field,value])=>{
   const prior=field==='starts_at'&&target[field]?canonicalDate(target[field]):(target[field]??null);
+  if(field==='venue'&&observation.review_only)return comparedVenue(prior)!==comparedVenue(value);
   return prior!==value;
  }).map(([field,value])=>({field,previous:target[field]??null,current:value}));
+ if(observation.review_only&&observation.geo!=null){
+  const {latitude,longitude}=observation.geo;
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)
+   throw Error('Coordenades GEO no vàlides.');
+  if(target.geo?.latitude!==latitude||target.geo?.longitude!==longitude)
+   changes.push({field:'geo',previous:target.geo??null,current:{latitude,longitude}});
+ }
  if(observation.score!=null){
   if(!Array.isArray(observation.score)||observation.score.length!==2||
      !observation.score.every(value=>Number.isSafeInteger(value)&&value>=0))throw Error('Resultat no vàlid.');

@@ -3,11 +3,12 @@ import {planCalendarBatch,planCalendarObservation} from './lib/calendar-observat
 import {previewIcsCalendar} from './lib/ics-calendar-observation.mjs';
 
 try{
- const [path,icsPath]=process.argv.slice(2);
+ const [path,icsPath,previousIcsPath]=process.argv.slice(2);
  if(!path)throw Error('Ús: node scripts/preview-calendar-observation.mjs <fitxer JSON local>');
  const input=JSON.parse(await readFile(path,'utf8'));
  const preview=icsPath
-  ? previewIcsCalendar({...input,text:await readFile(icsPath,'utf8'),bindings:new Map(Object.entries(input.bindings||{}))})
+  ? previewIcsCalendar({...input,text:await readFile(icsPath,'utf8'),bindings:new Map(Object.entries(input.bindings||{})),
+   ...(previousIcsPath?{previousText:await readFile(previousIcsPath,'utf8')}:{})})
   : Object.hasOwn(input,'observations')?planCalendarBatch(input):planCalendarObservation(input);
  console.log(JSON.stringify(preview,null,2));
 }catch(error){
