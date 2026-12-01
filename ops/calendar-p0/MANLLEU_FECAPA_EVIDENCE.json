@@ -1,0 +1,15 @@
+{
+  "observed_date": "2026-12-02",
+  "source": "https://www.hoqueipatins.fecapa.cat/?liga=4786&vista=calendar&filtro=11302",
+  "verification": "public_federation_calendar_visual",
+  "fixture": "858d9c6a-27a6-f7f6-9d68-8ac6f213347e",
+  "competition": "4786",
+  "group": "4920",
+  "round": 13,
+  "home_team_external_id": "11302",
+  "away_team_external_id": "12413",
+  "confirmed_fields": {"starts_at": "2026-12-04T19:30:00Z"},
+  "unknown_fields": ["venue", "official_match_id"],
+  "preserve_internal_revision": 1,
+  "update_status": "prepared_for_field_level_federation_evidence"
+}

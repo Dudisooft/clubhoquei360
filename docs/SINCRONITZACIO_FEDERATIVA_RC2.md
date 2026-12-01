@@ -25,3 +25,7 @@ La consulta de només lectura `scripts/review-local-federation-evidence.sql` con
 | Júnior A | FECAPA 4782 / 12081 | 12 | 5 | 77 |
 
 El registre SIMAR–Vic té el codi 35559. Hi ha evidència visual separada, i el pilot no conserva files d’alineació per a aquest partit. La consulta no ha trobat esdeveniments federatius desats per als cinc casos. El Manlleu–Igualada figura al grup 4920, jornada 13, a les 13.45 h del 19 de desembre i sense codi oficial. La pista de canvi continua pendent. Els recomptes descriuen les importacions desades i no confirmen l’actualitat del calendari.
+
+El 02/12/2026, la jornada 13 del calendari públic FECAPA ha mostrat Manlleu A – Igualada HC D el 04/12/2026 a les 20.30 h. L’evidència preparada a `ops/calendar-p0/MANLLEU_FECAPA_EVIDENCE.json` confirma exclusivament la data i hora. El pavelló i el codi d’acta continuen pendents. Qualsevol actualització posterior ha de conservar la revisió interna 1.
+
+Per previsualitzar un ICS local autoritzat, executeu `node scripts/preview-calendar-observation.mjs correspondencies.json calendari.ics`. El JSON inclou `source`, `observedAt`, `catalogue` i `bindings`, un objecte que associa cada UID revisat amb la identitat federativa completa del comparador. L’adaptador utilitza l’UID exclusivament per trobar aquesta correspondència, emet una empremta i deixa les observacions en revisió. No recupera fitxers per xarxa ni habilita fonts. Les recurrències i els UID sense correspondència queden pendents.
