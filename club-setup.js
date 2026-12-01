@@ -6,11 +6,17 @@ const labels={clubs:'Clubs',seasons:'Temporades',teams:'Equips',roster:'Plantill
 const statuses={new:'Nova',repeated:'Repetida al fitxer',existing:'Ja existeix',ambiguous:'Coincidència ambigua'};
 let scopes={},prepared=null,generation=0;
 let directoryGeneration=0;
+let invitationTeams=[];
 const roleLabels={admin:'Administració',general_coordinator:'Coordinació general',
  section_coordinator:'Coordinació de secció',coach:'Entrenador/a',delegate:'Delegat/da'};
 
 function clearDirectory(){
  directoryGeneration++;
+ $('invitationDrafts').hidden=true;
+ $('invitationDrafts').inert=false;
+ $('invitationDraftForm').reset();
+ $('invitationDraftStatus').textContent='';
+ $('invitationDraftRows').replaceChildren();
  $('accessDirectoryRows').replaceChildren();
  $('accessDirectoryStatus').textContent='';
 }
@@ -37,7 +43,9 @@ function updateScope(preferred){
 
 export function configureSetup(access){
  const clubs=access?.clubs||[];
+ invitationTeams=access?.teams||[];
  clearDirectory();
+ $('loadInvitationDrafts').hidden=!clubs.length||!['localhost','127.0.0.1'].includes(location.hostname);
  $('clubAccessDirectory').hidden=!clubs.length;
  $('accessDirectoryClub').replaceChildren(...clubs.map(club=>new Option(club.name,club.id)));
  scopes={
@@ -67,6 +75,61 @@ export function openSetup(team,kind='roster'){
 
 $('csvKind').onchange=()=>updateScope();
 $('accessDirectoryClub').onchange=clearDirectory;
+function updateInvitationTeam(){
+ const needsTeam=!['admin','general_coordinator'].includes($('invitationDraftRole').value);
+ $('invitationDraftTeamLabel').hidden=!needsTeam;
+ $('invitationDraftTeam').required=needsTeam;
+}
+
+async function manageInvitationDrafts(action,args={}){
+ const version=directoryGeneration, club=$('accessDirectoryClub').value;
+ if(!club)return;
+ const panel=$('invitationDrafts');
+ panel.hidden=false;
+ panel.inert=true;
+ $('invitationDraftStatus').textContent='Consultant esborranys…';
+ try{
+  const {data,error}=await db.rpc('manage_club_invitation_drafts',{p_club:club,p_action:action,...args});
+  if(version!==directoryGeneration)return;
+  if(error)throw error;
+  const role=$('invitationDraftRole'), previousRole=role.value;
+  role.replaceChildren(...Object.entries(roleLabels).filter(([id])=>id!=='admin'||data.canAssignAdmin)
+   .map(([id,label])=>new Option(label,id)));
+  if([...role.options].some(option=>option.value===previousRole))role.value=previousRole;
+  $('invitationDraftTeam').replaceChildren(new Option('Selecciona un equip',''),...invitationTeams
+   .filter(team=>team.club_id===club).map(team=>new Option([team.team_name,team.season_name].join(' · '),team.id)));
+  updateInvitationTeam();
+  const states={pending:'Pendent',expired:'Caducat',revoked:'Revocat'};
+  $('invitationDraftRows').replaceChildren(...data.drafts.map(draft=>{
+   const row=document.createElement('li');
+   row.textContent=[draft.email,roleLabels[draft.role],draft.team||'Tot el club',states[draft.status]].join(' · ');
+   if(draft.status==='pending'){
+    const revoke=document.createElement('button');
+    revoke.type='button';
+    revoke.textContent='Revoca';
+    revoke.setAttribute('aria-label','Revoca l’esborrany de '+draft.email);
+    revoke.onclick=()=>manageInvitationDrafts('revoke',{p_id:draft.id});
+    row.append(' ',revoke);
+   }
+   return row;
+  }));
+  if(action==='create')$('invitationDraftEmail').value='';
+  $('invitationDraftStatus').textContent={create:'Esborrany desat.',revoke:'Esborrany revocat.',
+   list:data.drafts.length?'Esborranys: '+data.drafts.length:'El club encara no té esborranys.'}[action];
+ }catch{
+  if(version===directoryGeneration)$('invitationDraftStatus').textContent='No s’ha pogut completar l’acció amb el club, el rol o l’equip seleccionats.';
+ }finally{
+  if(version===directoryGeneration)panel.inert=false;
+ }
+}
+
+$('loadInvitationDrafts').onclick=()=>manageInvitationDrafts('list');
+$('invitationDraftRole').onchange=updateInvitationTeam;
+$('invitationDraftForm').onsubmit=event=>{
+ event.preventDefault();
+ manageInvitationDrafts('create',{p_email:$('invitationDraftEmail').value,p_role:$('invitationDraftRole').value,
+  p_team:$('invitationDraftTeamLabel').hidden?null:$('invitationDraftTeam').value});
+};
 $('loadAccessDirectory').onclick=async()=>{
  clearDirectory();
  const version=directoryGeneration, club=$('accessDirectoryClub').value;

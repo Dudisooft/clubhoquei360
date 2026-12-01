@@ -130,6 +130,18 @@
       <button type="button" id="loadAccessDirectory">Consulta les afiliacions</button>
       <p id="accessDirectoryStatus" role="status"></p>
       <ul id="accessDirectoryRows"></ul>
+      <button type="button" id="loadInvitationDrafts" hidden>Gestiona esborranys d’invitació</button>
+      <div id="invitationDrafts" hidden>
+       <p>Els esborranys caduquen al cap de 48 hores. Desar-los no envia cap correu ni concedeix accés.</p>
+       <form id="invitationDraftForm">
+        <label>Correu <input id="invitationDraftEmail" type="email" required maxlength="254"></label>
+        <label>Rol <select id="invitationDraftRole" required></select></label>
+        <label id="invitationDraftTeamLabel">Equip <select id="invitationDraftTeam"></select></label>
+        <button type="submit">Desa l’esborrany</button>
+       </form>
+       <p id="invitationDraftStatus" role="status"></p>
+       <ul id="invitationDraftRows"></ul>
+      </div>
      </section>
      <p>Utilitza un CSV UTF-8 facilitat o autoritzat pel club. Revisa les coincidències abans de confirmar.</p>
      <form id="csvForm">
