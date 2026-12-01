@@ -130,3 +130,8 @@ test('only the actual Pista link can validate Maps; duplicate schedule headers r
 test('stale server evidence blocks final copying even with a confirmed label',()=>{
  assert.equal(calendarGate({supported:true,status:'coordination_confirmed',stale:true,effective}).allowed,false);
 });
+
+test('postponed, suspended, cancelled and unknown operational fixtures cannot produce a definitive call-up',()=>{
+ for(const status of ['postponed','suspended','cancelled','unknown'])assert.equal(calendarGate({supported:true,status:'coordination_confirmed',effective:{...effective,status}}).allowed,false);
+ assert.equal(calendarGate({supported:true,status:'coordination_confirmed',effective:{...effective,status:'rescheduled'}}).allowed,true);
+});

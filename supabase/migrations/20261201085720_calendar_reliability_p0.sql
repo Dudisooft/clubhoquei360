@@ -48,7 +48,7 @@ begin
    and not exists(select 1 from jsonb_each(checks.checked_values) field where state->'effective'->field.key is distinct from field.value)))
  into verified_at;
  stale:=verified_at is not null and verified_at<now()-interval '72 hours';
- if stale and status in('coordination_confirmed','federation_confirmed') then status:='pending';end if;
+ if (stale or state#>>'{effective,status}' in('postponed','suspended','cancelled','unknown')) and status in('coordination_confirmed','federation_confirmed') then status:='pending';end if;
  select v.maps_url into maps from app_private.fixture_venue_choices choice
  join app_private.club_venues v on v.id=choice.venue_id and v.club_id=choice.club_id
  where choice.fixture_id=p_match and v.status not in('closed','works') and v.name=state#>>'{effective,venue}';
@@ -56,7 +56,7 @@ begin
   where f.id=p_match and f.venue=state#>>'{effective,venue}' and f.raw_data->>'maps_verified'='true';end if;
  return jsonb_build_object('supported',true,'match_id',p_match,'status',status,'revision',state->'revision',
   'effective',(state->'effective')||jsonb_build_object('maps_url',maps),'review_required',state->'review_required','conflicts',conflicts,
-  'last_verified_at',verified_at,'stale',coalesce(stale,false),'confirmed_at',confirmation.confirmed_at,'confirmation_kind',case when confirmation.match_id is not null then 'coordination' end);
+  'operational_blocked',state#>>'{effective,status}' in('postponed','suspended','cancelled','unknown'),'last_verified_at',verified_at,'stale',coalesce(stale,false),'confirmed_at',confirmation.confirmed_at,'confirmation_kind',case when confirmation.match_id is not null then 'coordination' end);
 end $$;
 
 create function app_private.record_club_calendar_evidence(p_match uuid,p_revision bigint,p_values jsonb,p_source_ref jsonb)
@@ -107,6 +107,7 @@ begin
  -- Keep all conflicting observations and their watermark; later observations require review again.
  if (gate->>'conflicts')::bigint>0 and state->'manual'='null'::jsonb then
   raise exception 'Choose and justify the effective operational values before confirmation' using errcode='22023';end if;
+ if state#>>'{effective,status}' in('postponed','suspended','cancelled','unknown') then raise exception 'Resolve the operational date and status before confirmation' using errcode='22023';end if;
  if state#>>'{effective,starts_at}' is null or nullif(btrim(state#>>'{effective,venue}'),'') is null then
   raise exception 'Verify time and venue before confirmation' using errcode='22023';end if;
  if exists(select 1 from app_private.calendar_confirmations c where c.match_id=p_match
