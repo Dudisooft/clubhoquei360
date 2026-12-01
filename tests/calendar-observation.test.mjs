@@ -44,3 +44,14 @@ test('only an exact official identity prepares the existing guarded calendar RPC
  assert.equal(plan(row,[{...known,competition_id:'999'}]).state,'unmatched');
  assert.throws(()=>plan({...row,starts_at:'2026-12-04T20:30'},[known]),/zona horària/);
 });
+
+test('a third-party reference remains traceable and cannot generate a calendar update in review mode',()=>{
+ const known={...baseline,official_match_id:'913'};
+ const row={...observation,official_match_id:'913',source_match_reference:'94335',review_only:true};
+ const output=plan(row,[known]);
+ assert.equal(output.state,'review_required');
+ assert.equal(output.match_id,'local-fixture');
+ assert.equal(output.source_match_reference,'94335');
+ assert.equal(output.calendar_rpc,undefined);
+ assert.throws(()=>plan({...row,review_only:'true'},[known]),/mode de revisió/);
+});

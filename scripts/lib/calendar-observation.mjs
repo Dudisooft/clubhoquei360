@@ -39,6 +39,12 @@ export function planCalendarBatch({source,observedAt,observations,catalogue}){
 export function planCalendarObservation({source,observedAt,observation,catalogue}){
  if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(source))throw Error('Font no identificada.');
  const at=canonicalDate(observedAt);
+ const reference=observation.source_match_reference;
+ if(reference!=null&&(typeof reference!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(reference)))
+  throw Error('Referència del partit a la font no vàlida.');
+ if(observation.review_only!=null&&typeof observation.review_only!=='boolean')
+  throw Error('El mode de revisió de l’observació no és vàlid.');
+ const provenance={source,observed_at:at,...(reference?{source_match_reference:reference}:{})};
  const parts=identity(observation);
  if(!['FECAPA','RFEP'].includes(parts[0])||parts.slice(1).some(value=>!value)||parts[5]===parts[6])
   throw Error('Identitat de partit incompleta.');
@@ -73,8 +79,8 @@ export function planCalendarObservation({source,observedAt,observation,catalogue
      !observation.score.every(value=>Number.isSafeInteger(value)&&value>=0))throw Error('Resultat no vàlid.');
   if(key(observation.score)!==key(target.score??null))changes.push({field:'score',previous:target.score??null,current:observation.score});
  }
- const sameOfficialId=id&&id===storedId && Boolean(target.competition_uuid);
- return {state:sameOfficialId?'identified':'review_required',match_id:target.match_id,source,observed_at:at,changes,
+ const sameOfficialId=!observation.review_only&&id&&id===storedId&&Boolean(target.competition_uuid);
+ return {state:sameOfficialId?'identified':'review_required',match_id:target.match_id,...provenance,changes,
   ...(sameOfficialId&&Object.keys(values).length ? {calendar_rpc:{
    p_competition:target.competition_uuid,p_external_match:id,p_source:source,p_observed_at:at,p_values:values
   }}:{})};
