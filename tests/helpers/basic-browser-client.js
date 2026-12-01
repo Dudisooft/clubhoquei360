@@ -62,6 +62,8 @@ if(sessionStorage.getItem('synthetic-rfep-opponent')==='1'){
 }
 window.basicFixture={fail:false,syncFail:false,syncStatus:null,syncCalls:0,remoteWrites:0,playerWrites:0,delay:0};
 export const db={rpc:async(name,args)=>{
+ if(name==='match_mode_access'){const context=(load('basic_match_contexts')||[]).find(c=>args.p_match?c.pilot_match_id===args.p_match:c.catalogue_match_id===args.p_catalogue);return {data:{read:mode!=='anonymous',base:mode!=='anonymous',advanced:false,activate_base:mode!=='anonymous'&&mode!=='viewer',catalogue_id:args.p_catalogue||context?.catalogue_match_id,operational:args.p_match||context?.pilot_match_id||null,operational_read:mode!=='anonymous'&&Boolean(args.p_match&&context)}};}
+ if(name==='match_activate_catalogue')name='basic_open_catalogue_match';
  if(name==='read_club_callups')return {data:JSON.parse(localStorage.getItem('synthetic-club-callup')||'[]')};
  if(name!=='basic_open_catalogue_match')return {error:{message:'Unknown fixture RPC'}};
  const id=args.p_practice?'20000000-0000-4000-8000-000000000009':args.p_catalogue;

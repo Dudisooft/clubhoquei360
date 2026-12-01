@@ -8,6 +8,14 @@ try{
  for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:4173/health')).ok)break;}catch{}if(server.exitCode!==null)throw Error(output);await new Promise(r=>setTimeout(r,100));if(i===99)throw Error('Local server unavailable: '+output);}
  const api=async p=>(await fetch('http://127.0.0.1:4173'+p)).json();
  await api('/__test/reset');await api('/__test/rfep-vic');const {id}=await api('/__test/mode-future');assert.ok(id);
+ const outsider='40000000-0000-4000-8000-000000000005';
+ const fakeToken=user=>Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:user,role:'authenticated',exp:4070908800})).toString('base64url')+'.local-test-only';
+ const groups='http://127.0.0.1:4173/api/rest/v1/federation_groups?select=id';
+ assert.equal((await fetch(groups)).status,401);
+ const outside=await fetch(groups,{headers:{authorization:'Bearer '+fakeToken(outsider)}});
+ assert.equal(outside.status,200);assert.deepEqual(await outside.json(),[]);
+ const attempted=await fetch(groups,{method:'POST',headers:{authorization:'Bearer '+fakeToken('40000000-0000-4000-8000-000000000006'),'content-type':'application/json'},body:'{}'});
+ assert.equal(attempted.status,403);
  browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_BUNDLED?undefined:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const uid='40000000-0000-4000-8000-000000000006';

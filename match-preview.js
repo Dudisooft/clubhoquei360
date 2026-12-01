@@ -43,6 +43,10 @@ const href=id=>operativeMatchHref(id,mode,fixture);
     const {error}=await db.rpc('match_calendar_acknowledge',{p_match:catalogue,p_team:review.team_id,p_revision:review.revision});
     if(error)throw error;
     location.reload();
+   },async reason=>{
+    const {error}=await db.rpc('confirm_calendar_reliability',{p_match:catalogue,p_revision:data.revision,p_reason:reason});
+    if(error)throw error;
+    location.reload();
    });
   }
  }catch{}

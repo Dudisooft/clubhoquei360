@@ -25,7 +25,7 @@ function localDateTime(at){
  return parts.replace(' ','T');
 }
 
-export function renderCalendarChanges(root,state,onSave,onReview){
+export function renderCalendarChanges(root,state,onSave,onReview,onConfirm){
  root.replaceChildren();
  if(!state){root.hidden=true;return;}
  root.hidden=false;
@@ -58,6 +58,18 @@ export function renderCalendarChanges(root,state,onSave,onReview){
   }
  }
  if(!state.can_correct)return;
+ if(onConfirm){
+  const confirmation=child(root,'details');child(confirmation,'summary','Confirma les dades per coordinació');
+  const label=child(confirmation,'label','Motiu i font comprovada ');
+  const reason=child(label,'input');reason.type='text';reason.maxLength=300;
+  const action=child(confirmation,'button','Confirma per coordinació');action.type='button';
+  const feedback=child(confirmation,'p');feedback.setAttribute('role','status');
+  action.onclick=async()=>{
+   if(reason.value.trim().length<4){feedback.textContent='Indica la font i el motiu de la confirmació.';return;}
+   action.disabled=true;
+   try{await onConfirm(reason.value.trim());}catch(error){feedback.textContent=error.message||'No s’ha pogut confirmar.';action.disabled=false;}
+  };
+ }
  const editor=child(root,'details');
  child(editor,'summary','Corregeix provisionalment el calendari');
  const form=child(editor,'form');

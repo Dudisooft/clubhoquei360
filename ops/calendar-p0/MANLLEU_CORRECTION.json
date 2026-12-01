@@ -1,0 +1,50 @@
+{
+  "status": "PREPARED_NOT_EXECUTED",
+  "confirmation_origin": "club_coordination_evidence_not_federation",
+  "identity": {
+    "match_id": "858d9c6a-27a6-f7f6-9d68-8ac6f213347e",
+    "competition": "4786",
+    "group": "4920",
+    "round": 13,
+    "home_external_team_id": "11302",
+    "away_external_team_id": "12413",
+    "external_match_id": null
+  },
+  "preconditions": {
+    "revision": 0,
+    "previous_official_start": "2026-12-19T12:45:00Z",
+    "no_duplicate_fixture": true,
+    "re_read_before_execution": true,
+    "production_authorization_required": true
+  },
+  "rpc": "match_calendar_correct",
+  "arguments": {
+    "p_match": "858d9c6a-27a6-f7f6-9d68-8ac6f213347e",
+    "p_revision": 0,
+    "p_changes": {
+      "local_starts_at": "2026-12-04T20:30",
+      "status": "rescheduled"
+    },
+    "p_reason": "Reprogramació comunicada per coordinació. IHC Convocatòries 26-27, 5-6 Des!B22:B23, consulta 01/12/2026. Confirmació interna, no federativa."
+  },
+  "source": {
+    "document": "1JYZO7Tah3ntN7WxBAUFh13eAn0wg5syhWozzcB-3wFU",
+    "sheet_id": 996901646,
+    "tab": "5-6 Des",
+    "calendar_cells": [
+      "B21",
+      "B22",
+      "B23"
+    ],
+    "read_only": true
+  },
+  "venue_status": "Not confirmed by coordination sheet; do not infer a verified venue or Maps from the match label",
+  "after_execution": [
+    "Read match_calendar_state and effective date",
+    "Keep original federation date and revision history",
+    "Review affected callups",
+    "Verify venue and Maps",
+    "Explicit authorized coordination confirmation",
+    "Check final WhatsApp date/time matches effective schedule"
+  ]
+}
