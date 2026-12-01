@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {planCalendarObservation} from '../scripts/lib/calendar-observation.mjs';
+import {planCalendarBatch,planCalendarObservation} from '../scripts/lib/calendar-observation.mjs';
 
 const tuple={federation:'FECAPA',season:'41',competition_id:'4786',group:'4920',
  round_label:'JORNADA 13',home_id:'11302',away_id:'12413'};
@@ -9,6 +9,17 @@ const baseline={...tuple,match_id:'local-fixture',official_match_id:null,competi
 const observation={...tuple,starts_at:'2026-12-04T20:30:00+01:00',venue:'Pista Manlleu',status:'rescheduled'};
 const plan=(row=observation,catalogue=[baseline])=>planCalendarObservation({
  source:'fixture-test',observedAt:'2026-11-30T15:00:00Z',observation:row,catalogue
+});
+
+test('batch emits a single compatible observation and quarantines conflicting schedule values',()=>{
+ const row={...observation,official_match_id:'913'};
+ const input={source:'fixture-test',observedAt:'2026-11-30T15:00:00Z',catalogue:[{...baseline,official_match_id:'913'}]};
+ const duplicate=planCalendarBatch({...input,observations:[row,{...row}]});
+ assert.deepEqual(duplicate.map(item=>item.state),['identified','duplicate_observation']);
+ assert.equal(duplicate.filter(item=>item.calendar_rpc).length,1);
+ const conflict=planCalendarBatch({...input,observations:[row,{...row,venue:'Altre pavelló'}]});
+ assert.deepEqual(conflict.map(item=>item.state),['batch_conflict','batch_conflict']);
+ assert.ok(conflict.every(item=>!item.calendar_rpc));
 });
 
 test('Infantil D scenario matches by scoped identity and never promotes an unverified identifier',()=>{

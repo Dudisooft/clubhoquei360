@@ -10,7 +10,7 @@ function client(source,db){
  const button={};const document={getElementById:id=>id==='matchWhatsApp'?button:dialog};
  const storage=new Map();
  const create=new Function('document','Option','FormData','localStorage','window','meetingTime','verifiedMaps','whatsappFixtureMessage',
- source.replace(/^import .*;\n/,'').replace('export function','function')+';return mountMatchWhatsApp;');
+ source.replace(/^import .*;\r?\n/,'').replace('export function','function')+';return mountMatchWhatsApp;');
  const mount=create(document,class {constructor(text,value){this.textContent=text;this.value=value;}},
  class {constructor(){} *[Symbol.iterator](){for(const [k,v] of fields)yield [k,v.value];}},
  {getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{open(){}},

@@ -8,6 +8,33 @@ const canonicalDate = value => {
  return new Date(value).toISOString();
 };
 
+export function planCalendarBatch({source,observedAt,observations,catalogue}){
+ if(!Array.isArray(observations)||!observations.length||observations.length>5000)
+  throw Error('Cal un lot d’entre 1 i 5.000 observacions.');
+ const byMatch=new Map();
+ const results=observations.map((observation,index)=>{
+  const plan=planCalendarObservation({source,observedAt,observation,catalogue});
+  const entry={index,...plan};
+  if(plan.match_id){
+   const group=byMatch.get(plan.match_id)||[];
+   group.push(entry);
+   byMatch.set(plan.match_id,group);
+  }
+  return entry;
+ });
+ for(const group of byMatch.values()){
+  if(group.length<2)continue;
+  const [first,...rest]=group;
+  const equivalent=entry=>key([entry.state,entry.changes,entry.calendar_rpc]);
+  const conflict=rest.some(entry=>equivalent(entry)!==equivalent(first));
+  for(const entry of conflict?group:rest){
+   entry.state=conflict?'batch_conflict':'duplicate_observation';
+   delete entry.calendar_rpc;
+  }
+ }
+ return results;
+}
+
 // Reads normalized observations, irrespective of how an authorized source delivered them.
 export function planCalendarObservation({source,observedAt,observation,catalogue}){
  if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(source))throw Error('Font no identificada.');
