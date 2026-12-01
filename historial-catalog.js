@@ -140,6 +140,19 @@ function render(){
  else if(tab==='resum')out=section('Resum del club','<div class="grid"><div class="metric">Equips de la selecció<strong>'+catalog.teamsFor(selection()).length+'</strong></div><div class="metric">Partits disponibles<strong>'+ms.length+'</strong></div><div class="metric">Jugadors amb identitat federativa<strong>'+visiblePeople().length+'</strong></div></div>')+section('Classificacions oficials',standingsFor($('team').value==='all'?null:$('team').value))+section('Estadístiques internes',ms.some(m=>events(m.id).length)?renderSummary(ms.filter(m=>!m._officialOnly)):emptyStats);
  else if(tab==='comparar')out=section('Comparativa oficial',dataTable(['Jugador/a','Equips','Competicions amb dades','Gols publicats'],visiblePeople().map(p=>{const ids=new Set(p.rows.map(r=>r.player_id)),comps=new Set(p.rows.map(r=>catalog.entries.find(e=>e.id===r.entry_id)?.competition_id)),ss=catalog.stats.filter(s=>ids.has(s.player_id)&&comps.has(s.competition_id));return[personLink(p.name,p.key),[...new Set(p.rows.map(r=>catalog.entryTeam(r.entry_id)?.id))].map(ownTeamLink).join('<br>'),ss.length,ss.length?ss.map(s=>esc(catalog.competitions.find(c=>c.id===s.competition_id)?.name)+': '+show(s.goals)).join('<br>'):'—']})))+section('Comparativa interna',ms.some(m=>events(m.id).length)?renderComparison(ms.filter(m=>!m._officialOnly)):emptyStats);
  $('content').innerHTML=out||section('Dades',emptyStats);$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));sortableTables();
+ if(selectedFederationPerson?.startsWith('player:')){
+  const player=selectedFederationPerson.slice(7);
+  const teams=[...new Map(catalog.roster.filter(row=>row.player_id===player&&row.role==='player'&&row.raw_data?.active_in_latest_roster!==false)
+   .map(row=>catalog.entryTeam(row.entry_id)).filter(team=>team?.club_id===selectedAdminClub)
+   .map(team=>[team.id,team])).values()];
+  if(teams.length){
+   const notes=document.createElement('section');
+   notes.className='panel';
+   notes.hidden=true;
+   $('content').append(notes);
+   import('./player-sports-notes.js').then(({mountPlayerSportsNotes})=>mountPlayerSportsNotes(notes,db,player,teams)).catch(()=>{});
+  }
+ }
 }
 function wire(){
  for(const id of ['season','category','team','match'])$(id).onchange=()=>{selectedFederationPerson=null;selectedPlayer=null;selectedClubTeam=null;selectedMatch=null;populate();if(id==='match')selectedMatch=$('match').value==='all'?null:$('match').value;render();saveNavigation()};

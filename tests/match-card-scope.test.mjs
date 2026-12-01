@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {handleMatchCardScope,matchCards,newMatchCardState} from '../match-cards.js';
+import {fixtureState,handleMatchCardScope,matchCards,newMatchCardState} from '../match-cards.js';
 
 test('match cards combine status, category and own-team filters',()=>{
   const fixture=(id,category,team,played=false)=>({
@@ -27,4 +27,15 @@ test('match cards combine status, category and own-team filters',()=>{
   choose('category','Sènior');
   assert.ok(draw().querySelector('[data-choose-fixture="senior"]'));
   assert.equal(state.team,'');
+});
+
+test('a retained future date does not make an unavailable fixture upcoming',()=>{
+ const row={id:'match',startsAt:'2099-01-01',home:{name:'Local'},away:{name:'Visitant'}};
+ for(const scheduleStatus of ['postponed','suspended','cancelled']){
+  assert.equal(fixtureState({...row,scheduleStatus}),'pending');
+ }
+ assert.equal(fixtureState({...row,scheduleStatus:'rescheduled'}),'upcoming');
+ const markup=matchCards([{...row,scheduleStatus:'postponed'}],{id:'home',state:newMatchCardState()});
+ assert.match(markup,/Ajornat/);
+ assert.doesNotMatch(markup,/Resultat pendent/);
 });
