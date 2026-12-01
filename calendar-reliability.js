@@ -55,11 +55,17 @@ export function messageMatchesCalendar(text,effective){
  if(!Number.isFinite(Date.parse(effective?.starts_at)))return false;
  const norm=x=>String(x??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ca');
  const lines=String(text).split('\n');
+ const dayLines=lines.filter(l=>/^\s*📅/.test(l)),hourLines=lines.filter(l=>/^\s*⏰\s*Hora Partit:/.test(l));
+ const placeIndexes=lines.map((l,i)=>/^\s*📍\s*Pista:/.test(l)?i:-1).filter(i=>i>=0);
+ if(dayLines.length!==1||hourLines.length!==1||placeIndexes.length!==1)return false;
  const day=lines.find(l=>l.trim().startsWith('📅'))?.replace(/^\s*📅\s*/,'').trim();
  const hour=/^\s*⏰\s*Hora Partit:\s*(\d{1,2}:\d{2})h\s*$/m.exec(text)?.[1];
  const place=lines.find(l=>/^\s*📍\s*Pista:/.test(l))?.replace(/^\s*📍\s*Pista:\s*/,'').split(/\s+https:\/\//)[0].trim();
  const expectedDay=new Intl.DateTimeFormat('ca-ES',{weekday:'long',day:'2-digit',month:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(effective.starts_at)).replace(',','');
  const expectedHour=new Intl.DateTimeFormat('ca-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(effective.starts_at));
- const links=String(text).match(/https:\/\/[^\s]+/g)||[];
- return norm(day)===norm(expectedDay)&&hour===expectedHour&&norm(place)===norm(effective.venue)&&links.includes(effective.maps_url);
+ // Both approved generators place Maps inline or on the immediately following line.
+ const placeLine=lines[placeIndexes[0]];
+ const locationLine=placeLine.includes('https://')?placeLine:lines[placeIndexes[0]+1]||'';
+ const links=locationLine.match(/https:\/\/[^\s]+/g)||[];
+ return norm(day)===norm(expectedDay)&&hour===expectedHour&&norm(place)===norm(effective.venue)&&links.length===1&&links[0]===effective.maps_url;
 }

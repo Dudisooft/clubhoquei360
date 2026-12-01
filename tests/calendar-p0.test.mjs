@@ -116,3 +116,13 @@ test('an explicit postponement is evidence while an empty cell or NO PARTIT neve
  const next=calendarRows({config,tab,blocks:[b],fixtures:[fixture]}).observations[0];
  assert.notEqual(obs.fingerprint,next.fingerprint);
 });
+
+
+test('only the actual Pista link can validate Maps; duplicate schedule headers remain a draft',()=>{
+ const text='📅 Divendres 04/12\n⏰ Hora Partit: 20:30h\n📍Pista: Pavelló FICTICI '+effective.maps_url;
+ const wrong=text.replace(effective.maps_url,'https://maps.app.goo.gl/erroni-fictici')+'\nObservacions: '+effective.maps_url;
+ assert.equal(messageMatchesCalendar(wrong,effective),false);
+ assert.equal(messageMatchesCalendar(text.replace(' '+effective.maps_url,'\n'+effective.maps_url),effective),true);
+ assert.equal(messageMatchesCalendar(text+'\n📅 Dissabte 19/12',effective),false);
+ assert.equal(messageMatchesCalendar(text+'\n⏰ Hora Partit: 13:45h',effective),false);
+});

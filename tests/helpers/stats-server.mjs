@@ -11,7 +11,7 @@ const vic='18fa0a6e-e5c6-487e-8315-5bc371e22cb1';let vicCalendar=null;
 const token=id=>Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:id,aud:'authenticated',role:'authenticated',exp:4070908800})).toString('base64url')+'.local-test-only';
 function userOf(req){try{return JSON.parse(Buffer.from((req.headers.authorization||'').replace('Bearer ','').split('.')[1],'base64url')).sub;}catch{return null;}}
 const json=(res,data,status=200)=>{res.writeHead(status,{'content-type':'application/json','access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-expose-headers':'content-range'});res.end(JSON.stringify(data));};
-const tables=new Set(['stats_matches','stats_events','stats_assignments','stats_actions','stats_event_audit','stats_coverage','stats_sessions','pilot_matches','pilot_members','pilot_players','pilot_operator_state','pilot_events','federation_match_sources','federation_calendar_cache','federation_matches']);
+const tables=new Set(['stats_matches','stats_events','stats_assignments','stats_actions','stats_event_audit','stats_coverage','stats_sessions','pilot_matches','pilot_members','pilot_players','pilot_operator_state','pilot_events','federation_match_sources','federation_calendar_cache','federation_matches','federation_groups','federation_competitions','clubs','teams','federation_match_teams','federation_team_entries','federation_match_lineups']);
 const identifier=s=>{if(!/^[a-z_][a-z0-9_]*$/.test(s))throw Error('Invalid identifier');return '"'+s+'"';};
 async function api(req,res,url){
  const uid=userOf(req);const body=await new Promise(resolve=>{let raw='';req.on('data',b=>raw+=b);req.on('end',()=>resolve(raw?JSON.parse(raw):{}));});
@@ -32,7 +32,7 @@ async function api(req,res,url){
    const keys=commands[name],args=keys.map((k,i)=>`$${i+1}`),vals=keys.map(k=>body[k]!==null&&typeof body[k]==='object'?JSON.stringify(body[k]):body[k]??null);
    const response=await asUser(db,uid,`select * from public.${identifier(name)}(${args.join(',')})`,vals);
    if(name==='pilot_save_operator_state')return json(res,response.rows);
-   return json(res,['match_temporary_list','match_temporary_revoke','match_mode_access','match_activate_catalogue','pilot_roster_catalogue','pilot_prepare_players','pilot_confirm_lineup','stats_access','stats_revoke','stats_set_coverage'].includes(name)?Object.values(response.rows[0]||{})[0]:response.rows[0]);
+   return json(res,['match_calendar_state','read_calendar_reliability','confirm_calendar_reliability','record_club_calendar_evidence','match_calendar_correct','match_calendar_acknowledge','match_temporary_list','match_temporary_revoke','match_mode_access','match_activate_catalogue','pilot_roster_catalogue','pilot_prepare_players','pilot_confirm_lineup','stats_access','stats_revoke','stats_set_coverage'].includes(name)?Object.values(response.rows[0]||{})[0]:response.rows[0]);
   }
   if(name==='federation_calendar_cache'){const data=vicCalendar&&url.searchParams.get('federation')==='eq.RFEP'?{data:vicCalendar}:null;return json(res,req.headers.accept?.includes('vnd.pgrst.object+json')?data:data?[data]:[]);}
   if(!tables.has(name))return json(res,{message:'Table not in local fixture'},404);
@@ -42,7 +42,19 @@ async function api(req,res,url){
    await asUser(db,uid,`insert into pilot_events(${cols.map(identifier).join(',')}) values ${tuples.join(',')}`,vals);return json(res,null,201);
   }
   if(req.method!=='GET')return json(res,{message:'Only authenticated commands can write'},403);
-  const select=url.searchParams.get('select')||'*';const fields=select==='*'?'*':select.split(',').map(identifier).join(',');
+  const selection=url.searchParams.get('select')||'*';
+  // Exact fixture relationships used by the real preview. Still query as the requesting user.
+  if(name==='federation_groups'&&selection==='federation_competitions(club_id,name,clubs(name))'){
+   const filter=url.searchParams.get('id')||'';if(!filter.startsWith('eq.'))return json(res,{message:'Exact group required'},400);
+   const response=await asUser(db,uid,"select jsonb_build_object('club_id',c.club_id,'name',c.name,'clubs',jsonb_build_object('name',club.name)) federation_competitions from federation_groups g join federation_competitions c on c.id=g.competition_id left join clubs club on club.id=c.club_id where g.id=$1",[filter.slice(3)]);
+   return json(res,req.headers.accept?.includes('vnd.pgrst.object+json')?response.rows[0]||null:response.rows);
+  }
+  if(name==='federation_match_teams'&&selection==='side,federation_team_entries(club_team_id)'){
+   const filter=url.searchParams.get('match_id')||'';if(!filter.startsWith('eq.'))return json(res,{message:'Exact fixture required'},400);
+   const response=await asUser(db,uid,"select link.side,jsonb_build_object('club_team_id',entry.club_team_id) federation_team_entries from federation_match_teams link join federation_team_entries entry on entry.id=link.entry_id where link.match_id=$1",[filter.slice(3)]);
+   return json(res,response.rows);
+  }
+  const select=selection;const fields=select==='*'?'*':select.split(',').map(identifier).join(',');
   const filters=[],values=[];
   for(const [key,expression] of url.searchParams){if(['select','order','limit','offset'].includes(key))continue;const dot=expression.indexOf('.'),op=expression.slice(0,dot),v=expression.slice(dot+1);const col=identifier(key);
    if(op==='eq'){values.push(v);filters.push(`${col}=$${values.length}`);}else if(op==='in'){const items=v.slice(1,-1).split(',').filter(Boolean);if(!items.length)filters.push('false');else{const params=items.map(x=>{values.push(x.replace(/^"|"$/g,''));return '$'+values.length;});filters.push(`${col} in (${params.join(',')})`);}}
