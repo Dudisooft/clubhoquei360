@@ -1,3 +1,4 @@
+import {planCalendarObservation} from './calendar-observation.js';
 import {loadMatchCatalogue} from './match-catalogue.js';
 import {calendarSources} from './calendar-coordination-defaults.js';
 import {calendarRows,readSheetCalendar,googleSheetsReader,manualSheetReader,planCalendarRefresh} from './calendar-source-reader.js';
@@ -17,7 +18,10 @@ export function coordinationFixtures(catalogue,config){
    const other=link.side==='home'?fixture.away_team:fixture.home_team;
    const labels=[fixture.home_team+' - '+fixture.away_team,...(config.ownLabels||[]).map(label=>link.side==='home'?label+' - '+other:other+' - '+label)];
    labels.push(...(config.aliases||[]).filter(a=>a.matchId===fixture.id&&a.teamId===entry.club_team_id).map(a=>a.label));
-   rows.push({...fixture,clubId:config.clubId,seasonId:config.seasonId,teamId:entry.club_team_id,
+   const competition=competitions.get(groups.get(fixture.group_id).competition_id);
+   rows.push({...fixture,match_id:fixture.id,federation:competition.federation,season:config.seasonId,
+    competition_id:competition.external_competition_id,competition_uuid:competition.id,group:groups.get(fixture.group_id).external_group_id,
+    home_id:fixture.home_id,away_id:fixture.away_id,official_match_id:fixture.external_match_id,clubId:config.clubId,seasonId:config.seasonId,teamId:entry.club_team_id,
     starts_at:fixture.federation_start_at,acceptedLabels:[...new Set(labels)],ownName:own});
   }
  }
@@ -29,6 +33,14 @@ export function calendarSourceReference(observation){
  return {kind:'club_sheet',document_id:source.documentId,tab_id:String(source.tabId),
   range:c+source.rows[0]+':'+c+source.rows[2],source_url:'https://docs.google.com/spreadsheets/d/'+source.documentId+'/edit#gid='+source.tabId};
 }
+export function compareCoordinationObservation(fixture,observation){
+ try{
+  return planCalendarObservation({source:'club_sheet',observedAt:new Date().toISOString(),catalogue:[fixture],
+   observation:{federation:fixture.federation,season:fixture.season,competition_id:fixture.competition_id,
+    group:fixture.group,round_label:fixture.round_label,home_id:fixture.home_id,away_id:fixture.away_id,
+    ...observation.values}});
+ }catch{return {state:'identity_incomplete'};}
+}
 let googleLibrary;
 async function googleIdentity(){
  if(window.google?.accounts?.oauth2)return window.google.accounts.oauth2;
@@ -39,7 +51,7 @@ async function googleIdentity(){
  });
  return googleLibrary;
 }
-export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,compare}){
+export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,compare=compareCoordinationObservation}){
  let active=true,request=0,timer=null,token=null,expires=0,snapshot=null,catalogue=null,fixtures=[];
  const key='ch360-coordination-calendar:'+clubId;
  let config=calendarSources.find(c=>c.clubId===clubId)||null;
@@ -96,7 +108,7 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
   for(const observation of snapshot.observations){
    const fixture=fixtures.find(f=>f.id===observation.matchId&&f.teamId===observation.teamId);
    const item=document.createElement('section'),label=document.createElement('p');
-   label.textContent=fixture.home_team+' - '+fixture.away_team+' · '+(observation.values.starts_at?new Date(observation.values.starts_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):observation.values.status)+' · Font del club, no federativa';
+   label.textContent=fixture.home_team+' - '+fixture.away_team+' · '+(observation.values.starts_at?new Date(observation.values.starts_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):observation.values.status)+' · Font del club, no federativa · '+(observation.comparison?.state==='identity_incomplete'?'Identitat federativa incompleta: revisió manual':'Correspondència pendent de confirmació operativa');
    const link=document.createElement('a');link.textContent='Revisa i confirma a la fitxa del partit';link.href='./partit-consulta.html?'+new URLSearchParams({club:clubId,catalogue:fixture.id});
    const save=button('Desa l’evidència revisada',async()=>{
     if(!active||Date.now()-snapshot.at>600000)throw Error('La lectura ha caducat. Torna a revisar el full abans de desar');

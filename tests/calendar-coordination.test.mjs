@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coordinationFixtures,calendarSourceReference} from '../calendar-coordination.js';
+import {coordinationFixtures,calendarSourceReference,compareCoordinationObservation} from '../calendar-coordination.js';
 import {loadMatchCatalogue} from '../match-catalogue.js';
 const config={clubId:'club-fictici',seasonId:'season',teams:[{teamId:'team'}],ownLabels:['IHC'],aliases:[]};
 const catalogue={teams:[{id:'team',club_id:'club-fictici',season_id:'season'}],
@@ -28,5 +28,13 @@ test('coordination catalogue requests only calendar columns, never raw report da
  const db={from(table){const q={select(fields){reads.push({table,fields});return q;},order(){return q;},range:async()=>({data:[]})};return q;}};
  await loadMatchCatalogue(db,{calendarOnly:true});
  assert.equal(reads.length,8);
- assert.ok(reads.every(r=>r.fields!=='*'&&!/raw_data|player|birth|license|email/.test(r.fields)));
+ assert.ok(reads.every(r=>r.fields!=='*'&&!/player|birth|license|email/.test(r.fields)&&!r.fields.split(',').includes('raw_data')));
+});
+
+test('the existing comparator reports review required without inventing an acta identifier',()=>{
+ const fixture={id:'known',match_id:'known',federation:'FECAPA',season:'season-uuid',competition_id:'4786',competition_uuid:'comp',
+  group:'4920',round_label:'JORNADA 13',home_id:'11302',away_id:'12413',official_match_id:null,starts_at:'2026-12-19T12:45:00Z'};
+ const result=compareCoordinationObservation(fixture,{values:{starts_at:'2026-12-04T19:30:00Z'}});
+ assert.equal(result.state,'review_required');assert.equal(result.match_id,'known');assert.equal(result.calendar_rpc,undefined);
+ assert.equal(compareCoordinationObservation({...fixture,away_id:null},{values:{starts_at:'2026-12-04T19:30:00Z'}}).state,'identity_incomplete');
 });

@@ -46,7 +46,7 @@ async function api(req,res,url){
   // Exact fixture relationships used by the real preview. Still query as the requesting user.
   if(name==='federation_groups'&&selection==='federation_competitions(club_id,name,clubs(name))'){
    const filter=url.searchParams.get('id')||'';if(!filter.startsWith('eq.'))return json(res,{message:'Exact group required'},400);
-   const response=await asUser(db,uid,"select jsonb_build_object('club_id',c.club_id,'name',c.name,'clubs',jsonb_build_object('name',club.name)) federation_competitions from federation_groups g join federation_competitions c on c.id=g.competition_id left join clubs club on club.id=c.club_id where g.id=$1",[filter.slice(3)]);
+   const response=await asUser(db,uid,"select jsonb_build_object('club_id',c.club_id,'name',to_jsonb(c)->>'name','clubs',jsonb_build_object('name',club.name)) federation_competitions from federation_groups g join federation_competitions c on c.id=g.competition_id left join clubs club on club.id=c.club_id where g.id=$1",[filter.slice(3)]);
    return json(res,req.headers.accept?.includes('vnd.pgrst.object+json')?response.rows[0]||null:response.rows);
   }
   if(name==='federation_match_teams'&&selection==='side,federation_team_entries(club_team_id)'){
