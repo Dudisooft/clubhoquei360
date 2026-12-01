@@ -24,13 +24,7 @@ jobs:
           docker pull postgres@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
           python3 tests/backup/security_rehearsal.py
       - run: npx playwright install --with-deps chromium
-      - name: Calendar P0 directed Chromium regressions
-        if: github.event.pull_request.head.ref == 'fix/calendar-callup-p0'
-        run: npx playwright test tests/browser/calendar-p0.spec.mjs tests/browser/predictive-callups.spec.mjs tests/browser/shared-match-venues.spec.mjs
-        env:
-          PLAYWRIGHT_BUNDLED: '1'
       - run: npm run test:browser
-        if: github.event.pull_request.head.ref != 'fix/calendar-callup-p0'
         env:
           PLAYWRIGHT_BUNDLED: '1'
       # Review #31 + #32 together without merging backend SQL into this branch.
@@ -42,7 +36,7 @@ jobs:
           path: work/mode-server-dependency
           persist-credentials: false
       - name: Native PostgreSQL and Chromium cross-PR scenarios
-        if: github.event.pull_request.head.ref != 'fix/calendar-callup-p0' && (github.event.pull_request.head.ref == 'fix/match-mode-access' || hashFiles('supabase/migrations/*temporary_match_operators.sql') != '')
+        if: github.event.pull_request.head.ref == 'fix/match-mode-access' || hashFiles('supabase/migrations/*temporary_match_operators.sql') != ''
         env:
           PLAYWRIGHT_BUNDLED: '1'
         run: |

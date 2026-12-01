@@ -81,3 +81,27 @@ El parser ha processat les cel·les reals llegides amb el connector i ha extret 
 La primera CI de 9e7deff va superar 365 Node, estàtica/build i regressions PostgreSQL existents, però la passada completa Chromium va acabar amb 91 PASS / 32 FAIL (run 46611550610). No es presenta com a candidata verda. Causes identificades: espera insuficient abans de completar la relectura asíncrona; selector de status ambigu; fixtures antigues de Dashboard que no implementen db.from per clubs/equips, ja requerit pel codi base RC2 abans d'aquesta PR. Es corregeixen els casos dirigits P0/delegat; resten regressions de contractes antics fora del grup dirigit. No s'ha canviat producció per fer passar tests.
 
 El nou SQL conserva confirmacions històriques per revisió i marca d'evidència. Definidors privats, wrappers públics invoker, sense EXECUTE anònim. El flux existent d'avisos incorpora evidències de font que encara no hagin modificat la data efectiva.
+
+
+## Validació dirigida del checkpoint 92c47ff
+
+CI [46615833158](https://github.com/Dudisooft/clubhoquei360/actions/runs/46615833158), codi `92c47ffb80712045f32a6f81051570232d722e70`:
+- 367/367 proves Node superades; inclou migracions reals executades a PGlite i el nou flux d'evidència, confirmació, canvi posterior i denegació entre clubs.
+- Comprovació estàtica correcta (72 HTML/JS/CSS comprovats); build GitHub Pages correcte (74 fitxers desplegables).
+- Regressions natives PostgreSQL 17 existents correctes. Aquest script no acredita que el nou flux P0 s'hagi provat amb Auth real.
+- 11/11 Chromium dirigides correctes: tres amplades P0, set recorreguts delegat/predictius i recàrrega compartida de Maps.
+- Fallada de delimitadors SQL de la primera versió corregida abans d'aquests resultats.
+- Els RPC/porta-retalls dels recorreguts Chromium són dobles explícits. Dos contextos independents comparteixen un backend fictici; no és una prova de persistència productiva ni física de tres dispositius.
+- La passada dirigida va ometre la suite Chromium completa i la integració històrica entre PR; **no valida tota la regressió**. Es restaura el workflow complet original a la candidata perquè aquests controls continuïn sent obligatoris. Les fallades de la primera passada completa continuen obertes fins a evidència contrària.
+
+### Desplegament: ordre i condicions d'aturada
+
+1. Revisar aquesta PR #55 contra RC2; recuperar el comparador b2f3183 i completar els contractes de proves de navegador pendents.
+2. Verificar una font de pavelló/Maps i l'autorització explícita dels responsables. El full només acredita data i hora.
+3. Amb autorització separada, aplicar la migració P0 versionada; no reaplicar les dues RC2 ja instal·lades. Aturar si falta qualsevol dependència, permís o coincideix un nom existent.
+4. Amb una sessió Auth legítima autoritzada i autorització de canvi productiu, rellegir revisió i identitat del partit i executar només el payload preparat. No simular identitats amb capçaleres ni set_config des d'una connexió administrativa.
+5. Rellegir oficial/effective/historial, revisar convocatòries afectades, confirmar coordinació explícitament i verificar Maps.
+6. Publicar només amb autorització expressa i controls complets satisfets. Verificar des de sessions/dispositius independents que calendari i WhatsApp coincideixen.
+7. Si la nova lectura RPC no existeix o falla, la candidata manté la còpia definitiva bloquejada; l'esborrany continua disponible. Per revertir codi usar el checkpoint frontend anterior; no eliminar la taula d'historial ni restaurar dades a cegues.
+
+**No desplegar encara.** La correcció del partit, la migració P0, l'OAuth del runtime i la publicació no s'han executat. Fonts/cadències continuen inactives. No s'ha alterat cap dada de Supabase ni el document del club.

@@ -1,3 +1,13 @@
+# Checkpoint P0 — 367 Node i 11 Chromium dirigides verificades
+
+PR [#55](https://github.com/Dudisooft/clubhoquei360/pull/55), esborrany, branca `fix/calendar-callup-p0` sobre RC2. Últim runtime verificat: `92c47ffb80712045f32a6f81051570232d722e70`, CI [46615833158](https://github.com/Dudisooft/clubhoquei360/actions/runs/46615833158): 367 Node PASS, 11 Chromium dirigides PASS, check/build PASS i regressions PostgreSQL 17 existents PASS. P0 SQL executat a PGlite, no Auth productiu. La suite completa anterior tenia 91 PASS/32 FAIL; no s'oculta. El workflow complet original es restaura en aquest checkpoint; llegir-ne el resultat abans de considerar una publicació.
+
+Incidència real continua OBERTA: Supabase llegit en mode estrictament no mutatiu encara té 19/12 13:45; Drive 5-6 Des!B21:B23 acredita internament 04/12 20:30, sense pavelló/Maps verificats ni confirmació federativa. Payload de correcció preparat, no aplicat. Dues migracions RC2 instal·lades; nova migració P0 no aplicada. Zero escriptures productives, zero desplegaments i cap canvi al Drive.
+
+Represa exacta: «CONTINUA CLUBHOQUEI360 P0: llegeix docs/CALENDAR_CALLUPS_P0_20261201.md, revisa l'estat i CI de PR #55 sense perdre canvis; conserva els resultats vàlids de 92c47ff; resol les fallades dirigides si n'hi ha; recupera b2f3183 sense substituir-lo silenciosament; completa el connector OAuth propi o la importació manual de només calendari; no executis cap correcció, migració o publicació productiva sense l'autorització específica. No declarar resolt fins que calendari i WhatsApp coincideixin en 04/12/2026 20:30 amb ubicació validada i persistència real.»
+
+---
+
 # P0 vigent — calendari fiable i bloqueig de WhatsApp no validat
 
 Prioritat única: Manlleu A–Infantil D, FECAPA 4786/4920 jornada 13. Producció continua 19/12 13:45; Drive real 5-6 Des!B21:B23 corrobora divendres 04/12 20:30. Font interna del club, no confirmació federativa. Registre existent 858d9c6a-27a6-f7f6-9d68-8ac6f213347e; codi d'acta nul. Payload de correcció preparat a ops/calendar-p0/MANLLEU_CORRECTION.json, NO executat.
