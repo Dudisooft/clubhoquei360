@@ -1,3 +1,9 @@
+# Estat vigent (01/12/2026, candidata completada)
+
+Vegeu [resultat final verificat](P0_FINAL_CANDIDATE_20261201.md). PR55:377 Node/124 Chromium i dos scripts complets PASS. Maps patch APLICAT. Comparador existent recuperat de17e7188; b2f3183 local encara no accessible. OAuth propi i alternativa manual integrats, consentiment real pendent. La correcció Manlleu està AUTORITZADA però NO executada per manca de sessió Auth legítima. Nova migració i publicació pendents d'autorització. Les entrades següents són històriques i no revoquen aquesta autorització ni descriuen el runtime actual.
+
+---
+
 # P0 — calendari i convocatòries fiables (01/12/2026)
 
 ## Incidència oberta — NO declarar resolta
