@@ -2,6 +2,7 @@
 import {isDeepStrictEqual} from 'node:util';
 import {createHash} from 'node:crypto';
 import {normalizeReport} from './public-federation.mjs';
+import {planCalendarObservation} from './calendar-observation.mjs';
 export const sha256=value=>createHash('sha256').update(value).digest('hex');
 export function lineupDigests(report){
  return Object.fromEntries(['home','away'].map(side=>[side,sha256(JSON.stringify(report.sides[side].map(p=>[p.id,p.number,p.position,p.starter]).sort((a,b)=>a[0].localeCompare(b[0],'en'))))]));
@@ -28,4 +29,25 @@ export function normalizeCapturedReport(har,reference){
  if(report.status!=='published'||!isDeepStrictEqual(summary,reference.expected))throw Error('Els convocats, porters, cincs o IDs no coincideixen amb la referència visual');
  if([...report.sides.home,...report.sides.away].some(p=>!p.name))throw Error('La captura no conté tots els noms dels convocats');
  return {report,proof:{capture_type:'supplied_HAR',network_replayed:false,payload_sha256:capture.payload_sha256,observed_at:capture.observed_at,request_url:'https://api.sidgad.com'+capture.request_path+'?id='+reference.fixture.official_match_id,connector_path_matches:capture.request_path==='/rfep/v1/hp/report/',source_url:report.source_url,calendar_source_url:report.calendar_source_url,...summary,event_timeline_status:'not_retrieved',event_sections_present:Object.keys(capture.data.game_data).filter(k=>/event|incident/i.test(k)),reference_source:reference.source}};
+}
+
+export function compareCapturedReport(har,reference,catalogue){
+ const {report,proof}=normalizeCapturedReport(har,reference);
+ const fixture=reference.fixture;
+ const candidates=catalogue.filter(row=>['federation','season','competition_id','official_match_id']
+  .every(field=>String(row[field])===String(fixture[field])));
+ if(candidates.length!==1)return {state:candidates.length?'ambiguous':'unmatched'};
+ const local=candidates[0];
+ const plan=planCalendarObservation({
+  source:'rfep-supplied-report',observedAt:proof.observed_at,catalogue,
+  observation:{group:local.group,round_label:local.round_label,...fixture,
+   source_match_reference:fixture.official_match_id,review_only:true,
+   ...(report.score?{score:report.score}:{})}
+ });
+ if(plan.state!=='review_required')return plan;
+ const previous=local.lineup_sha256;
+ return {...plan,report_link:'matched',lineups:['home','away'].map(side=>({
+  side,count:proof.counts[side].players,sha256:proof.lineup_sha256[side],
+  state:!previous?.[side]?'missing':previous[side]===proof.lineup_sha256[side]?'unchanged':'different'
+ })),source_url:proof.source_url,payload_sha256:proof.payload_sha256};
 }

@@ -1,7 +1,7 @@
 // Synthetic responses only. Real names/raw HAR stay outside the repository.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {spawnSync} from 'node:child_process';
 import {normalizeReport,readRfepSnapshot,canonicalRfepReport,officialReportUrl} from '../scripts/lib/public-federation.mjs';import {officialPlayers} from '../official-lineups.js';
-import {normalizeCapturedReport,referenceSummary} from '../scripts/lib/rfep-report-capture.mjs';
+import {compareCapturedReport,normalizeCapturedReport,referenceSummary} from '../scripts/lib/rfep-report-capture.mjs';
 const fixture={id:'RFEP:41:3575:FICTICI',federation:'RFEP',official_match_id:'35559',competition_id:'3575',season:'41',home_id:'3697',away_id:'3727',home_team:'LOCAL FICTICI',away_team:'VISITANT FICTICI',score:[1,1],source_url:'https://www.hockeypatines.fep.es/league/3575'};
 function raw(){return {game_data:{game_id:'35559',season_id:'41',home_team_id:'3697',away_team_id:'3727',...Object.fromEntries(['home','away'].map((s,j)=>[s+'_roster',Array.from({length:10},(_,i)=>({player_id:String(1000+j*100+i),player_name:'PERSONA FICTÍCIA '+j+' '+i,player_number:String(i+1).padStart(2,'0'),player_role:i===0||i===9?'P':'J','5i':i<5,ignored_license:'DO-NOT-COPY-THIS'}))]))}};}
 const reference=data=>({source:'SYNTHETIC TEST REFERENCE',fixture,expected:referenceSummary(normalizeReport(data,fixture))});
@@ -40,4 +40,17 @@ test('the real visual reference cannot silently certify synthetic player identit
 });
 test('capture CLI refuses transcription files and emits no player or token contents',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ch360-capture-'));const file=path.join(dir,'private.json');try{fs.writeFileSync(file,JSON.stringify({game_data:raw().game_data,token:'PRIVATE-FIXTURE-TOKEN'}),{mode:0o600});const result=spawnSync(process.execPath,['scripts/verify-rfep-report-capture.mjs',file],{encoding:'utf8'});assert.equal(result.status,1);assert.match(result.stderr,/HAR/);assert.ok(!result.stderr.includes('PRIVATE-FIXTURE-TOKEN'));assert.ok(!result.stderr.includes('PERSONA FICTÍCIA'));}finally{fs.rmSync(dir,{recursive:true});}
+});
+test('verified report comparison keeps lineup summaries private and requires one exact fixture',()=>{
+ const data=raw(),ref=reference(data),capture=har(data);
+ const row={...fixture,match_id:'local-rfep',group:'G',round_label:'J1',
+  lineup_sha256:{home:ref.expected.lineup_sha256.home,away:'different'}};
+ const result=compareCapturedReport(capture,ref,[row]);
+ assert.equal(result.match_id,'local-rfep');
+ assert.equal(result.report_link,'matched');
+ assert.deepEqual(result.lineups.map(side=>side.state),['unchanged','different']);
+ assert.equal(result.calendar_rpc,undefined);
+ assert.doesNotMatch(JSON.stringify(result),/PERSONA FICTÍCIA|PRIVATE-FIXTURE-TOKEN/);
+ assert.equal(compareCapturedReport(capture,ref,[{...row,away_id:'wrong'}]).state,'identity_conflict');
+ assert.equal(compareCapturedReport(capture,ref,[row,{...row,match_id:'duplicate'}]).state,'ambiguous');
 });
