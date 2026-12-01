@@ -17,6 +17,7 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
  const venuePicker=field('venueChoice');
  const saveVenue=dialog.querySelector('[data-save-maps]');
  let venueData=null;
+ let venueRead=0;
  let messageEdited=false;
  const statusLabels={usual:'Habitual',alternative:'Alternatiu',closed:'Tancat',works:'En obres',verified:'Verificat'};
  const active=venue=>!['closed','works'].includes(venue.status);
@@ -106,6 +107,7 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
  };
  field('message').oninput=()=>{messageEdited=true;};
  saveVenue.onclick=async()=>{
+  ++venueRead; // A late read must not overwrite this explicit save.
   const maps=verifiedLocation();
   if(!maps){status.textContent='Confirma l’adreça o un enllaç vàlid de Google Maps.';return;}
   if(!field('venue').value.trim()){status.textContent='Introdueix el nom del pavelló.';return;}
@@ -147,13 +149,16 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
  button.onclick=async()=>{
   if(!field('message').value)generate();
   dialog.showModal();
-  if(!db||venueData)return;
+  if(!db)return;
+  const request=++venueRead;
+  saveVenue.disabled=true;
   try{
    const {data,error}=await db.rpc('read_match_venues',{p_fixture:fixture.id},{get:true});
-   if(error||!data)return;
+   if(request!==venueRead)return;
+   if(error||!data){status.textContent='No s’ha pogut actualitzar la ubicació compartida. Torna a obrir el diàleg per reintentar-ho.';return;}
    showVenues(data);
    if(!messageEdited&&!field('message').matches(':focus'))generate();
-  }catch{}
+  }catch{if(request===venueRead)status.textContent='No s’ha pogut actualitzar la ubicació compartida. Torna a obrir el diàleg per reintentar-ho.';}
  };
  button.hidden=false;
 }

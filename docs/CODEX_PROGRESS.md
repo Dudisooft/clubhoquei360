@@ -1,3 +1,15 @@
+# RC2 — backend productiu confirmat i correcció de recàrrega preparada
+
+Les migracions 20261130150000/20261130150100 consten al ledger productiu (53 versions); 8 taules RLS, 20 cossos de funció coincidents amb 675abc1, trigger i permisos comprovats només en lectura. TRUNCATE de client actual: 0. No repetir ni aplicar aquestes migracions.
+
+Tres defectes frontend reproduïts amb proves V8 i dobles DOM/RPC; correccions Maps en reobrir, error de lectura visible i etiqueta de font federativa. Regressions Node/Chromium preparades. Executor Cloud starting: proves natives pendents, sense atribuir-hi resultats anteriors. No publicar sense autorització.
+
+Sense dades productives noves: zero pavellons/assignacions/revisions, per tant persistència real entre dispositius pendent d'un ús legítim amb Auth. Fonts/cadències automàtiques deshabilitades. Discrepància Manlleu–Infantil D documentada sense alterar dades. Detall a docs/RC2_BACKEND_VERIFICATION_20261201.md.
+
+Represa: recuperar release/rc2-venues-calendar, preservar canvis; executar només tests/match-venue-refresh.test.mjs i la prova Chromium shared-match-venues, verificar check/build si el codi canvia; actualitzar aquest checkpoint. No repetir backups acreditats, no reaplicar migracions, no desplegar ni escriure dades de prova productives.
+
+---
+
 # Pendent vigent — backup productiu autoritzat, executor Windows absent
 
 - L'usuari ha autoritzat l'exportació productiva de només lectura, xifrada i amb restauració aïllada, amb les garanties de custòdia. **No tornar a demanar aquest permís ja concedit.** No autoritza canvis de permisos/migracions, fusió ni publicació.

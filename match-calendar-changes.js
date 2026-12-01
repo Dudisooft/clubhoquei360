@@ -53,7 +53,7 @@ export function renderCalendarChanges(root,state,onSave,onReview){
   child(history,'summary','Historial de canvis');
   const list=child(history,'ul');
   for(const change of state.changes){
-   child(list,'li',[change.source==='official'?'Federació':'Canvi verificat',change.reason,
+   child(list,'li',[['federation','official'].includes(change.source)?'Federació':'Canvi verificat',change.reason,
     calendarChangeText(change.previous)+' → '+calendarChangeText(change.current)].filter(Boolean).join(' · '));
   }
  }
