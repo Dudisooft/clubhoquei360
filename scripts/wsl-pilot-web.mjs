@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import {execFileSync} from 'node:child_process';
 import { root, secrets, work, mainPilot } from './staging-runtime.mjs';
 
 const webPort = mainPilot ? 56382 : Number(process.env.CH360_PILOT_WEB_PORT ?? 56380);
@@ -40,6 +41,25 @@ files.set('/vendor/supabase.js', fs.readFileSync(path.join(root, 'node_modules/@
 const authRoutes = new Set(['POST /auth/v1/token', 'GET /auth/v1/user', 'POST /auth/v1/logout',
   ...(mainPilot?['POST /auth/v1/verify','PUT /auth/v1/user','POST /pilot/invitations']:[])]);
 const contentTypes = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
+let revision;
+if(mainPilot){
+  try{
+    const options={cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']};
+    const marker=path.join(root,'.git');
+    const windowsGitDir=fs.statSync(marker).isFile()
+      ? /^gitdir: ([A-Za-z]:[\\/].+)$/m.exec(fs.readFileSync(marker,'utf8'))?.[1].trim() : null;
+    const worktreeArgs=windowsGitDir
+      ? ['--git-dir='+execFileSync('wslpath',['-u',windowsGitDir],options).trim(),'--work-tree='+root,
+        '-c','core.autocrlf=true','-c','core.filemode=false']
+      : [];
+    const git=(...args)=>execFileSync('git',[...worktreeArgs,...args],options).trim();
+    const head=git('rev-parse','HEAD');
+    const changes=git('status','--porcelain','--',...Array.from(files.keys(),route=>route.slice(1)).filter(name=>!name.includes('/')));
+    if(/^[a-f0-9]{40}$/.test(head))revision=head+(changes?'-modified':'');
+  }catch{
+    // The pilot can still serve exported files outside a Git working tree.
+  }
+}
 
 function serve(req, res) {
   const request = new URL(req.url, 'http://127.0.0.1:' + webPort);
@@ -76,6 +96,7 @@ function serve(req, res) {
     return;
   }
   const extension = path.extname(staticRoute);
+  if(revision)res.setHeader('X-ClubHoquei360-Revision',revision);
   res.setHeader('Content-Type', contentTypes[extension] + (extension === '.png' ? '' : '; charset=utf-8'));
   res.end(req.method === 'HEAD' ? undefined : files.get(staticRoute));
 }
