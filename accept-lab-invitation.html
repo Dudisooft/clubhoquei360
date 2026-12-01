@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Invitació de laboratori · ClubHoquei360</title>
+<link rel="stylesheet" href="club-dashboard.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3"></script>
+<script type="module" src="accept-lab-invitation.js"></script>
+</head>
+<body>
+<main class="panel">
+ <h1>Invitació de laboratori</h1>
+ <p>Tria una contrasenya per al compte fictici.</p>
+ <form id="acceptLab" hidden>
+  <label>Contrasenya nova <input id="labPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+  <button type="submit">Verifica el correu i activa l’accés</button>
+ </form>
+ <p id="labStatus" role="status">Enllaç d’invitació no disponible.</p>
+</main>
+</body>
+</html>

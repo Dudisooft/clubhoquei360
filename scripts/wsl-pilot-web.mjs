@@ -37,7 +37,8 @@ for (const name of ['igualada-crest.png', 'manresa-crest.png']) {
   files.set('/' + name, fs.readFileSync(path.join(root, name)));
 }
 files.set('/vendor/supabase.js', fs.readFileSync(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
-const authRoutes = new Set(['POST /auth/v1/token', 'GET /auth/v1/user', 'POST /auth/v1/logout']);
+const authRoutes = new Set(['POST /auth/v1/token', 'GET /auth/v1/user', 'POST /auth/v1/logout',
+  ...(mainPilot?['POST /auth/v1/verify','PUT /auth/v1/user','POST /pilot/invitations']:[])]);
 const contentTypes = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
 
 function serve(req, res) {

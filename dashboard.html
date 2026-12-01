@@ -132,7 +132,9 @@
       <ul id="accessDirectoryRows"></ul>
       <button type="button" id="loadInvitationDrafts" hidden>Gestiona esborranys d’invitació</button>
       <div id="invitationDrafts" hidden>
-       <p>Els esborranys caduquen al cap de 48 hores. Desar-los no envia cap correu ni concedeix accés.</p>
+       <p>Els esborranys caduquen al cap de 48 hores. La bústia local només accepta adreces fictícies @example.invalid.</p>
+       <label>Final de l’accés <input id="labAccessUntil" type="datetime-local"></label>
+       <p>Deixa la data buida per donar accés indefinit.</p>
        <form id="invitationDraftForm">
         <label>Correu <input id="invitationDraftEmail" type="email" required maxlength="254"></label>
         <label>Rol <select id="invitationDraftRole" required></select></label>

@@ -15,6 +15,7 @@ function clearDirectory(){
  $('invitationDrafts').hidden=true;
  $('invitationDrafts').inert=false;
  $('invitationDraftForm').reset();
+ $('labAccessUntil').value='';
  $('invitationDraftStatus').textContent='';
  $('invitationDraftRows').replaceChildren();
  $('accessDirectoryRows').replaceChildren();
@@ -99,17 +100,26 @@ async function manageInvitationDrafts(action,args={}){
   $('invitationDraftTeam').replaceChildren(new Option('Selecciona un equip',''),...invitationTeams
    .filter(team=>team.club_id===club).map(team=>new Option([team.team_name,team.season_name].join(' · '),team.id)));
   updateInvitationTeam();
-  const states={pending:'Pendent',expired:'Caducat',revoked:'Revocat'};
+  const states={pending:'Pendent',expired:'Caducat',revoked:'Revocat',accepted:'Actiu',suspended:'Suspès'};
   $('invitationDraftRows').replaceChildren(...data.drafts.map(draft=>{
    const row=document.createElement('li');
    row.textContent=[draft.email,roleLabels[draft.role],draft.team||'Tot el club',states[draft.status]].join(' · ');
+   const addAction=(label,action)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=label;
+    button.onclick=action;
+    row.append(' ',button);
+   };
    if(draft.status==='pending'){
-    const revoke=document.createElement('button');
-    revoke.type='button';
-    revoke.textContent='Revoca';
-    revoke.setAttribute('aria-label','Revoca l’esborrany de '+draft.email);
-    revoke.onclick=()=>manageInvitationDrafts('revoke',{p_id:draft.id});
-    row.append(' ',revoke);
+    addAction('Revoca',()=>manageInvitationDrafts('revoke',{p_id:draft.id}));
+    if(draft.email.endsWith('@example.invalid'))
+     addAction('Prepara el correu de prova',()=>runLabAction(draft.id,'issue'));
+   }
+   if(['accepted','suspended'].includes(draft.status)){
+    const active=draft.status==='accepted';
+    addAction(active?'Suspèn':'Reactiva',()=>runLabAction(draft.id,active?'suspend':'resume'));
+    addAction('Revoca l’accés',()=>runLabAction(draft.id,'revoke'));
    }
    return row;
   }));
@@ -118,6 +128,30 @@ async function manageInvitationDrafts(action,args={}){
    list:data.drafts.length?'Esborranys: '+data.drafts.length:'El club encara no té esborranys.'}[action];
  }catch{
   if(version===directoryGeneration)$('invitationDraftStatus').textContent='No s’ha pogut completar l’acció amb el club, el rol o l’equip seleccionats.';
+ }finally{
+  if(version===directoryGeneration)panel.inert=false;
+ }
+}
+
+async function runLabAction(id,action){
+ const version=directoryGeneration,panel=$('invitationDrafts');
+ panel.inert=true;
+ try{
+  if(action==='issue'){
+   const {data}=await db.auth.getSession();
+   const date=$('labAccessUntil').value;
+   const response=await fetch('/pilot/invitations',{method:'POST',
+    headers:{apikey:db.supabaseKey,authorization:'Bearer '+data.session?.access_token,'content-type':'application/json'},
+    body:JSON.stringify({id,accessUntil:date?new Date(date).toISOString():null})});
+   if(!response.ok)throw Error();
+   if(version===directoryGeneration)$('invitationDraftStatus').textContent='Invitació desada a la bústia local de proves.';
+  }else{
+   const {error}=await db.rpc('manage_lab_invitation',{p_id:id,p_action:action});
+   if(error)throw error;
+   if(version===directoryGeneration)await manageInvitationDrafts('list');
+  }
+ }catch{
+  if(version===directoryGeneration)$('invitationDraftStatus').textContent='No s’ha pogut completar l’acció d’invitació.';
  }finally{
   if(version===directoryGeneration)panel.inert=false;
  }
