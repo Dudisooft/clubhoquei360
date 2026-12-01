@@ -29,6 +29,8 @@ test('calendar-only match has read-only consultation before explicit activation,
  await setup(context);const catalogue='60000000-0000-4000-8000-000000000001';const calls=[];
  await context.route(endpoint+'/rest/v1/rpc/match_mode_access',r=>{calls.push('access');return r.fulfill({json:{read:true,base:true,advanced:true,catalogue_id:catalogue,operational:null,operational_read:false,activate_base:false,activate_advanced:false}})});
  await context.route(endpoint+'/rest/v1/federation_matches**',r=>r.fulfill({json:{id:catalogue,home_team:'LOCAL FICTICI',away_team:'VISITANT FICTICI',external_match_id:'35559',federation_start_at:'2026-10-24T18:30:00Z',home_score:1,away_score:1,raw_data:{report_status:'verified'}}}));
+ await context.route(endpoint+'/rest/v1/federation_groups**',r=>r.fulfill({json:{federation_competitions:{club_id:ID.club,name:'Competició FICTÍCIA'}}}));
+ await context.route(endpoint+'/rest/v1/federation_match_teams**',r=>r.fulfill({json:[]}));
  await context.route(endpoint+'/rest/v1/federation_match_lineups**',r=>r.fulfill({json:[]}));
  await context.route(endpoint+'/functions/v1/federation-sync**',r=>{calls.push(r.request().method());expect(new URL(r.request().url()).searchParams.get('catalogue')).toBe(catalogue);return r.fulfill({json:response})});
  await page.goto('/clubhoquei360/partit-consulta.html?catalogue='+catalogue+'&mode=advanced');await expect(page.locator('#fixtureTitle')).toContainText('LOCAL FICTICI');await expect(page.locator('#activateMatch')).toBeHidden();expect(calls).toEqual(['access']);await page.locator('[data-official-read]').click();await expect(page.locator('[data-official-preview]')).toContainText('VISITANT');expect(calls).toEqual(['access','GET']);
