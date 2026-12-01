@@ -40,7 +40,7 @@ test('WhatsApp uses the host automatically and reads a shared venue in a fresh b
   await first.page.locator('[name=maps]').fill('https://www.google.com/maps/search/?api=1&query=FICTICI');
   await first.page.locator('[name=mapsVerified]').check();
   await first.page.locator('[data-save-maps]').click();
-  await expect(first.page.locator('[role=status]')).toContainText('desada al catàleg compartit');
+  await expect(first.page.locator('[role=status]:not([data-calendar-safety])')).toContainText('desada al catàleg compartit');
   await first.page.locator('[data-close]').click();
   // A second independent browser updates the same fictional shared backend.
   const second=await open(1440);
@@ -48,7 +48,7 @@ test('WhatsApp uses the host automatically and reads a shared venue in a fresh b
    await second.page.locator('[name=maps]').fill('https://www.google.com/maps/search/?api=1&query=FICTICI-SEGON');
    await second.page.locator('[name=mapsVerified]').check();
    await second.page.locator('[data-save-maps]').click();
-   await expect(second.page.locator('[role=status]')).toContainText('desada al catàleg compartit');
+   await expect(second.page.locator('[role=status]:not([data-calendar-safety])')).toContainText('desada al catàleg compartit');
   }finally{await second.context.close();}
   await first.page.locator('#matchWhatsApp').click();
   await expect(first.page.locator('[name=maps]')).toHaveValue(options[0].maps_url);

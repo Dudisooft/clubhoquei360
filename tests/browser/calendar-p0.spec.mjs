@@ -33,7 +33,7 @@ for(const width of [390,820,1440])test('P0 blocks a disputed schedule, reloads v
   await expect(page.locator('[data-copy]')).toBeEnabled();
   await expect(page.locator('[name=message]')).toHaveValue(/04\/12/);
   await page.locator('[data-copy]').click();
-  expect(await page.evaluate(()=>window.copied.length)).toBe(1);
+  await expect.poll(()=>page.evaluate(()=>window.copied.length)).toBe(1);
   const old=await page.locator('[name=message]').inputValue();
   await page.locator('[name=message]').fill(old.replace('04/12','19/12'));
   await page.locator('[data-copy]').click();

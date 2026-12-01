@@ -102,3 +102,17 @@ test('manual calendar fallback rejects extra player rows and other-club exports'
  const unsafe=structuredClone(pack);unsafe.blocks[0].rows.push(['DADES PERSONALS FICTICIES']);
  assert.throws(()=>manualSheetReader(unsafe,config),/tres files/);
 });
+
+test('an unrecognized new leading tab cannot silently import an older week',async()=>{
+ const result=await readSheetCalendar({config,fixtures:[fixture],reader:{listTabs:async()=>[{id:999,title:'Nou format pendent',index:0},{...tab,index:1}],readRows:async()=>{throw Error('must not read old tab');}}});
+ assert.equal(result.issues[0].kind,'unrecognized_latest_tab');assert.equal(result.observations.length,0);
+});
+
+test('an explicit postponement is evidence while an empty cell or NO PARTIT never becomes cancellation',()=>{
+ const b=structuredClone(block);b.rows[2][1]='AJORNAT';
+ const obs=calendarRows({config,tab,blocks:[b],fixtures:[fixture]}).observations[0];
+ assert.deepEqual(obs.values,{status:'postponed'});
+ b.rows[2][1]='SUSPÈS';
+ const next=calendarRows({config,tab,blocks:[b],fixtures:[fixture]}).observations[0];
+ assert.notEqual(obs.fingerprint,next.fingerprint);
+});

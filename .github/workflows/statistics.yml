@@ -16,11 +16,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Generate reviewed P0 migration filename locally in CI
-        if: github.event.pull_request.head.ref == 'fix/calendar-callup-p0'
-        run: |
-          npx supabase migration new --help
-          npx supabase migration new calendar_reliability_p0
       - run: npm run check
       - run: npm test
       - run: npm run build

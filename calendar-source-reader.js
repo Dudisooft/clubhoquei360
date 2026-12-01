@@ -52,12 +52,14 @@ export function calendarRows({config,tab,blocks,fixtures,compare}){
     f.acceptedLabels?.some(l=>norm(l)===norm(label)));
    if(matches.length!==1){issues.push({kind:'fixture_unidentified_or_ambiguous',teamId:binding.teamId});continue;}
    let startsAt;try{startsAt=sheetTime(time,week,config.seasonStartYear);}catch{issues.push({kind:'invalid_time',teamId:binding.teamId});continue;}
-   if(!startsAt){issues.push({kind:'time_unavailable',teamId:binding.teamId});continue;}
+   const explicitStatus=({ajornat:'postponed','suspès':'suspended',suspes:'suspended','cancel·lat':'cancelled'})[norm(time)];
+   if(!startsAt&&!explicitStatus){issues.push({kind:'time_unavailable',teamId:binding.teamId});continue;}
+   const values={...(startsAt?{starts_at:startsAt}:{}),...(explicitStatus?{status:explicitStatus}:{})};
    const f=matches[0],source={kind:'club_sheet',documentId:config.documentId,tabId:tab.id,tab:tab.title,column:col+1,rows:[block.firstRow,block.firstRow+1,block.firstRow+2]};
-   const observation={matchId:f.id,clubId:f.clubId,seasonId:f.seasonId,teamId:f.teamId,values:{starts_at:startsAt},source};
+   const observation={matchId:f.id,clubId:f.clubId,seasonId:f.seasonId,teamId:f.teamId,values,source};
    // Reuse the caller's reviewed comparator; do not silently substitute one for missing b2f3183.
    observations.push({...observation,comparison:compare?compare(f,observation):{state:'comparator_unavailable'},
-    fingerprint:JSON.stringify([f.id,startsAt,source.documentId,source.tabId,source.rows,source.column])});
+    fingerprint:JSON.stringify([f.id,values,source.documentId,source.tabId,source.rows,source.column])});
   }
  }
  return {observations,issues};
@@ -70,8 +72,9 @@ export function planCalendarRefresh(now,{timeZone='Europe/Madrid',normalMinutes=
 }
 export async function readSheetCalendar({config,reader,fixtures,previousTabs=[],compare}){
  const tabs=await reader.listTabs(config.documentId);
- const selected=tabs.filter(t=>{try{sheetWeek(t.title,config.seasonStartYear);return true;}catch{return false;}}).sort((a,b)=>a.index-b.index)[0];
+ const selected=[...tabs].sort((a,b)=>a.index-b.index)[0];
  if(!selected)return {issues:[{kind:'no_week_tab'}],observations:[]};
+ try{sheetWeek(selected.title,config.seasonStartYear);}catch{return {issues:[{kind:'unrecognized_latest_tab'}],observations:[]};}
  const blocks=[];
  for(const firstRow of config.calendarBlocks){
   if(!Number.isInteger(firstRow)||firstRow<1||firstRow>100||!/^[A-Z]{1,2}$/.test(config.lastColumn))throw Error('Rang de calendari no autoritzat');

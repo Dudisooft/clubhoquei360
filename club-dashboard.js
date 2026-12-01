@@ -1,3 +1,4 @@
+import {CALENDAR_LABELS} from './calendar-reliability.js';
 import {profileHref,profileLink} from './profile-links.js';
 import {catalogueCard,handleMatchCardScope,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
 import {loadMatchCatalogue} from './match-catalogue.js';
@@ -89,7 +90,7 @@ function showCalendarNotices(rows,club,team){
    fixture.href='./partit-consulta.html?'+new URLSearchParams({club,catalogue:row.id});
    fixture.textContent=[row.home_team,row.away_team].filter(Boolean).join(' – ');
    const item=document.createElement('li');
-   item.append(fixture,notice.review_required?' · Convocatòria pendent de revisió':'');
+   item.append(fixture,notice.calendar_reliability_status?' · '+(CALENDAR_LABELS[notice.calendar_reliability_status]||'Pendent de verificar'):notice.review_required?' · Convocatòria pendent de revisió':'');
    const change=notice.changes?.[0];
    if(change){
     const diff=document.createElement('p');

@@ -6,7 +6,7 @@ import {seedCallups,callupIds} from './helpers/callup-db.mjs';
 test('P0 reviewed evidence, confirmation, later changes and cross-club permissions',async t=>{
  const db=await createDatabase();t.after(()=>db.close());
  await seedCallups(db);
- await db.exec('reset role');await db.exec(readFileSync(new URL('../ops/calendar-p0/PROPOSED_SCHEMA.sql',import.meta.url),'utf8'));
+ await db.exec('reset role');
  const match=callupIds.catalogueMatch;
  await asOwner(db,"update federation_matches set federation_start_at='2026-12-19T12:45:00Z',venue='Pavelló FICTICI' where id=$1",[match]);
  const read=()=>asUser(db,'external','select public.read_calendar_reliability($1) result',[match]);
@@ -16,6 +16,8 @@ test('P0 reviewed evidence, confirmation, later changes and cross-club permissio
  await assert.rejects(asUser(db,'delegate','select public.record_club_calendar_evidence($1,$2,$3,$4)',args),{code:'42501'});
  await asUser(db,'external','select public.record_club_calendar_evidence($1,$2,$3,$4)',args);
  assert.equal((await read()).rows[0].result.status,'discrepancy');
+ const notices=await asUser(db,'external','select public.match_calendar_notices($1) result',[[match]]);
+ assert.equal(notices.rows[0].result[0].calendar_reliability_status,'discrepancy');
  const repeat=await asUser(db,'external','select public.record_club_calendar_evidence($1,$2,$3,$4) result',args);
  assert.equal(repeat.rows[0].result.duplicate,true);
  await assert.rejects(asUser(db,'external','select public.confirm_calendar_reliability($1,0,$2)',[match,'Confirmació fictícia']),{code:'22023'});

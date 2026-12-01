@@ -1,5 +1,4 @@
-begin;
--- REVIEW PROPOSAL, NOT APPLIED. Generate a versioned migration with Supabase CLI before deployment.
+-- P0 calendar reliability. Generated with Supabase CLI; production application requires authorization.
 -- Depends on the two installed RC2 migrations. Preserves all existing sporting records.
 create table app_private.calendar_confirmations (
  match_id uuid not null references public.federation_matches(id),
@@ -12,7 +11,7 @@ create table app_private.calendar_confirmations (
 alter table app_private.calendar_confirmations enable row level security;
 revoke all on app_private.calendar_confirmations from public,anon,authenticated,service_role;
 
-create function public.read_calendar_reliability(p_match uuid) returns jsonb
+create function app_private.read_calendar_reliability(p_match uuid) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare state jsonb; confirmation app_private.calendar_confirmations; conflicts bigint; status text; maps text;
 begin
@@ -41,7 +40,7 @@ begin
   'confirmed_at',confirmation.confirmed_at,'confirmation_kind',case when confirmation.match_id is not null then 'coordination' end);
 end $$;
 
-create function public.record_club_calendar_evidence(p_match uuid,p_revision bigint,p_values jsonb,p_source_ref jsonb)
+create function app_private.record_club_calendar_evidence(p_match uuid,p_revision bigint,p_values jsonb,p_source_ref jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare state jsonb; patch jsonb; source_key text; observation app_private.calendar_observations; result text;
 begin
@@ -64,15 +63,15 @@ begin
  source_key:=p_source_ref->>'kind';
  select * into observation from app_private.calendar_observations o where o.match_id=p_match and o.source=source_key
   order by o.observed_at desc limit 1;
- if found and observation.observed=patch and observation.compared_to->'source_ref'=p_source_ref then return public.read_calendar_reliability(p_match)||jsonb_build_object('duplicate',true);end if;
+ if found and observation.observed=patch and observation.compared_to->'source_ref'=p_source_ref then return app_private.read_calendar_reliability(p_match)||jsonb_build_object('duplicate',true);end if;
  result:=case when exists(select 1 from jsonb_each(patch) field where state->'effective'->field.key is distinct from field.value)
   then 'discrepancy' else 'accepted' end;
  insert into app_private.calendar_observations(match_id,source,observed_at,observed,result,compared_to)
  values(p_match,source_key,clock_timestamp(),patch,result,(state->'effective')||jsonb_build_object('source_ref',p_source_ref,'recorded_by',auth.uid()));
- return public.read_calendar_reliability(p_match)||jsonb_build_object('duplicate',false);
+ return app_private.read_calendar_reliability(p_match)||jsonb_build_object('duplicate',false);
 end $$;
 
-create function public.confirm_calendar_reliability(p_match uuid,p_revision bigint,p_reason text) returns jsonb
+create function app_private.confirm_calendar_reliability(p_match uuid,p_revision bigint,p_reason text) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare state jsonb; gate jsonb;
 begin
@@ -80,7 +79,7 @@ begin
   raise exception 'Coordination permission required' using errcode='42501';end if;
  if length(btrim(coalesce(p_reason,''))) not between 4 and 300 then raise exception 'Confirmation needs a reason' using errcode='22023';end if;
  perform 1 from public.federation_matches where id=p_match for update;
- state:=app_private.match_calendar_state(p_match);gate:=public.read_calendar_reliability(p_match);
+ state:=app_private.match_calendar_state(p_match);gate:=app_private.read_calendar_reliability(p_match);
  if p_revision is distinct from (state->>'revision')::bigint then raise exception 'Calendar changed' using errcode='PT409';end if;
  if (gate->>'conflicts')::bigint>0 then raise exception 'Resolve the conflicting dates before confirmation' using errcode='22023';end if;
  if state#>>'{effective,starts_at}' is null or nullif(btrim(state#>>'{effective,venue}'),'') is null then
@@ -88,11 +87,35 @@ begin
  insert into app_private.calendar_confirmations(match_id,revision,evidence_at,effective,confirmed_by,reason)
  values(p_match,p_revision,coalesce((select max(o.observed_at) from app_private.calendar_observations o where o.match_id=p_match),'1970-01-01'::timestamptz),state->'effective',auth.uid(),btrim(p_reason))
  on conflict(match_id,revision,evidence_at) do nothing;
- return public.read_calendar_reliability(p_match);
+ return app_private.read_calendar_reliability(p_match);
 end $$;
-revoke all on function public.read_calendar_reliability(uuid),public.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),
- public.confirm_calendar_reliability(uuid,bigint,text) from public,anon,authenticated,service_role;
-grant execute on function public.read_calendar_reliability(uuid),public.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),
- public.confirm_calendar_reliability(uuid,bigint,text) to authenticated;
+revoke all on function app_private.read_calendar_reliability(uuid),app_private.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),
+ app_private.confirm_calendar_reliability(uuid,bigint,text) from public,anon,authenticated,service_role;
+grant execute on function app_private.read_calendar_reliability(uuid),app_private.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),
+ app_private.confirm_calendar_reliability(uuid,bigint,text) to authenticated;
 
-commit;
+create function public.read_calendar_reliability(p_match uuid) returns jsonb language sql stable security invoker set search_path='' as $select app_private.read_calendar_reliability(p_match)$;
+create function public.record_club_calendar_evidence(p_match uuid,p_revision bigint,p_values jsonb,p_source_ref jsonb) returns jsonb language sql security invoker set search_path='' as $select app_private.record_club_calendar_evidence(p_match,p_revision,p_values,p_source_ref)$;
+create function public.confirm_calendar_reliability(p_match uuid,p_revision bigint,p_reason text) returns jsonb language sql security invoker set search_path='' as $select app_private.confirm_calendar_reliability(p_match,p_revision,p_reason)$;
+revoke all on function public.read_calendar_reliability(uuid),public.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),public.confirm_calendar_reliability(uuid,bigint,text) from public,anon,authenticated,service_role;
+grant execute on function public.read_calendar_reliability(uuid),public.record_club_calendar_evidence(uuid,bigint,jsonb,jsonb),public.confirm_calendar_reliability(uuid,bigint,text) to authenticated;
+
+-- Extend the existing scoped notice stream: source evidence also requires review.
+create or replace function app_private.match_calendar_notices(p_matches uuid[]) returns jsonb
+language plpgsql stable security definer set search_path='' as $
+declare id uuid; notices jsonb:='[]';state jsonb;gate jsonb;
+begin
+ if auth.uid() is null then raise exception 'Calendar access denied' using errcode='42501';end if;
+ if coalesce(cardinality(p_matches),0)>100 then raise exception 'Too many fixtures' using errcode='22023';end if;
+ for id in select distinct value from unnest(p_matches) value where value is not null loop
+  if app_private.calendar_can_read(id) and (
+   exists(select 1 from app_private.calendar_match_state s where s.match_id=id and s.revision>0)
+   or exists(select 1 from app_private.calendar_observations o where o.match_id=id)
+   or exists(select 1 from app_private.calendar_confirmations c where c.match_id=id)) then
+   state:=app_private.match_calendar_state(id);gate:=app_private.read_calendar_reliability(id);
+   notices:=notices||jsonb_build_array(state||jsonb_build_object('calendar_reliability_status',gate->>'status',
+    'review_required',coalesce((state->>'review_required')::boolean,false) or gate->>'status' in('pending','discrepancy','changed_after_confirmation')));
+  end if;
+ end loop;
+ return notices;
+end $;

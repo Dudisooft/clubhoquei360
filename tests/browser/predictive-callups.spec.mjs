@@ -16,9 +16,10 @@ async function setup(page,{fallback=false}={}){
  const scope={entry_id:'entry',season_id:'season',competition_id:'comp',match_id:'match',cutoff:fixture.starts_at};
  function state(){return JSON.parse(sessionStorage.getItem('workflow-fixture')||JSON.stringify({revision:1,read:null,prefRevision:1,preferences:{kit:'Fictícia',street:'Polo fictici',margin_minutes:60},adopted:false}));}
  function store(s){sessionStorage.setItem('workflow-fixture',JSON.stringify(s));}
- export const db={auth:{getUser:async()=>({data:{user:{id:'fixture-user',email:'fixture@example.test'}}})},async rpc(name,args){
+ export const db={from(table){const query={select(){return this;},order(){return this;},eq(){return this;},then(resolve){return Promise.resolve({data:table==='clubs'?[{id:'club',name:'Club FICTICI'}]:table==='teams'?[{id:'team',club_id:'club',season_id:'season',name:'FEM15',category:'FEM15'}]:[]}).then(resolve);}};return query;},auth:{getUser:async()=>({data:{user:{id:'fixture-user',email:'fixture@example.test'}}})},async rpc(name,args){
   const s=state();
   if(name==='read_calendar_reliability')return {data:{supported:true,status:'coordination_confirmed',review_required:false,effective:{starts_at:fixture.starts_at,venue:'Pavelló fictici',maps_url:'https://maps.app.goo.gl/fixture'}}};
+  if(name==='workspace_roles')return {data:[delegate?'delegate':coach?'coach':section?'section_coordinator':'general_coordinator']};
   if(name==='club_setup_access')return {data:{teams:[{id:'team',team_name:'FEM15',club_id:'club',club_name:'Club FICTICI',operational:true,roster_import:canEdit,can_read_roster:coach}]}};
   if(name==='read_club_callups')return {data:[fixture]};
   if(name==='read_callup_team_roster')return {data:[player]};

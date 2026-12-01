@@ -37,7 +37,7 @@ Pavellons, assignacions, revisions i observacions encara a zero en la lectura. F
 - Canvis posteriors deixen la confirmació pendent de revisió; es conserva l'historial i no s'envien missatges.
 - Conserva la plantilla de WhatsApp existent. Un usuari pot copiar text manualment fora del botó: el guard és protecció del circuit de l'aplicació, no DRM.
 
-`ops/calendar-p0/PROPOSED_SCHEMA.sql` és una proposta transaccional revisable, no aplicada. Afegeix confirmacions històriques i tres RPC amb comprovacions de permisos existents; reutilitza calendar_match_state/calendar_observations. Cal generar el fitxer de migració versionat amb Supabase CLI abans de publicar. No s'ha inventat un timestamp de migració ni editat el SQL ja aplicat. La candidata queda bloquejada per aquest pas i la revisió/autorització productiva.
+`supabase/migrations/20261201085720_calendar_reliability_p0.sql` és la migració candidata revisable, no aplicada. Afegeix confirmacions històriques i tres RPC amb comprovacions de permisos existents; reutilitza calendar_match_state/calendar_observations. El nom s'ha generat amb Supabase CLI en CI (run 46611693992). No s'ha inventat el timestamp ni editat SQL ja aplicat. La candidata queda pendent de proves/revisió i autorització productiva.
 
 ## Integració de lectura de calendari
 
@@ -71,3 +71,13 @@ No s'han repetit backups/restauracions. No hi ha desplegament ni dades productiv
 3. Aplicar autoritzadament la correcció del partit existent, verificar font interna, ubicació/Maps i confirmació.
 4. Publicar només després d'autorització; comprovar calendari i WhatsApp amb **04/12/2026 20:30** i lectura independent des de mòbil/tauleta/ordinador.
 Fins llavors: **INCIDÈNCIA NO RESOLTA**. No convidar delegats reals al circuit nou.
+
+## Ampliació verificada i resultat intermedi de CI
+
+35 capçaleres / 35 equips vinculats amb IDs del catàleg productiu, contrastant federació, competició i equip extern de l'inventari existent. Configuració revisable a ops/calendar-p0/club-source.example.json. No és una importació de partits ni acredita totes les correspondències de rivals. Minis queda sense mapping; Igualada Rigat HC és al catàleg però absent d'aquests blocs del full.
+
+El parser ha processat les cel·les reals llegides amb el connector i ha extret una observació per al UUID existent: 2026-12-04T19:30:00Z (20:30 Madrid). Comparació final marcada comparator_unavailable perquè b2f3183 no està recuperat. Cap escriptura productiva.
+
+La primera CI de 9e7deff va superar 365 Node, estàtica/build i regressions PostgreSQL existents, però la passada completa Chromium va acabar amb 91 PASS / 32 FAIL (run 46611550610). No es presenta com a candidata verda. Causes identificades: espera insuficient abans de completar la relectura asíncrona; selector de status ambigu; fixtures antigues de Dashboard que no implementen db.from per clubs/equips, ja requerit pel codi base RC2 abans d'aquesta PR. Es corregeixen els casos dirigits P0/delegat; resten regressions de contractes antics fora del grup dirigit. No s'ha canviat producció per fer passar tests.
+
+El nou SQL conserva confirmacions històriques per revisió i marca d'evidència. Definidors privats, wrappers públics invoker, sense EXECUTE anònim. El flux existent d'avisos incorpora evidències de font que encara no hagin modificat la data efectiva.
