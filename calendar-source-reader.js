@@ -101,6 +101,11 @@ export function googleSheetsReader({fetchImpl=fetch,getAccessToken,allowedDocume
 }
 
 export function manualSheetReader(pack,config){
+ if(Object.keys(pack).some(k=>!['clubId','seasonId','documentId','tab','blocks'].includes(k))||
+  Object.keys(pack.tab||{}).some(k=>!['id','title','index'].includes(k))||
+  pack.blocks?.some(b=>Object.keys(b).some(k=>!['firstRow','rows'].includes(k))))
+  throw Error('Només calendari: elimina qualsevol dada o camp addicional');
+
  if(pack.documentId!==config.documentId||pack.clubId!==config.clubId||pack.seasonId!==config.seasonId)throw Error('Importació fora de club, temporada o document');
  if(!pack.tab||!Array.isArray(pack.blocks))throw Error('Exportació de calendari incompleta');
  for(const block of pack.blocks)if(!config.calendarBlocks.includes(block.firstRow)||!Array.isArray(block.rows)||block.rows.length!==3||
