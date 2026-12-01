@@ -1,3 +1,4 @@
+import {mountCallupDocuments} from './callup-documents.js';
 import {mountCoordinationCalendar} from './calendar-coordination.js';
 import {CALENDAR_LABELS} from './calendar-reliability.js';
 import {profileHref,profileLink} from './profile-links.js';
@@ -125,7 +126,7 @@ function renderWorkspaceCalendar(){
  showCalendarNotices(rows,club,team);
  root.innerHTML=matchCards(rows.map(original=>{
  const notice=calendarNotices.get(original.id);
- const fixture=notice?.effective?{...original,federation_start_at:notice.effective.starts_at}:original;
+ const fixture=notice?.effective?{...original,federation_start_at:notice.effective.starts_at,schedule_status:notice.effective.status}:original;
  return catalogueCard({fixture,competition:competitions.get(fixture.competition),
   homeTeam:fixture.homeTeam,awayTeam:fixture.awayTeam},matchCatalogue.entries,
   './partit-consulta.html?'+new URLSearchParams({club,catalogue:fixture.id}));
@@ -461,6 +462,7 @@ function renderDetail(){
  ${versions.length?`<article><h2>Historial de publicacions</h2>
  ${versions.map((v,i)=>`<details><summary>${esc(date(v.published_at))} · ${i===0?'Versió actual':'Versió anterior'}</summary>${playerList(v.players)}${staffList(v.staff)}</details>`).join('')}</article>`:''}`;
  const workflowVersion=sessionVersion;
+ if(callup?.published&&!previewRole())mountCallupDocuments($('detail').querySelector('article'),db,f);
  const workflow=document.createElement('section');workflow.id='callupWorkflow';$('detail').append(workflow);
  mountCallupWorkflow({root:workflow,db,detail,canEdit,canImport:!!access?.teams.some(t=>t.id===f.team_id&&t.roster_import),disabled:!!previewRole(),
   onReload:()=>workflowVersion===sessionVersion?loadDetail(f.fixture_id,f.team_id,workflowVersion):Promise.resolve()});
