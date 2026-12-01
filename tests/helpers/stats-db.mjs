@@ -9,7 +9,7 @@ export async function createDatabase({skipModes=false}={}){
  grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;
  create schema app_private;create table public.clubs(id uuid primary key default gen_random_uuid(),name text);
  create table public.seasons(id uuid primary key default gen_random_uuid(),club_id uuid,label text,starts_on date,ends_on date);
- create table public.teams(id uuid primary key default gen_random_uuid(),club_id uuid,season_id uuid,name text,category text);
+ create table public.teams(id uuid primary key default gen_random_uuid(),club_id uuid,season_id uuid,name text,category text,unique(id,club_id));
  create table public.club_memberships(user_id uuid,club_id uuid,team_id uuid,role text);
  create function app_private.has_club_role(p_club uuid,p_roles text[]) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.club_memberships where user_id=auth.uid() and club_id=p_club and role=any(p_roles))$$;
  create function app_private.has_team_role(p_team uuid,p_roles text[]) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.club_memberships where user_id=auth.uid() and team_id=p_team and role=any(p_roles))$$;
