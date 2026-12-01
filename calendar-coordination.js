@@ -46,7 +46,7 @@ async function googleIdentity(){
  if(window.google?.accounts?.oauth2)return window.google.accounts.oauth2;
  if(!googleLibrary)googleLibrary=new Promise((resolve,reject)=>{
   const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;
-  script.onload=()=>window.google?.accounts?.oauth2?resolve(window.google.accounts.oauth2):reject(Error('Google OAuth no disponible'));
+  script.onload=()=>{if(window.google?.accounts?.oauth2)resolve(window.google.accounts.oauth2);else{googleLibrary=null;reject(Error('Google OAuth no disponible'));}};
   script.onerror=()=>{googleLibrary=null;reject(Error('No s’ha pogut connectar amb Google'));};document.head.append(script);
  });
  return googleLibrary;
@@ -75,6 +75,9 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  async function models(){
   if(!catalogue)catalogue=await loadMatchCatalogue(db,{calendarOnly:true});
   if(!active)return;
+  const season=catalogue.seasons.find(s=>s.id===config.seasonId);
+  const year=/^(\d{4})[/-]/.exec(String(season?.label||''));
+  if(!season||(year&&Number(year[1])!==config.seasonStartYear))throw Error('La temporada o l’any del full no concorden amb el catàleg autoritzat');
   const allowed=new Set(catalogue.teams.filter(t=>t.club_id===clubId&&t.season_id===config.seasonId).map(t=>t.id));
   if(config.teams.some(t=>!allowed.has(t.teamId)))throw Error('La configuració conté equips no disponibles del club i temporada seleccionats');
   fixtures=coordinationFixtures(catalogue,config);
@@ -142,7 +145,7 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
   if(!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(config.googleClientId||''))throw Error('Configura el Client ID OAuth públic de Google abans de connectar');
   const oauth=await googleIdentity();
   await new Promise((resolve,reject)=>oauth.initTokenClient({client_id:config.googleClientId,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',
-   callback:response=>{if(response.error)return reject(Error('Google no ha autoritzat la lectura'));if(active){token=response.access_token;expires=Date.now()+Number(response.expires_in||3600)*1000;}resolve();},
+   callback:response=>{if(response.error||!oauth.hasGrantedAllScopes(response,'https://www.googleapis.com/auth/spreadsheets.readonly'))return reject(Error('Google no ha autoritzat la lectura'));if(active){token=response.access_token;expires=Date.now()+Number(response.expires_in||3600)*1000;}resolve();},
    error_callback:()=>reject(Error('No s’ha completat la connexió amb Google'))
   }).requestAccessToken({prompt:''}));
   if(active)await refresh();
