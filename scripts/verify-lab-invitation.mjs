@@ -66,6 +66,9 @@ try{
  await check(allowed(member.token),200,'Existing session resumed');
  await check(lifecycle(member.id,'revoke'),200,'Revoke');
  await check(allowed(member.token),403,'Existing session revoked');
+ const history=await check(rpc('lab_invitation_history',{p_club:club,p_invitation:member.id},adminToken),200,'Scoped history');
+ assert.deepEqual(history.map(entry=>entry.action),['issued','accepted','suspended','resumed','revoked']);
+ await check(rpc('lab_invitation_history',{p_club:otherClub,p_invitation:member.id},adminToken),403,'Cross-club history denied');
  const expiring=await account(testEmail2,new Date(Date.now()+60000).toISOString());
  sql("update app_private.club_invitation_drafts set access_until=now() where id="+quote(expiring.id));
  await check(pilot('/rest/v1/club_memberships?select=id','GET',null,expiring.token),403,'Existing session expired');
@@ -73,5 +76,6 @@ try{
  console.log('Pilot invitation integration passed: verified email, one-time acceptance, access scope, suspension, revocation and expiry.');
 }finally{
  for(const id of drafted)await unlink(join(work,'lab-mailbox',id+'.txt')).catch(()=>{});
+ if(drafted.length)sql("delete from app_private.lab_invitation_history where invitation_id in ("+drafted.map(quote).join(',')+");");
  sql("delete from app_private.club_invitation_drafts where email in ("+[email,testEmail2].map(quote).join(',')+"); delete from auth.users where email in ("+[adminEmail,email,testEmail2].map(quote).join(',')+");");
 }

@@ -121,6 +121,16 @@ async function manageInvitationDrafts(action,args={}){
     addAction(active?'Suspèn':'Reactiva',()=>runLabAction(draft.id,active?'suspend':'resume'));
     addAction('Revoca l’accés',()=>runLabAction(draft.id,'revoke'));
    }
+   addAction('Historial',async()=>{
+    const {data:history,error}=await db.rpc('lab_invitation_history',{p_club:club,p_invitation:draft.id});
+    if(version!==directoryGeneration||!row.isConnected)return;
+    const messages={issued:'Enllaç preparat',accepted:'Afiliació activada',suspended:'Suspesa',
+     resumed:'Reactivada',revoked:'Revocada',renewed:'Renovada'};
+    let detail=row.querySelector('p');
+    if(!detail){detail=document.createElement('p');row.append(detail);}
+    detail.textContent=error?'Historial no disponible.':history.map(item=>
+     messages[item.action]+' · '+new Date(item.at).toLocaleString('ca')).join(' / ')||'Sense canvis registrats.';
+   });
    return row;
   }));
   if(action==='create')$('invitationDraftEmail').value='';
