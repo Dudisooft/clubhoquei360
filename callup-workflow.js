@@ -1,3 +1,4 @@
+import {attachCalendarGuard,matchesCalendarFields,messageMatchesCalendar} from './calendar-reliability.js';
 import {predictRoster,proposalLabel} from './roster-prediction.js';
 import {callupMessage} from './callup-message.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -83,7 +84,7 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
   if(!input.meeting)delete input.meeting;return input;
  }
  function generate(){const r=callupMessage(read());article.querySelector('[data-message]').value=r.text;const warning=article.querySelector('[data-message-warnings]');warning.textContent=r.warnings.join(' · ');warning.hidden=!r.warnings.length;if(r.warnings.some(w=>!w.includes('provisionals')))article.querySelector('[data-message-settings]').open=true;}
- generate();article.querySelector('[data-regenerate]').onclick=generate;
+ generate();article.querySelector('[data-regenerate]').onclick=()=>{generate();void guard.refresh();};
  if(canEdit)article.querySelector('[data-preferences]').onclick=()=>{
   const data=read(),preferences={kit:data.kit,street:data.street};
   if(data.margin_minutes!==null)preferences.margin_minutes=data.margin_minutes;
@@ -96,4 +97,9 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
    status.textContent='Text copiat.';
   }catch{const area=article.querySelector('[data-message]');area.focus();area.select();status.textContent='Copia manualment el text seleccionat.';}
  };
+ const safety=document.createElement('p');safety.dataset.calendarSafety='';safety.setAttribute('role','status');article.append(safety);
+ const guard=attachCalendarGuard({db,match:f.fixture_id,status:safety,buttons:[article.querySelector('[data-share]')],
+  checkFields:effective=>{const fields=read();return !fields.provisional&&messageMatchesCalendar(article.querySelector('[data-message]').value,effective)&&matchesCalendarFields(effective,{starts_at:fields.starts_at,venue:fields.venue,maps:fields.maps_verified?fields.maps_url:null});}});
+ for(const key of ['venue','maps_url','maps_verified','address_verified','provisional'])field(key).addEventListener('change',()=>guard.invalidate());
+ void guard.refresh();
 }

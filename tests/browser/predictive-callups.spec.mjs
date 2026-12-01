@@ -18,6 +18,7 @@ async function setup(page,{fallback=false}={}){
  function store(s){sessionStorage.setItem('workflow-fixture',JSON.stringify(s));}
  export const db={auth:{getUser:async()=>({data:{user:{id:'fixture-user',email:'fixture@example.test'}}})},async rpc(name,args){
   const s=state();
+  if(name==='read_calendar_reliability')return {data:{supported:true,status:'coordination_confirmed',review_required:false,effective:{starts_at:fixture.starts_at,venue:'Pavelló fictici',maps_url:'https://maps.app.goo.gl/fixture'}}};
   if(name==='club_setup_access')return {data:{teams:[{id:'team',team_name:'FEM15',club_id:'club',club_name:'Club FICTICI',operational:true,roster_import:canEdit,can_read_roster:coach}]}};
   if(name==='read_club_callups')return {data:[fixture]};
   if(name==='read_callup_team_roster')return {data:[player]};

@@ -4,17 +4,17 @@ import {readFileSync} from 'node:fs';
 
 function client(source,db){
  const fields=new Map();
- function input(name){if(!fields.has(name))fields.set(name,{value:'',checked:false,options:[],add(o){this.options.push(o);if(!this.value)this.value=o.value;},replaceChildren(...o){this.options=o;this.value=o[0]?.value||'';},get selectedOptions(){return this.options.filter(o=>o.value===this.value);},checkValidity:()=>true,reportValidity:()=>true,matches:()=>false,select(){}});return fields.get(name);}
- const controls=new Map();const control=s=>{if(!controls.has(s))controls.set(s,{textContent:'',disabled:false,hidden:false});return controls.get(s);};
+ function input(name){if(!fields.has(name))fields.set(name,{value:'',checked:false,options:[],add(o){this.options.push(o);if(!this.value)this.value=o.value;},replaceChildren(...o){this.options=o;this.value=o[0]?.value||'';},get selectedOptions(){return this.options.filter(o=>o.value===this.value);},checkValidity:()=>true,reportValidity:()=>true,matches:()=>false,addEventListener(){},select(){}});return fields.get(name);}
+ const controls=new Map();const control=s=>{if(!controls.has(s))controls.set(s,{textContent:'',disabled:false,hidden:false,append(){}});return controls.get(s);};
  const dialog={querySelector:s=>s.startsWith('[name=')?input(s.slice(7,-2)):control(s),showModal(){},close(){}};
- const button={};const document={getElementById:id=>id==='matchWhatsApp'?button:dialog};
+ const button={};const document={getElementById:id=>id==='matchWhatsApp'?button:dialog,createElement:()=>({dataset:{},setAttribute(){}})};
  const storage=new Map();
- const create=new Function('document','Option','FormData','localStorage','window','meetingTime','verifiedMaps','whatsappFixtureMessage',
- source.replace(/^import .*;\n/,'').replace('export function','function')+';return mountMatchWhatsApp;');
+ const create=new Function('document','Option','FormData','localStorage','window','meetingTime','verifiedMaps','whatsappFixtureMessage','attachCalendarGuard','matchesCalendarFields','messageMatchesCalendar',
+ source.replace(/^import .*;\n/gm,'').replace('export function','function')+';return mountMatchWhatsApp;');
  const mount=create(document,class {constructor(text,value){this.textContent=text;this.value=value;}},
  class {constructor(){} *[Symbol.iterator](){for(const [k,v] of fields)yield [k,v.value];}},
  {getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},{open(){}},
- ()=> '10:00',v=>v.maps_verified?v.maps_url:null,v=>v.maps||'');
+ ()=> '10:00',v=>v.maps_verified?v.maps_url:null,v=>v.maps||'',()=>({refresh:async()=>true,invalidate(){}}),()=>true,()=>true);
  mount({db,fixture:{id:'fixture',home_team:'Local FICTICI',away_team:'Visitant FICTICI',venue:'Pavelló FICTICI',raw_data:{},federation_start_at:'2026-12-04T10:00:00Z'},
  competition:'FICTICIA',teams:[{id:'team',club_id:'club',name:'Equip FICTICI'}],userId:'fictici'});
  return {button,input,control};

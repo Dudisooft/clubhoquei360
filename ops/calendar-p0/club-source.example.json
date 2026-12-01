@@ -1,0 +1,20 @@
+{
+  "clubId": "a48efe2f-c218-633e-6be6-4ce26e61f5cd",
+  "seasonId": "94b6c5ab-ecc9-b4a5-4a2a-ad8d5446ff2e",
+  "documentId": "1JYZO7Tah3ntN7WxBAUFh13eAn0wg5syhWozzcB-3wFU",
+  "seasonStartYear": 2026,
+  "calendarBlocks": [
+    3,
+    21
+  ],
+  "lastColumn": "T",
+  "teams": [
+    {
+      "header": "Infantil D",
+      "teamId": "85b5541c-0c5b-ee6d-a23f-368a8cd38fae"
+    }
+  ],
+  "status": "REVIEW_EXAMPLE_NOT_ACTIVE_ONLY_ONE_VERIFIED_BINDING_NOT_COMPLETE_CLUB_CONFIGURATION",
+  "comparator": "b2f3183_required_not_recovered",
+  "automation_enabled": false
+}

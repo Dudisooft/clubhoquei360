@@ -1,3 +1,4 @@
+import {attachCalendarGuard,matchesCalendarFields,messageMatchesCalendar} from './calendar-reliability.js';
 import {meetingTime, verifiedMaps, whatsappFixtureMessage} from './callup-message.js';
 
 export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
@@ -81,6 +82,7 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
   const checked=field('mapsVerified').checked,link=field('maps').value.trim();
   return verifiedMaps({maps_url:link,maps_verified:checked,address:field('address').value,address_verified:checked&&!link});
  }
+ let calendarGuard=null;
  const start=Date.parse(fixture.federation_start_at);
  if(Number.isFinite(start))field('day').value=new Intl.DateTimeFormat('ca-ES',{
   weekday:'long',day:'2-digit',month:'2-digit',timeZone:'Europe/Madrid'
@@ -119,13 +121,14 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
    if(error)throw error;
    showVenues(data);
    if(!messageEdited)generate();
+   void calendarGuard?.refresh();
    status.textContent=messageEdited?'Ubicació desada. Prem «Generar text» per actualitzar el missatge.':'Ubicació verificada desada al catàleg compartit.';
   }catch(error){status.textContent=error.code==='22023'?error.message:'No s’ha pogut desar la ubicació compartida.';}
   finally{saveVenue.disabled=false;}
  };
  field('hour').onchange=field('margin').onchange=updateMeeting;
  picker.onchange=()=>{preferences();generate();};
- dialog.querySelector('form').onsubmit=event=>{event.preventDefault();generate();};
+ dialog.querySelector('form').onsubmit=event=>{event.preventDefault();generate();void calendarGuard?.refresh();};
  dialog.querySelector('[data-save]').onclick=()=>{
   if(!field('margin').reportValidity())return;
   try{
@@ -147,6 +150,7 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
  matchLocation();
  saveVenue.disabled=true;
  button.onclick=async()=>{
+  void calendarGuard?.refresh();
   if(!field('message').value)generate();
   dialog.showModal();
   if(!db)return;
@@ -158,7 +162,15 @@ export function mountMatchWhatsApp({db,fixture,competition,teams,userId}){
    if(error||!data){status.textContent='No s’ha pogut actualitzar la ubicació compartida. Torna a obrir el diàleg per reintentar-ho.';return;}
    showVenues(data);
    if(!messageEdited&&!field('message').matches(':focus'))generate();
+   void calendarGuard?.refresh();
   }catch{if(request===venueRead)status.textContent='No s’ha pogut actualitzar la ubicació compartida. Torna a obrir el diàleg per reintentar-ho.';}
  };
+ const gateStatus=document.createElement('p');gateStatus.setAttribute('role','status');gateStatus.dataset.calendarSafety='';
+ dialog.querySelector('form').append(gateStatus);
+ calendarGuard=attachCalendarGuard({db,match:fixture.id,status:gateStatus,
+  buttons:[dialog.querySelector('[data-copy]'),dialog.querySelector('[data-whatsapp]')],
+  checkFields:effective=>messageMatchesCalendar(field('message').value,effective)&&matchesCalendarFields(effective,{starts_at:fixture.federation_start_at,day:field('day').value,
+   hour:field('hour').value,venue:field('venue').value,maps:verifiedLocation()})});
+ for(const name of ['day','hour','venue','maps','mapsVerified','address','venueChoice'])field(name).addEventListener('change',()=>calendarGuard.invalidate());
  button.hidden=false;
 }

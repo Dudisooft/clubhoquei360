@@ -1,0 +1,73 @@
+# P0 — calendari i convocatòries fiables (01/12/2026)
+
+## Incidència oberta — NO declarar resolta
+
+El partit existent és `858d9c6a-27a6-f7f6-9d68-8ac6f213347e`, FECAPA 4786, grup 4920, jornada 13, Manlleu A 11302 / IHC D 12413. Codi d'acta federativa: nul, no inventar-lo.
+Producció llegida el 01/12: data oficial 19/12/2026 13:45 Europe/Madrid, pavelló nul, revisió manual 0.
+
+El full de coordinació real s'ha llegit mitjançant el connector autenticat autoritzat, **sense escriptures**:
+- Document [IHC Convocatòries 26-27](https://docs.google.com/spreadsheets/d/1JYZO7Tah3ntN7WxBAUFh13eAn0wg5syhWozzcB-3wFU/edit).
+- Pestanya `5-6 Des`, sheetId `996901646`.
+- El primer bloc és a files 3/4/5; Infantil D és al segon bloc, files **21/22/23**.
+- B21: Infantil D; B22: Manlleu - IHC; B23: Div 20,30h.
+- Amb la setmana 5–6/12 i temporada 2026/27, correspon al divendres **04/12/2026 20:30**.
+- HoqueiHub 94335 corrobora 04/12 20:30 i diu PISTA MANLLEU. És font complementària, no prova d'una acta FECAPA.
+- El Drive no acredita una ubicació ni Maps verificats ni una aprovació expressa de dimecres al vespre. La dada és evidència interna de coordinació, no confirmació federativa automàtica.
+
+Només s'han llegit capçaleres i les files de partit/hora: A3:AA5 i A21:T23; cerca acotada del títol Infantil D. No s'han importat jugadors, noms de menors, dorsals ni fitxes federatives. No s'han modificat Drive, permisos o visibilitat.
+
+## Backend RC2 ja instal·lat
+
+Ledger productiu 53 versions inclou 20261130150000 i 20261130150100. 8 taules RLS, 20 cossos de funció coincidents amb 675abc1, trigger actiu, dues claus úniques parcials vàlides i FK/PK validades. Clients sense DML privat, ingesta només de servei. TRUNCATE de client: zero. No reaplicar aquestes migracions.
+Pavellons, assignacions, revisions i observacions encara a zero en la lectura. Fonts i cadències automàtiques deshabilitades.
+
+## Correcció immediata preparada, NO executada
+
+[MANLLEU_CORRECTION.json](../ops/calendar-p0/MANLLEU_CORRECTION.json) identifica la fila i el payload per `match_calendar_correct`. Revalidar identitat i revisió abans d'aplicar. Canvia només la data efectiva/estat de reprogramació, amb motiu i font del club; conserva la data federativa antiga i l'historial mitjançant el mecanisme existent. No inclou pavelló inventat ni duplica el partit.
+
+**Falta autorització productiva específica.** No s'ha cridat cap RPC mutatiu real. Després, validar ubicació/Maps, revisió de convocatòria i confirmació explícita per responsables. No presentar el canvi com federatiu.
+
+## Candidata P0 — protecció abans de copiar
+
+- Guard compartit `calendar-reliability.js` als dos generadors WhatsApp, mateixa aplicació.
+- Cinc estats visibles: pendent, confirmat per coordinació, confirmat federativament, discrepància, canvi posterior a confirmació.
+- Esborrany editable sempre disponible; còpia i obertura de WhatsApp bloquejades si falta suport del servidor, hi ha discrepància/revisió pendent o falten hora/ubicació verificades.
+- Relectura GET autenticada immediatament abans de copiar/obrir. Comprova que els camps i el text editable encara concorden amb la data, hora, pavelló i Maps confirmats.
+- Confirmació explícita de coordinació preparada a la fitxa de partit. No converteix fonts internes en federatives.
+- Canvis posteriors deixen la confirmació pendent de revisió; es conserva l'historial i no s'envien missatges.
+- Conserva la plantilla de WhatsApp existent. Un usuari pot copiar text manualment fora del botó: el guard és protecció del circuit de l'aplicació, no DRM.
+
+`ops/calendar-p0/PROPOSED_SCHEMA.sql` és una proposta transaccional revisable, no aplicada. Afegeix confirmacions històriques i tres RPC amb comprovacions de permisos existents; reutilitza calendar_match_state/calendar_observations. Cal generar el fitxer de migració versionat amb Supabase CLI abans de publicar. No s'ha inventat un timestamp de migració ni editat el SQL ja aplicat. La candidata queda bloquejada per aquest pas i la revisió/autorització productiva.
+
+## Integració de lectura de calendari
+
+`calendar-source-reader.js` proporciona:
+- Configuració per club, temporada, document, blocs de tres files i correspondències d'equips.
+- Identificació exacta i única amb IDs i etiquetes/àlies revisats del catàleg; cap coincidència aproximada promoguda.
+- Pestanyes noves, capçaleres canviades, empremta de dades modificades i procedència amb pestanya/cel·les.
+- Cel·la buida o NO PARTIT no equival a cancel·lació.
+- Conversió explícita Europe/Madrid, temporada i hores ambigües rebutjades.
+- Lector OAuth propi GET-only limitat al document autoritzat; requereix credencials de la integració, mai tokens de ChatGPT.
+- Alternativa manual només amb els tres rengles configurats, mateix parser i validació de club/temporada; rebutja exports amb files personals addicionals.
+- Cadències configurables més intenses des de dimecres al vespre i cap de setmana; **cap planificador activat**.
+
+El connector de desenvolupament té accés al document. Això **no concedeix** accés automàtic al runtime de l'aplicació. Encara cal configurar OAuth de lectura propi o utilitzar l'exportació manual autoritzada.
+
+## Comparador b2f3183
+
+La consulta directa a GitHub retorna 422 i la cerca de commits no el localitza. L'executor Cloud ha fallat abans de poder inspeccionar objectes locals; no s'ha accedit al portàtil. No s'afirma que el comparador no existeixi localment.
+L'adaptador accepta el comparador revisat com a dependència. Si manca, marca `comparator_unavailable`; no se n'ha creat silenciosament un substitut ni s'accepten resultats aproximats. La reconciliació final amb b2f3183 continua pendent de recuperar-ne el codi.
+
+## Proves i límits
+
+Proves dirigides preparades per política, permisos SQL/PGlite, dates, múltiples equips, altres clubs/temporades, cel·les buides, DST, dos clients i textos editats. Proves Chromium a 390/820/1440 amb RPC fictícies explícites.
+Les comprovacions natives s'executen a la CI existent perquè el Cloud local ha fallat. No són Auth productiu ni validació física del mòbil de l'usuari. Resultat de CI: pendent al primer checkpoint, s'actualitzarà sense atribuir resultats antics al nou codi.
+No s'han repetit backups/restauracions. No hi ha desplegament ni dades productives modificades.
+
+## Criteri de tancament
+
+1. Recuperar/adaptar b2f3183 i completar les comprovacions dirigides.
+2. Versionar/validar el SQL P0, revisar la candidata i obtenir autorització d'aplicació.
+3. Aplicar autoritzadament la correcció del partit existent, verificar font interna, ubicació/Maps i confirmació.
+4. Publicar només després d'autorització; comprovar calendari i WhatsApp amb **04/12/2026 20:30** i lectura independent des de mòbil/tauleta/ordinador.
+Fins llavors: **INCIDÈNCIA NO RESOLTA**. No convidar delegats reals al circuit nou.

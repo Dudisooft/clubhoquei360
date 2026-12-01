@@ -1,3 +1,19 @@
+# P0 vigent — calendari fiable i bloqueig de WhatsApp no validat
+
+Prioritat única: Manlleu A–Infantil D, FECAPA 4786/4920 jornada 13. Producció continua 19/12 13:45; Drive real 5-6 Des!B21:B23 corrobora divendres 04/12 20:30. Font interna del club, no confirmació federativa. Registre existent 858d9c6a-27a6-f7f6-9d68-8ac6f213347e; codi d'acta nul. Payload de correcció preparat a ops/calendar-p0/MANLLEU_CORRECTION.json, NO executat.
+
+Branca candidata fix/calendar-callup-p0, base 5894eed (RC2). Cap publicació ni canvi productiu autoritzat/efectuat. Dues migracions RC2 ja instal·lades: NO reaplicar; el bloqueig antic TRUNCATE ja no és vigent (zero de client). No repetir còpies/restauracions acreditades.
+
+Implementat guard compartit als dos generadors, estats explícits, relectura abans de copiar i validació del text/camps contra el servidor; errors/manca d'RPC deixen només esborrany. Proposta SQL P0 transaccional revisable, encara no aplicada ni generada com a migració CLI. Connector Sheets GET-only amb credencial pròpia, parser de tres files de calendari, alternativa manual i pla de freqüències sense jobs activats.
+
+Accés de lectura al document real comprovat amb el connector autoritzat: només capçaleres/partits/hores, cap nom de menor importat ni document modificat. Això no configura automàticament l'OAuth de l'aplicació. Configuració d'exemple conté una única vinculació Infantil D acreditada; cobertura de la resta del club pendent d'identitats/mappings.
+
+Comparador b2f3183 no recuperable al remot (422/cerca buida), pot existir al portàtil. No substituir-lo silenciosament: adaptador retorna comparator_unavailable si no es proporciona. Entorn Cloud FALLIT per capabilities; no utilitzable per execució local. Proves natives via CI existent de la PR candidata; resultats pendents al primer checkpoint. Les suites anteriors no es reclassifiquen.
+
+Represa: llegeix docs/CALENDAR_CALLUPS_P0_20261201.md, revisa PR/CI de la candidata, corregeix només regressions dirigides, recupera b2f3183 i versiona el SQL mitjançant CLI disponible. Completa permisos i comprovacions abans de demanar autorització concreta de correcció del partit i publicació. No donar la incidència per resolta fins que calendari i WhatsApp publicats mostrin la mateixa data validada amb ubicació verificada i persistència real entre dispositius.
+
+---
+
 # RC2 — backend productiu confirmat i correcció de recàrrega preparada
 
 Les migracions 20261130150000/20261130150100 consten al ledger productiu (53 versions); 8 taules RLS, 20 cossos de funció coincidents amb 675abc1, trigger i permisos comprovats només en lectura. TRUNCATE de client actual: 0. No repetir ni aplicar aquestes migracions.
