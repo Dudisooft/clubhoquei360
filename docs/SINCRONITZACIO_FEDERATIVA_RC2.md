@@ -13,3 +13,15 @@ El partit Manlleu – Igualada Infantil D resta al registre original. HoqueiHub 
 Els fitxers d’observacions poden conservar l’identificador propi de la font a `source_match_reference`. Es mostra amb la procedència i queda fora de la lògica d’identificació federativa. Els connectors de contrast han de marcar `review_only: true`, que permet comparar discrepàncies però impedeix que el comparador prepari una actualització, fins i tot si l’observació inclou un identificador federatiu coincident. Per al cas Manlleu–Igualada, s’ha de demanar a la FECAPA un export autoritzat de la competició 4786, grup 4920, jornada 13, amb codi de partit, hora vigent i data de publicació de l’eventual canvi. Si la font de contrast ofereix una via autoritzada de consulta, es pot demanar com vincula la referència 94335 amb el codi FECAPA. Cap consulta periòdica ni contacte s’ha iniciat.
 
 Amb una captura RFEP obtinguda i cedida amb autorització, `node scripts/verify-rfep-report-capture.mjs /ruta/privada/acta.har catalogue.json` compara l’acta amb el catàleg normalitzat. El verificador actual utilitza la referència visual versionada de l’acta RFEP 35559. Requereix una coincidència única d’identificador, temporada, competició i equips. L’opció `lineup_sha256` de la fila local permet detectar canvis d’alineació per costat. La sortida conté recomptes, empremtes i procedència, sense noms, tokens ni operacions d’escriptura. Les proves utilitzen captures sintètiques i no efectuen cap consulta externa.
+
+La consulta de només lectura `scripts/review-local-federation-evidence.sql` contrasta els cinc casos amb els registres reals ja desats al pilot. A data d’1 de desembre de 2026:
+
+| Cas | Competició / equip | Partits | Actes marcades com a verificades | Files d’alineació desades |
+|---|---|---:|---:|---:|
+| Infantil D – Manlleu | FECAPA 4786 / 12413 | 1 | 0 | 0 |
+| SIMAR – Vic | RFEP 3575 / 3697 | 1 | 1 | 0 |
+| FEM11 | FECAPA 4806 / 12422 | 13 | 5 | 77 |
+| FEM15 | FECAPA 4802 / 12419 | 24 | 6 | 85 |
+| Júnior A | FECAPA 4782 / 12081 | 12 | 5 | 77 |
+
+El registre SIMAR–Vic té el codi 35559. Hi ha evidència visual separada, i el pilot no conserva files d’alineació per a aquest partit. La consulta no ha trobat esdeveniments federatius desats per als cinc casos. El Manlleu–Igualada figura al grup 4920, jornada 13, a les 13.45 h del 19 de desembre i sense codi oficial. La pista de canvi continua pendent. Els recomptes descriuen les importacions desades i no confirmen l’actualitat del calendari.
