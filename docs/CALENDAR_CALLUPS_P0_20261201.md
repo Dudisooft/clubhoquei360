@@ -105,3 +105,12 @@ CI [46615833158](https://github.com/Dudisooft/clubhoquei360/actions/runs/4661583
 7. Si la nova lectura RPC no existeix o falla, la candidata manté la còpia definitiva bloquejada; l'esborrany continua disponible. Per revertir codi usar el checkpoint frontend anterior; no eliminar la taula d'historial ni restaurar dades a cegues.
 
 **No desplegar encara.** La correcció del partit, la migració P0, l'OAuth del runtime i la publicació no s'han executat. Fonts/cadències continuen inactives. No s'ha alterat cap dada de Supabase ni el document del club.
+
+
+## Resultat final recuperat per a l'informe del 01/12/2026
+
+Runtime c92fc6e; CI46620152193: **367 Node / 123 Chromium / check / build PASS**. El workflow falla després al script d'integració addicional verify-match-mode-integration.mjs:22 amb «Table not in local fixture». El segon script no s'executa. Les antigues fallades de la suite Chromium completa sí que queden superades; no es declara la CI global verda.
+
+Patch addicional preparat abans de la petició d'informe: ops/calendar-p0/PENDING_MAP_LINK_HARDENING.patch, encara no aplicat ni provat amb Node/Chromium. Impedeix validar un enllaç Maps principal erroni perquè el correcte aparegui en observacions, i rebutja capçaleres duplicades. Les comprovacions V8 prèvies no equivalen a la suite nativa.
+
+Branca independent release/rc2-private-tools17e7188 localitzada (notes privades, documents dels convocats, directori); no integrada en P0 ni instal·lació/publicació acreditades. Detall i represa a CODEX_PROGRESS.md. Cap canvi productiu, Drive, publicació o nova prova per redactar l'informe.

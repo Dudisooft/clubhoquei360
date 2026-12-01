@@ -1,3 +1,21 @@
+# Informe d'estat — 01/12/2026, represa P0
+
+L'usuari ha demanat un informe, sense auditories generals noves, repetició de proves ni canvis productius. Desenvolupament pausat al checkpoint. No s'han executat noves proves per elaborar l'informe.
+
+- **Codi P0:** branca fix/calendar-callup-p0, PR55 en esborrany. Últim codi/proves: c92fc6e20c5427302418978a9bf8ef0d81543fc0.
+- **CI final recuperada:** [46620152193](https://github.com/Dudisooft/clubhoquei360/actions/runs/46620152193), 09:53 UTC: 367/367 Node, 123/123 Chromium, check/build i regressions PostgreSQL17 existents PASS. **Workflow FALLIT** al pas addicional verify-match-mode-integration.mjs:22, «Table not in local fixture»; verify-temporary-integration.mjs no s'executa. No dir CI global verda.
+- Les fallades Chromium s'han conciliat: 91/32 → 102/21 → 116/7 → 120/3 → 123/0. El workflow final conserva tots els controls.
+- **Enduriment pendent:** abans de l'informe es va reproduir a V8 un cas de text editable que posa un Maps erroni a Pista i el correcte en observacions. El validador c92fc6e l'acceptava. El patch ops/calendar-p0/PENDING_MAP_LINK_HARDENING.patch conserva la proposta i la regressió no executada. No està aplicat al runtime ni verificat amb Node/Chromium. V8 previ admet els dos formats correctes i rebutja l'enllaç principal erroni. No atribuir-li els 367/123.
+- **Producció:** última lectura d'aquesta execució, Manlleu–InfantilD UUID858d9c6a-27a6-f7f6-9d68-8ac6f213347e continua 19/12 13:45 Madrid, pavelló nul, revisió0, manual_values{}. Correcció no executada. Drive real5-6Des!B21:B23 acredita internament04/12 20:30, sense Maps ni confirmació federativa. Dues migracionsRC2 instal·lades aquest matí, ledger53; TRUNCATE client0. Nova migracióP0 no aplicada.
+- **Remot reconsultat per a l'informe:** main2a1c093; RC2venues/calendar5894eed; branca independent release/rc2-private-tools17e71887d322f47edfb07cbc0e81599dba951d1b (01/12 13:58UTC). Aquesta darrera conté notes privades, lector de documents dels convocats i directori d'accessos; no està integrada en P0. SQL nous identificats:20261130223000_private_callup_documents i20261130223500_club_access_directory. Instal·lació productiva i CI d'aquest head no acreditades.
+- **Publicació:** últim Pages acreditat675abc1/run46524469614. Consulta web posterior no accessible; no es certifica cap desplegament posterior. 675abc1 no conté player-sports-notes.js ni callup-documents.js.
+- **Entorn:** LinuxCloud notificatstarting després de la fallada anterior; sense HEAD Windows ni listener56382 verificats. No esperar l'entorn només per redactar l'informe. No s'ha recuperat l'informe Antigravity actual ni el comparador b2f3183.
+- **Represa exacta:** «CONTINUA CLUBHOQUEI360 P0: llegeix aquest checkpoint i docs/CALENDAR_CALLUPS_P0_20261201.md; preserva tots els canvis. Resol el fixture de la integració addicional sense debilitar permisos; revisa/aplica el patch pendent i executa les proves afectades. Recupera b2f3183; completa ingesta Sheets amb OAuth propi o circuit manual autoritzat i valida ubicació/Maps. No canviar el partit, instal·lar SQL ni publicar sense autoritzacions específiques. No declarar resolt fins a coincidència validada entre calendari i WhatsApp amb persistència real.»
+
+Aquest commit és documental i conserva un patch inactiu, amb [skip ci] per respectar la petició de no executar noves proves només per fer l'informe. Runtime encara c92fc6e; CI esmentada FALLIDA al pas d'integració.
+
+---
+
 # Checkpoint P0 — 367 Node i 11 Chromium dirigides verificades
 
 PR [#55](https://github.com/Dudisooft/clubhoquei360/pull/55), esborrany, branca `fix/calendar-callup-p0` sobre RC2. Últim runtime verificat: `92c47ffb80712045f32a6f81051570232d722e70`, CI [46615833158](https://github.com/Dudisooft/clubhoquei360/actions/runs/46615833158): 367 Node PASS, 11 Chromium dirigides PASS, check/build PASS i regressions PostgreSQL 17 existents PASS. P0 SQL executat a PGlite, no Auth productiu. La suite completa anterior tenia 91 PASS/32 FAIL; no s'oculta. El workflow complet original es restaura en aquest checkpoint; llegir-ne el resultat abans de considerar una publicació.
