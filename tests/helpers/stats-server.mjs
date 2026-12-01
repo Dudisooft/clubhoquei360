@@ -1,3 +1,4 @@
+import {installCatalogueFixtureReads} from './catalogue-fixture-access.mjs';
 /* Local-only browser fixture: PostgREST-shaped transport over the same PostgreSQL
  * and RLS used in integration tests. NOT a production Auth/Realtime substitute. */
 import {fileURLToPath} from 'node:url';
@@ -6,6 +7,7 @@ import {createDatabase,ID,asUser,asOwner} from './stats-db.mjs';
 import {seedRfepRehearsal} from './rfep-capture-rehearsal.mjs';
 import {seedPreparation} from './preparation-db.mjs';
 const db=await createDatabase(),cwd=path.resolve(fileURLToPath(new URL('../..',import.meta.url)));let serial=Promise.resolve();
+if(process.env.MATCH_MODE_SERVER_MIGRATION)await installCatalogueFixtureReads(db);
 const rehearsal=await seedRfepRehearsal(db,{har:process.env.CH360_RFEP_HAR,workReference:process.env.CH360_RFEP_WORK_REFERENCE});
 const vic='18fa0a6e-e5c6-487e-8315-5bc371e22cb1';let vicCalendar=null;
 const token=id=>Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:id,aud:'authenticated',role:'authenticated',exp:4070908800})).toString('base64url')+'.local-test-only';
