@@ -301,9 +301,23 @@ $('teamRoster').ontoggle=async()=>{
  const team=$('teamPicker').value,version=sessionVersion;
  content.textContent='Carregant la plantilla…';
  try{
-  const players=await rpc('read_callup_team_roster',{p_team:team});
+  const [players,otherCallups]=await Promise.all([
+   rpc('read_callup_team_roster',{p_team:team}),
+   db.rpc('read_own_players_called_elsewhere',{p_team:team},{get:true})
+  ]);
   if(version===sessionVersion&&team===$('teamPicker').value&&panel.open){
    content.innerHTML=players.length?playerList(players):'<p>Encara no hi ha jugadors a la plantilla.</p>';
+   if(Array.isArray(otherCallups.data)&&otherCallups.data.length){
+    const heading=document.createElement('h3');
+    heading.textContent='Jugadors propis convocats per altres equips';
+    const list=document.createElement('ul');
+    for(const row of otherCallups.data){
+     const item=document.createElement('li');
+     item.textContent=[row.player,row.team_name,calendarChangeText({starts_at:row.starts_at})].join(' · ');
+     list.append(item);
+    }
+    content.append(heading,list);
+   }
   }
  }catch{
   if(version===sessionVersion&&team===$('teamPicker').value&&panel.open)content.textContent='No s’ha pogut carregar la plantilla.';
