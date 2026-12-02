@@ -107,5 +107,9 @@ export function previewIcsCalendar({text,previousText,bindings,source,observedAt
     issues.push({reason:'missing_future_fixture',match_id:entry.match_id,reference:entry.source_match_reference});
   }
  }
- return {issues,results};
+ const evidence=results.filter(result=>result.state==='review_required').map(result=>{
+  const {starts_at,venue,geo,status}=observations[result.index];
+  return {matchId:result.match_id,source,values:{starts_at,venue,geo,status}};
+ });
+ return {issues,results,evidence};
 }

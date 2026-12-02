@@ -38,7 +38,7 @@ export function compareCoordinationObservation(fixture,observation){
   return planCalendarObservation({source:'club_sheet',observedAt:new Date().toISOString(),catalogue:[fixture],
    observation:{federation:fixture.federation,season:fixture.season,competition_id:fixture.competition_id,
     group:fixture.group,round_label:fixture.round_label,home_id:fixture.home_id,away_id:fixture.away_id,
-    ...observation.values}});
+    ...observation.values,review_only:true}});
  }catch{return {state:'identity_incomplete'};}
 }
 let googleLibrary;

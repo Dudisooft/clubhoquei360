@@ -29,3 +29,9 @@ La pestanya actual IHC és «5-6 Des», id996901646. Blocs firstRow3 i21. La pri
 ## Autoritzacions pendents
 
 Aquesta interfície i la nova migració P0 continuen sense desplegar a producció. La correcció específica del Manlleu es va desar per l’aplicació publicada amb una sessió legítima el 01/12/2026. La revisió 1 conserva l’horari federatiu anterior i fixa l’horari operatiu al divendres 04/12 a les 20.30 h. El pavelló i el codi d’acta continuen buits. El document i els seus permisos s’han mantingut.
+
+## Revisió local fora del navegador
+
+El procés `node scripts/review-coordination-calendar.mjs entrada.json` acaba després d’una revisió. L’entrada porta `clubId`, `seasonId` i un `catalogue` reduït als camps de calendari. Opcionalment pot incloure `manual` amb el paquet descrit abans, `previousTabs`, `cadence` i `priorObservations` amb elements `{matchId,source,values}`. L’adaptador ICS pot proporcionar observacions amb aquest format. El procés informa de divergències per camp i de la cadència següent en minuts. Un conflicte queda per revisar. El procés no modifica el full ni la base.
+
+Per fer una primera prova real cal el consentiment personal amb un client propi de servidor, flux de codi d’autorització, accés fora de línia i l’abast únic `https://www.googleapis.com/auth/spreadsheets.readonly`. Les credencials `CH360_GOOGLE_CLIENT_ID`, `CH360_GOOGLE_CLIENT_SECRET` i `CH360_GOOGLE_REFRESH_TOKEN` s’injecten només al procés local des d’un gestor privat. La lectura en xarxa requereix `CH360_COORDINATION_READ=1`. No hi ha cap planificador instal·lat. Abans de programar l’execució cal verificar el consentiment, la renovació del token i l’abast amb el compte autoritzat. [OAuth de servidor de Google](https://developers.google.com/identity/protocols/oauth2/web-server)
