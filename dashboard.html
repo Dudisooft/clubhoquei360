@@ -130,6 +130,21 @@
       <button type="button" id="loadAccessDirectory">Consulta les afiliacions</button>
       <p id="accessDirectoryStatus" role="status"></p>
       <ul id="accessDirectoryRows"></ul>
+      <button type="button" id="loadSportStaff">Responsabilitats esportives</button>
+      <section id="sportStaff" hidden aria-label="Responsabilitats esportives">
+       <form id="sportStaffCreate">
+        <label>Nom <input id="sportStaffName" maxlength="120" required></label>
+        <button type="submit">Dona d’alta la persona</button>
+       </form>
+       <form id="sportStaffAssign" hidden>
+        <label>Persona <select id="sportStaffPerson" required></select></label>
+        <label>Equip <select id="sportStaffTeam" required></select></label>
+        <label>Responsabilitat <select id="sportStaffRole"><option value="coach">Entrenador/a</option><option value="delegate">Delegat/da</option><option value="coordinator">Coordinador/a</option></select></label>
+        <button type="submit">Assigna responsabilitat</button>
+       </form>
+       <p id="sportStaffStatus" role="status"></p>
+       <ul id="sportStaffRows"></ul>
+      </section>
       <button type="button" id="loadInvitationDrafts" hidden>Gestiona esborranys d’invitació</button>
       <div id="invitationDrafts" hidden>
        <p>Els esborranys caduquen al cap de 48 hores. La bústia local només accepta adreces fictícies @example.invalid.</p>

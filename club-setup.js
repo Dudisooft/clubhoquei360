@@ -12,6 +12,11 @@ const roleLabels={admin:'Administració',general_coordinator:'Coordinació gener
 
 function clearDirectory(){
  directoryGeneration++;
+ $('sportStaff').hidden=true;
+ $('sportStaff').inert=false;
+ $('sportStaffCreate').reset();
+ $('sportStaffRows').replaceChildren();
+ $('sportStaffStatus').textContent='';
  $('invitationDrafts').hidden=true;
  $('invitationDrafts').inert=false;
  $('invitationDraftForm').reset();
@@ -76,6 +81,60 @@ export function openSetup(team,kind='roster'){
 
 $('csvKind').onchange=()=>updateScope();
 $('accessDirectoryClub').onchange=clearDirectory;
+async function manageSportStaff(action,args={}){
+ const version=directoryGeneration,club=$('accessDirectoryClub').value,panel=$('sportStaff');
+ if(!club)return;
+ panel.hidden=false;
+ panel.inert=true;
+ const status=$('sportStaffStatus');
+ status.textContent='Carregant responsabilitats…';
+ try{
+  const {data,error}=await db.rpc('manage_sport_staff',{p_club:club,p_action:action,...args});
+  if(version!==directoryGeneration)return;
+  if(error)throw error;
+  const person=$('sportStaffPerson'),previous=person.value;
+  person.replaceChildren(...data.map(row=>new Option(row.name+' · '+row.id.slice(0,8),row.id)));
+  if(data.some(row=>row.id===previous))person.value=previous;
+  const seasonTeams=invitationTeams.filter(team=>team.club_id===club);
+  $('sportStaffTeam').replaceChildren(...seasonTeams.map(team=>new Option([team.team_name,team.season_name].join(' · '),team.id)));
+  $('sportStaffAssign').hidden=!(data.length&&seasonTeams.length);
+  $('sportStaffRows').replaceChildren(...data.map(row=>{
+   const entry=document.createElement('li');
+   entry.textContent=row.name+' · '+row.id.slice(0,8);
+   const assignments=document.createElement('ul');
+   for(const assigned of row.assignments){
+    const item=document.createElement('li');
+    item.textContent=[roleLabels[assigned.role]||'Coordinació',assigned.team,assigned.season,
+     assigned.ended_at?'Finalitzada':null].filter(Boolean).join(' · ');
+    if(!assigned.ended_at){
+     const end=document.createElement('button');
+     end.type='button';
+     end.textContent='Finalitza';
+     end.onclick=()=>manageSportStaff('end',{p_assignment:assigned.id});
+     item.append(' ',end);
+    }
+    assignments.append(item);
+   }
+   entry.append(assignments);
+   return entry;
+  }));
+  if(action==='create')$('sportStaffCreate').reset();
+  status.textContent=data.length?'Persones: '+data.length:'El club encara no té tècnics al registre.';
+ }catch{
+  if(version===directoryGeneration)status.textContent='No s’ha pogut completar l’acció esportiva.';
+ }finally{
+  if(version===directoryGeneration)panel.inert=false;
+ }
+}
+$('loadSportStaff').onclick=()=>manageSportStaff('list');
+$('sportStaffCreate').onsubmit=event=>{
+ event.preventDefault();
+ manageSportStaff('create',{p_name:$('sportStaffName').value});
+};
+$('sportStaffAssign').onsubmit=event=>{
+ event.preventDefault();
+ manageSportStaff('assign',{p_person:$('sportStaffPerson').value,p_team:$('sportStaffTeam').value,p_role:$('sportStaffRole').value});
+};
 function updateInvitationTeam(){
  const needsTeam=!['admin','general_coordinator'].includes($('invitationDraftRole').value);
  $('invitationDraftTeamLabel').hidden=!needsTeam;
