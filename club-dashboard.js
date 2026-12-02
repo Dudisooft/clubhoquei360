@@ -39,6 +39,7 @@ const assignedRoles = new Map([
  ['admin','Administració del club']
 ]);
 let allowedRoles=[];
+let roleScopeKey='';
 const previewRole=()=>allowedRoles.includes($('previewRole').value)&&allowedRoles.length>1 ? $('previewRole').value : '';
 const canPreviewEdit=()=>!previewRole();
 const previewKey='ch360-role-preview';
@@ -383,6 +384,7 @@ $('teamPicker').onchange=()=>{
  }
  history.replaceState(null,'',url);
  renderList();
+ refreshScopedRoles();
 };
 
 function updateSelection(){
@@ -687,6 +689,7 @@ function renderAccess(incoming){
 }
 
 function updateWorkspaceContext(){
+ refreshScopedRoles();
  coordinationContext();
  const club=$('clubPicker').value;
  const team=teams.get($('teamPicker').value)||[...teams.values()].find(t=>t.club_id===club);
@@ -704,6 +707,30 @@ function updateWorkspaceContext(){
  showPilotInventory(igualadaSelected&&access?.global_admin===true&&!callupPage);
  showPilotCalendar(igualadaSelected&&callupPage&&!detail);
  $('callupLink').hidden=false;
+}
+
+function currentRoleScope(){
+ return {p_club:$('clubPicker').value,p_team:$('teamPicker').value||null};
+}
+
+function refreshScopedRoles(){
+ if(!isIgualadaPilot)return;
+ const scope=currentRoleScope(),key=JSON.stringify([sessionVersion,scope]);
+ if(!scope.p_club||roleScopeKey===key)return;
+ roleScopeKey=key;
+ $('rolePanel').hidden=true;
+ void (async()=>{
+  const {data,error}=await db.rpc('workspace_scoped_roles',scope);
+  if(roleScopeKey!==key||key!==JSON.stringify([sessionVersion,currentRoleScope()]))return;
+  const permitted=Array.isArray(data)&&!error?data.filter(role=>assignedRoles.has(role)):[];
+  if(JSON.stringify(permitted)===JSON.stringify(allowedRoles)){
+   $('rolePanel').hidden=permitted.length<2;
+   return;
+  }
+  allowedRoles=permitted;
+  renderAccess(access);
+  if(detail)renderDetail();
+ })().catch(()=>{});
 }
 
 $('clubPicker').onchange=()=>{
@@ -725,8 +752,11 @@ $('clubPicker').onchange=()=>{
 $('previewRole').onchange=async()=>{
  const selected=previewRole(), version=sessionVersion;
  if(selected){
-  const result=await db.rpc('workspace_roles',{p_selected:selected});
-  if(version!==sessionVersion||$('previewRole').value!==selected)return;
+  const scope=currentRoleScope();
+  const result=isIgualadaPilot
+   ?await db.rpc('workspace_scoped_roles',{...scope,p_selected:selected})
+   :await db.rpc('workspace_roles',{p_selected:selected});
+  if(version!==sessionVersion||$('previewRole').value!==selected||JSON.stringify(scope)!==JSON.stringify(currentRoleScope()))return;
   if(result.error){$('previewRole').value='';sessionStorage.removeItem(previewKey);renderAccess(access);return;}
  }
  if(previewRole())sessionStorage.setItem(previewKey,previewRole());
