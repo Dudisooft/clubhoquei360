@@ -183,10 +183,19 @@ $('loadAccessDirectory').onclick=async()=>{
   const {data,error}=await db.rpc('club_access_directory',{p_club:club},{get:true});
   if(version!==directoryGeneration)return;
   if(error)throw error;
+  const accounts=new Map();
   for(const row of data){
-   const item=document.createElement('li');
-   item.textContent=[roleLabels[row.role]||row.role,row.team||'Tot el club','Compte '+row.account.slice(0,8)].join(' · ');
-   $('accessDirectoryRows').append(item);
+   if(!accounts.has(row.account)){
+    const item=document.createElement('li');
+    item.textContent='Compte '+row.account.slice(0,8);
+    const assignments=document.createElement('ul');
+    item.append(assignments);
+    $('accessDirectoryRows').append(item);
+    accounts.set(row.account,assignments);
+   }
+   const assignment=document.createElement('li');
+   assignment.textContent=[roleLabels[row.role]||row.role,row.team||'Tot el club',row.season].filter(Boolean).join(' · ');
+   accounts.get(row.account).append(assignment);
   }
   $('accessDirectoryStatus').textContent=data.length?'Afiliacions: '+data.length:'El club encara no té afiliacions ordinàries.';
  }catch{if(version===directoryGeneration)$('accessDirectoryStatus').textContent='La consulta no està disponible per a aquest compte.';}
