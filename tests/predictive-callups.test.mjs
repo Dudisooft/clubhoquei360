@@ -63,11 +63,19 @@ test('server workflow: exact registration history, own adoption, delegate revisi
  await assert.rejects(asUser(db,'secondary','select public.accept_callup_proposal($1,$2,$3,true)',[fixture,ID.team,rival]),{code:'22023'});
  const adopt=async()=>(await asUser(db,'secondary','select public.accept_callup_proposal($1,$2,$3,true,$4) id',[fixture,ID.team,own,'field'])).rows[0].id;
  await assert.rejects(asUser(db,'secondary','select public.accept_callup_proposal($1,$2,$3,false)',[fixture,ID.team,own]),{code:'42501'});
+ await asOwner(db,"update app_private.callup_roster set catalogue_player_id=$1 where id=$2",[own,callupIds.ineligible]);
+ await assert.rejects(adopt(),{code:'22023'});
+ await asOwner(db,`insert into public.federation_team_roster(id,entry_id,player_id,role,raw_data)
+  values(gen_random_uuid(),$1,$2,'player','{"verification":"official_roster","active_in_latest_roster":true}')`,[entry,own]);
  const ownId=await adopt();assert.equal(await adopt(),ownId);
+ const affiliations=await asOwner(db,'select team_id from app_private.callup_roster where catalogue_player_id=$1',[own]);
+ assert.deepEqual(new Set(affiliations.rows.map(row=>row.team_id)),new Set([ID.team,ID.otherTeam]));
  const rivals=(await asUser(db,'secondary',"select public.read_roster_evidence($1,null,'home') data",[fixture])).rows[0].data;
  assert.equal(predictRoster(rivals)[0].player_id,rival);
  await assert.rejects(asUser(db,'alien',"select public.read_roster_evidence($1,null,'home')",[fixture]),{code:'42501'});
  const save=async(revision,players)=>asUser(db,'secondary',"select public.save_club_callup_with_staff($1,$2,$3,$4,true,'{}','{}')",[fixture,ID.team,revision,players]);
+ await asOwner(db,'insert into app_private.callup_eligibility values($1,$2)',[ID.team,callupIds.ineligible]);
+ await assert.rejects(save(0,[ownId,callupIds.ineligible]),{code:'22023'});
  await save(0,[ownId]);assert.equal((await workflow('delegate')).can_acknowledge,true);
  await assert.rejects(asUser(db,'coach','select public.acknowledge_callup($1,$2,1)',[fixture,ID.team]),{code:'42501'});
  await asUser(db,'delegate','select public.acknowledge_callup($1,$2,1)',[fixture,ID.team]);
