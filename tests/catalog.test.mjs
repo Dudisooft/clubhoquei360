@@ -19,6 +19,15 @@ test('category, team and player links navigate through the official catalogue',(
  h.run(`location.search='?club=club&person=player%3Ap1';wire();render();`);
  assert.match(h.document.querySelector('h2').textContent,/Fitxa individual/);
 });
+test('player affiliation links only the observed fixture in its own registration and preserves the club context',()=>{
+ const h=ui();
+ h.run(`catalog.roster[0].raw_data={observed_match_id:'200',verification:'official_match_participant'};
+ catalog.roster[1].raw_data={observed_match_id:'200',verification:'official_match_participant'};
+ location.search='?club=club&person=player%3Ap1';wire();render();`);
+ const links=h.document.querySelectorAll('#content a[href*="catalogue=f1"]');
+ assert.equal(links.length,1);
+ assert.match(links[0].getAttribute('href'),/club=club/);
+});
 test('team presents roster staff and match observations as separate sources with an exact fixture link',()=>{
  const h=ui();
  h.run(`catalog.roster.push(
