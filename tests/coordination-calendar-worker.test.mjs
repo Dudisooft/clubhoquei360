@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {inspectCoordinationCalendar} from '../scripts/lib/coordination-calendar-worker.mjs';
+import {inspectCoordinationCalendar,scheduleCoordinationReview,CoordinationAuthorizationError} from '../scripts/lib/coordination-calendar-worker.mjs';
 import {compareCalendarSources} from '../scripts/lib/calendar-source-conflicts.mjs';
 
 const config={clubId:'fictional-club',seasonId:'fictional-season',documentId:'fictional-document',
@@ -13,6 +13,22 @@ const fixtures=[{id:'m1',match_id:'m1',clubId:config.clubId,seasonId:config.seas
 const oauth={clientId:'fictional-client',clientSecret:'fictional-secret',refreshToken:'fictional-refresh'};
 const scope='https://www.googleapis.com/auth/spreadsheets.readonly';
 const now=new Date('2026-12-02T18:00:00Z');
+
+test('scheduler retries a temporary failure and stops on revoked authorization',async()=>{
+ const attempts=[Error('temporary'),{state:'review_required',next_check_minutes:60},
+  new CoordinationAuthorizationError('revoked')];
+ const waits=[],reports=[];
+ await assert.rejects(scheduleCoordinationReview({
+  signal:new AbortController().signal,
+  run:async()=>{const value=attempts.shift();if(value instanceof Error)throw value;return value;},
+  report:result=>reports.push(result.state),wait:minutes=>waits.push(minutes)
+ }),/revoked/);
+ assert.deepEqual(waits,[15,60]);
+ assert.deepEqual(reports,['retry_pending','review_required']);
+ const response=await inspectCoordinationCalendar({config,fetchImpl:()=>assert.fail('network disabled')});
+ await scheduleCoordinationReview({run:()=>response,signal:new AbortController().signal,
+  report:result=>assert.equal(result.state,'disabled'),wait:()=>assert.fail('disabled job must exit')});
+});
 
 test('default invokes no network and the enclosed calendar export works without OAuth',async()=>{
  const forbidden=()=>{throw Error('Network disabled for the test');};
