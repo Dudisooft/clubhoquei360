@@ -52,6 +52,43 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
    mutate('request_callup_reinforcement',{p_fixture:f.fixture_id,p_team:f.team_id,
     p_player:values.get('player'),p_reason:reason});
   };
+  if(canEdit&&requests.length){
+   const review=document.createElement('details');
+   review.innerHTML='<summary>Revisa peticions i conflictes</summary><div data-review></div>';
+   if(f.kind==='catalogue'){
+    const link=document.createElement('a');
+    link.href='./partit-consulta.html?'+new URLSearchParams({club:f.club_id,catalogue:f.fixture_id});
+    link.textContent='Fitxa del partit';
+    review.append(link);
+   }
+   article.append(review);
+   review.ontoggle=async()=>{
+    if(!review.open)return;
+    const body=review.querySelector('[data-review]');
+    body.textContent='Carregant les peticions…';
+    const scope={p_fixture:f.fixture_id,p_team:f.team_id};
+    try{
+     const {data,error}=await db.rpc('review_callup_reinforcements',scope);
+     if(error)throw error;
+     body.replaceChildren(...data.map(row=>{
+      const decision=document.createElement('form');
+      decision.innerHTML='<p><strong>'+esc(row.name)+'</strong> · '+esc(row.reason)+
+       (row.conflict?' · Conflicte horari':'')+(row.decision==='supported'?' · Amb suport':row.decision==='declined'?' · Desestimada':' · Pendent')+'</p>'+
+       '<label>Motiu de revisió <input name="reason" maxlength="500" required></label>'+
+       (row.conflict?'<label><input type="checkbox" name="ack"> He revisat el conflicte</label>':'')+
+       '<button type="submit" value="supported">Dona suport</button> <button type="submit" value="declined">Desestima</button>';
+      decision.onsubmit=event=>{
+       event.preventDefault();
+       const values=new FormData(decision);
+       mutate('review_callup_reinforcements',{...scope,p_player:row.player_id,p_requester:row.requester,
+        p_requested_at:row.requested_at,p_decision:event.submitter.value,p_reason:values.get('reason'),
+        p_acknowledge_conflict:values.has('ack')});
+      };
+      return decision;
+     }));
+    }catch{body.textContent='No s’han pogut consultar les peticions.';}
+   };
+  }
  }
  if(published){
   const receipts=detail.receipts||[],mine=detail.can_acknowledge;
