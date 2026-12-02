@@ -70,3 +70,16 @@ test('configured postponements and cancellation stay proposals and conflicting e
  assert.deepEqual(previewIcsCalendar({...params,text:calendar([...postponed,...event(second,['STATUS:CANCELLED'])])})
   .results.map(row=>row.state),['batch_conflict','batch_conflict']);
 });
+
+test('reviewed feed registration rejects a different club, duplicate registration or renamed calendar',()=>{
+ const registration={club_id:'own',season_id:'season',club_team_id:'team',federation:'FECAPA',
+  competition_id:'4786',external_team_id:'12413',expected_cal_name:'Equip D'};
+ const own={...catalogue[0],club_id:'own',season_id:'season'},other={...own,club_id:'other',match_id:'other'};
+ const options={text:calendar(['X-WR-CALNAME:Equip D',...event(uid,['DTSTART:20261204T193000Z'])]),
+  bindings:new Map([[uid,identity]]),source:'ics-fixture',observedAt:'2026-12-02T00:00:00Z',
+  catalogue:[own,other],registration,teamEntries:[registration,{...registration,club_id:'other'}]};
+ assert.equal(previewIcsCalendar(options).results[0].match_id,'local-fixture');
+ assert.throws(()=>previewIcsCalendar({...options,teamEntries:[registration,registration]}),/única/);
+ assert.throws(()=>previewIcsCalendar({...options,text:options.text.replace('Equip D','Equip A')}),/nom/);
+ assert.throws(()=>previewIcsCalendar({...options,previousText:calendar([])}),/nom/);
+});

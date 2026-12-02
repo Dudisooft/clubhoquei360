@@ -55,7 +55,7 @@ function parseCalendar(text,bindings,statusMap){
   if(fields.has('GEO'))observation.geo=geoValue(fields.get('GEO').value);
   observations.push(observation);
  };
- let depth=0,fields=null,events=0;
+ let depth=0,fields=null,events=0,feedName;
  for(const line of lines){
   if(line.startsWith('BEGIN:')){
    depth++;
@@ -70,6 +70,10 @@ function parseCalendar(text,bindings,statusMap){
    if(--depth<0)throw Error('Component ICS inesperat.');
    continue;
   }
+  if(depth===0&&/^X-WR-CALNAME:/i.test(line)){
+   if(feedName!==undefined)throw Error('Nom de calendari ICS duplicat.');
+   feedName=line.slice(line.indexOf(':')+1);
+  }
   if(depth!==1||!fields)continue;
   const property=/^([A-Z-]+)(?:;([^:]+))?:(.*)$/i.exec(line);
   if(!property)continue;
@@ -80,14 +84,34 @@ function parseCalendar(text,bindings,statusMap){
   fields.set(name,{value,parameters});
  }
  if(depth!==0)throw Error('Calendari ICS incomplet.');
- return {issues,observations,uids};
+ return {issues,observations,uids,feedName};
 }
 
-export function previewIcsCalendar({text,previousText,bindings,source,observedAt,catalogue,statusMap={},feedTeamId}){
+const registrationFields=['club_id','season_id','club_team_id','federation','competition_id','external_team_id'];
+const nameKey=value=>String(value??'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ca');
+
+export function previewIcsCalendar({text,previousText,bindings,source,observedAt,catalogue,statusMap={},feedTeamId,
+ registration,teamEntries=[]}){
+ if(registration){
+  if(registrationFields.some(field=>registration[field]==null||String(registration[field]).trim()==='')||
+   !nameKey(registration.expected_cal_name))throw Error('Inscripció del calendari ICS incompleta.');
+  const found=teamEntries.filter(entry=>registrationFields.every(field=>String(entry[field])===String(registration[field])));
+  if(found.length!==1)throw Error('Inscripció del calendari ICS no identificada de manera única.');
+  feedTeamId=registration.external_team_id;
+  catalogue=catalogue.filter(row=>String(row.club_id)===String(registration.club_id)&&
+   String(row.season_id)===String(registration.season_id)&&row.federation===registration.federation&&
+   String(row.competition_id)===String(registration.competition_id));
+ }
  if(feedTeamId!=null&&(!(bindings instanceof Map)||[...bindings.values()].some(identity=>
   ![identity.home_id,identity.away_id].some(team=>String(team)===String(feedTeamId)))))
   throw Error('Una correspondència ICS queda fora de l’equip del calendari.');
- const {issues,observations,uids}=parseCalendar(text,bindings,statusMap);
+ const read=content=>{
+  const parsed=parseCalendar(content,bindings,statusMap);
+  if(registration&&nameKey(parsed.feedName)!==nameKey(registration.expected_cal_name))
+   throw Error('El nom del calendari ICS no coincideix amb la inscripció.');
+  return parsed;
+ };
+ const {issues,observations,uids}=read(text);
  const results=observations.length?planCalendarBatch({source,observedAt,observations,catalogue}):[];
  for(const result of results){
   if(!result.match_id)continue;
@@ -95,7 +119,7 @@ export function previewIcsCalendar({text,previousText,bindings,source,observedAt
   result.fixture_state=target.status==='played'||Array.isArray(target.score)?'played':'pending';
  }
  if(previousText!==undefined){
-  const previous=parseCalendar(previousText,bindings,statusMap).observations;
+  const previous=read(previousText).observations;
   const present=new Set([...uids].map(uid=>createHash('sha256').update(uid).digest('hex')));
   const missing=previous.filter(row=>!present.has(row.source_match_reference));
   const matches=missing.length?planCalendarBatch({source,observedAt,observations:missing,catalogue}):[];
