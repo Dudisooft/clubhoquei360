@@ -7,6 +7,7 @@ import {operativeMatchHref} from './match-navigation.js';
 import {readLineupSummary} from './match-provenance.js';
 import {readModeAccess,modeAllowed,activateCatalogue} from './match-mode-access.js';
 import {renderCalendarChanges} from './match-calendar-changes.js';
+import {mountCallupDocuments} from './callup-documents.js';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),catalogue=params.get('catalogue'),mode=params.get('mode');
 let access,fixture;
 const href=id=>operativeMatchHref(id,mode,fixture);
@@ -59,6 +60,17 @@ const href=id=>operativeMatchHref(id,mode,fixture);
    return profileLink(f[side+'_team'],team?{club:access.club_id,team}:null,f.raw_data?.[side+'_crest']);
   };
   $('fixtureTitle').innerHTML=titleSide('home')+' <span aria-hidden="true">–</span> '+titleSide('away');
+  const teams=new Map(relation.data
+   .filter(row=>['home','away'].includes(row.side)&&row.federation_team_entries?.club_team_id)
+   .map(row=>[row.federation_team_entries.club_team_id,f[row.side+'_team']]));
+  void Promise.allSettled([...teams.entries()].map(async([team,name])=>{
+   const scope={p_fixture:catalogue,p_team:team};
+   const {data,error}=await db.rpc('callup_federation_documents',scope);
+   if(error||!Array.isArray(data)||!data.some(row=>row.available))return;
+   const panel=$('matchCallupDocuments');
+   mountCallupDocuments(panel,db,{fixture_id:catalogue,team_id:team},{buttonLabel:'Fitxes federatives · '+name});
+   panel.hidden=false;
+  }));
  }
  $('fixtureDetails').textContent=(f.federation_start_at?new Date(f.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Data pendent')+(mode?' · Mode '+(mode==='base'?'Base':'Avançat'):'')+(f.venue?' · '+f.venue:'')+' · '+(f.home_score!=null&&f.away_score!=null?'Resultat publicat '+f.home_score+'–'+f.away_score:Date.parse(f.federation_start_at)>Date.now()?'Partit futur':'Sense resultat publicat / estat en curs no acreditat');
  if(calendarState?.manual)$('fixtureDetails').textContent+=' · Correcció provisional del club';

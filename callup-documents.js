@@ -1,7 +1,7 @@
-export function mountCallupDocuments(root,db,fixture) {
+export function mountCallupDocuments(root,db,fixture,{buttonLabel='Mostra fitxes'}={}) {
  const button=document.createElement('button');
  button.type='button';
- button.textContent='Mostra fitxes';
+ button.textContent=buttonLabel;
  root.append(button);
  const dialog=document.createElement('dialog');
  dialog.setAttribute('aria-label','Fitxes federatives');
