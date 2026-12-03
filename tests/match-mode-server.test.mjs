@@ -62,6 +62,31 @@ test('closed official report requires explicit separate analysis and never repla
  assert.equal((await asUser(db,'external',"select match_activate_catalogue($1,'advanced',true) id",[C.future])).rows[0].id,a);
  assert.equal((await asOwner(db,'select count(*)::int n from basic_match_contexts where catalogue_match_id=$1',[C.future])).rows[0].n,2);
 });
+test('revoking the source grant removes derived match writes and preserves independent access',async()=>{
+ await setAge('senior');
+ await asOwner(db,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'coach')",[ID.external,ID.club,ID.team]);
+ await asOwner(db,"insert into pilot_members(match_id,user_id,role) values($1,$2,'operator')",[ID.match,ID.external]);
+ const {rows:[origin]}=await asOwner(db,"select id from club_memberships where user_id=$1 and role='general_coordinator'",[ID.external]);
+ const {rows:[derived]}=await asOwner(db,'select source_membership_id from pilot_members where match_id=$1 and user_id=$2',[C.future,ID.external]);
+ assert.equal(derived.source_membership_id,origin.id);
+ const directWrite=match=>asUser(db,'external',`insert into pilot_events(id,match_id,user_id,event_type,team,payload)
+  values(gen_random_uuid(),$1,$2,'goal','home',$3)`,
+ [match,ID.external,JSON.stringify({kind:'gol',details:{origin:'basic'}})]);
+ await directWrite(C.future);
+ await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
+  [ID.club,origin.id,'suspend','Pausa de prova']);
+ assert.equal((await access('external',{p_match:C.future})).operational_read,true); // Coaching still allows consultation.
+ assert.equal((await asUser(db,'external','select 1 from pilot_members where match_id=$1',[C.future])).rows.length,0);
+ await assert.rejects(directWrite(C.future),{code:'42501'});
+ await directWrite(ID.match);
+ await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
+  [ID.club,origin.id,'resume','Represa de prova']);
+ await directWrite(C.future);
+ await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
+  [ID.club,origin.id,'revoke','Baixa de prova']);
+ await assert.rejects(directWrite(C.future),{code:'42501'});
+ await directWrite(ID.match);
+});
 test('anonymous callers and forged private capability JSON cannot invoke activation',async()=>{
  await db.exec("reset role;set role anon");await assert.rejects(db.query('select public.match_mode_access(null,$1)',[ID.match]),/permission denied/);
  await asUser(db,'alien','select 1');await assert.rejects(db.query("select app_private.mode_operator_eligible('{\"read\":true,\"privileged\":true}')"),/permission denied/);
