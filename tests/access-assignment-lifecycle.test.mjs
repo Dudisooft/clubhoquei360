@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createDatabase,asOwner,asUser,ID} from './helpers/stats-db.mjs';
+import {seedCallups,callupIds} from './helpers/callup-db.mjs';
+
+test('assignment states affect protected reads and writes without removing another responsibility',async t=>{
+ const db=await createDatabase();t.after(()=>db.close());
+ await seedCallups(db);
+ const foreign=crypto.randomUUID();
+ await asOwner(db,"insert into clubs(id,name) values($1,'Club fictici rival')",[foreign]);
+ await asOwner(db,`insert into public.club_memberships(user_id,club_id,team_id,role)
+  values($1,$2,null,'admin'),($3,$4,null,'admin'),($5,$2,$6,'coach'),($5,$2,$6,'delegate')`,
+  [ID.manager,ID.club,ID.alien,foreign,ID.coach,ID.otherTeam]);
+ const call=async(who,club,assignment=null,action='list',until=null)=>(await asUser(db,who,
+  'select public.manage_access_assignments($1,$2,$3,$4,$5) data',[club,assignment,action,'Motiu fictici',until])).rows[0].data;
+ const records=await call('manager',ID.club);
+ const first=records.find(r=>r.account===ID.coach&&r.role==='coach'&&r.team!==records.find(r=>r.account===ID.coach&&r.role==='delegate').team);
+ const second=records.find(r=>r.account===ID.coach&&r.role==='coach'&&r.id!==first.id);
+ const read=team=>asUser(db,'coach','select public.read_callup_team_roster($1)',[team]);
+ const request=()=>asUser(db,'coach','select public.request_callup_reinforcement($1,$2,$3,$4)',
+  [ID.match,ID.team,callupIds.reinforcement,'Petició fictícia']);
+ await read(ID.team);await read(ID.otherTeam);await request();
+ await assert.rejects(call('alien',ID.club,first.id,'suspend'),{code:'42501'});
+ await call('manager',ID.club,first.id,'suspend');
+ await assert.rejects(read(ID.team),{code:'42501'});
+ await assert.rejects(request(),{code:'42501'});
+ await read(ID.otherTeam);
+ await call('manager',ID.club,first.id,'resume');await request();
+ await call('manager',ID.club,first.id,'revoke');
+ await assert.rejects(read(ID.team),{code:'42501'});
+ await read(ID.otherTeam);
+ await assert.rejects(call('manager',ID.club,first.id,'resume'),{code:'22023'});
+ await call('manager',ID.club,second.id,'set_expiry',new Date(Date.now()+60_000).toISOString());
+ await asOwner(db,"update public.club_memberships set access_until=statement_timestamp()-interval '1 second' where id=$1",[second.id]);
+ await assert.rejects(read(ID.otherTeam),{code:'42501'});
+ const remaining=(await asUser(db,'coach','select public.workspace_scoped_roles($1,$2) roles',
+  [ID.club,ID.otherTeam])).rows[0].roles;
+ assert.deepEqual(remaining,['delegate']);
+ const status=await call('manager',ID.club);
+ assert.deepEqual(status.find(row=>row.id===first.id).history.map(row=>row.action),['revoke','resume','suspend']);
+});

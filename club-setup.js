@@ -12,6 +12,10 @@ const roleLabels={admin:'Administració',general_coordinator:'Coordinació gener
 
 function clearDirectory(){
  directoryGeneration++;
+ $('accessAssignments').hidden=true;
+ $('accessAssignments').inert=false;
+ $('accessAssignmentsRows').replaceChildren();
+ $('accessAssignmentsStatus').textContent='';
  $('sportStaff').hidden=true;
  $('sportStaff').inert=false;
  $('sportStaffCreate').reset();
@@ -81,6 +85,58 @@ export function openSetup(team,kind='roster'){
 
 $('csvKind').onchange=()=>updateScope();
 $('accessDirectoryClub').onchange=clearDirectory;
+async function manageAccessAssignments(args={}){
+ const version=directoryGeneration,club=$('accessDirectoryClub').value,panel=$('accessAssignments');
+ if(!club||panel.inert)return;
+ panel.hidden=false;
+ panel.inert=true;
+ const status=$('accessAssignmentsStatus');
+ status.textContent='Consultant assignacions…';
+ try{
+  const {data,error}=await db.rpc('manage_access_assignments',{p_club:club,...args});
+  if(version!==directoryGeneration)return;
+  if(error)throw error;
+  const labels={active:'Activa',suspended:'Suspesa',revoked:'Revocada',expired:'Caducada'};
+  $('accessAssignmentsRows').replaceChildren(...data.map(row=>{
+   const item=document.createElement('li');
+   item.textContent=['Compte '+row.account.slice(0,8),roleLabels[row.role]||row.role,row.team||'Tot el club',
+    row.season,labels[row.status],row.access_until?new Date(row.access_until).toLocaleString('ca'):null].filter(Boolean).join(' · ');
+   if(row.status!=='revoked'){
+    const form=document.createElement('form');
+    form.innerHTML='<label>Acció <select name="action"><option value="set_expiry">Canvia la caducitat</option>'+
+     (row.status==='suspended'?'<option value="resume">Reactiva</option>':'<option value="suspend">Suspèn</option>')+
+     '<option value="revoke">Revoca</option></select></label>'+
+     '<label>Caducitat (buida: indefinida) <input name="expiry" type="datetime-local"></label>'+
+     '<label>Motiu <input name="reason" maxlength="500" required></label><button>Desa el canvi</button>';
+    form.onsubmit=event=>{
+     event.preventDefault();
+     const fields=new FormData(form),expiry=fields.get('expiry');
+     manageAccessAssignments({p_assignment:row.id,p_action:fields.get('action'),p_reason:fields.get('reason'),
+      p_access_until:expiry?new Date(expiry).toISOString():null});
+    };
+    item.append(form);
+   }
+   if(row.history.length){
+    const history=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent='Historial';
+    history.append(summary);
+    for(const entry of row.history){
+     const note=document.createElement('p');
+     note.textContent=[new Date(entry.date).toLocaleString('ca'),entry.actor.slice(0,8),entry.reason].join(' · ');
+     history.append(note);
+    }
+    item.append(history);
+   }
+   return item;
+  }));
+  status.textContent=data.length?'Assignacions: '+data.length:'Cap assignació administrable.';
+ }catch(error){
+  if(version===directoryGeneration)status.textContent=error.message||'No s’han pogut gestionar les assignacions.';
+ }finally{
+  if(version===directoryGeneration)panel.inert=false;
+ }
+}
+$('loadAccessAssignments').onclick=()=>manageAccessAssignments();
 async function manageSportStaff(action,args={}){
  const version=directoryGeneration,club=$('accessDirectoryClub').value,panel=$('sportStaff');
  if(!club)return;
