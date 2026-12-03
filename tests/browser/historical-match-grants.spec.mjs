@@ -20,6 +20,11 @@ test('only the global administrator sees the review panel and confirms dependent
    if(name==='club_setup_access')return {data:{global_admin:platform,clubs:[club],teams:[]}};
    if(name==='workspace_roles')return {data:[platform?'platform_superadmin':'admin']};
    if(name==='historical_match_grant_directory')return {data:[row]};
+   if(name==='set_historical_match_grant_hold'){
+    await fetch('/historical-review-test',{method:'POST',body:JSON.stringify(args)});
+    row.held=args.p_hold;
+    row.hold_history=[{held:row.held,reason:args.p_reason,actor:'synthetic-user',date:'2026-12-03T19:00:00Z'}];
+   }
    if(name==='review_historical_match_grant'){
     await fetch('/historical-review-test',{method:'POST',body:JSON.stringify(args)});
     row.origin='club_assignment';
@@ -36,6 +41,15 @@ test('only the global administrator sees the review panel and confirms dependent
  await page.getByRole('button',{name:'Consulta els permisos de partit'}).click();
  await page.getByText('Origen pendent de verificar',{exact:false}).click();
  await expect(page.locator('#historicalMatchGrantRows')).toContainText('Partit dependent fictici');
+ await page.getByLabel('Motiu de la restricció o represa').fill('Restricció fictícia');
+ await page.getByRole('button',{name:'Restringeix aquest permís'}).click();
+ expect(decisions).toEqual([]);
+ await page.getByLabel('Confirmo el canvi d’accés per a aquest partit i els dependents indicats').check();
+ await page.getByRole('button',{name:'Restringeix aquest permís'}).click();
+ await page.getByText('Ús restringit',{exact:false}).click();
+ await expect(page.getByText('Restricció fictícia',{exact:false})).toBeVisible();
+ expect(decisions.shift()).toEqual({p_match:'synthetic-match',p_account:'synthetic-account',
+  p_hold:true,p_reason:'Restricció fictícia'});
  await page.getByLabel('Origen acreditat').selectOption('club_assignment');
  await page.getByLabel('Assignació de coordinació general').selectOption('assignment');
  await page.getByLabel('Referència de l’evidència').fill('Autorització fictícia documentada');
