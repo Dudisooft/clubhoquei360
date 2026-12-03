@@ -178,7 +178,7 @@ function historicalGrantRow(row){
  const item=document.createElement('li');
  const details=document.createElement('details');
  const title=document.createElement('summary');
- title.textContent=[row.match,row.club,row.role,grantOriginLabels[row.origin]].filter(Boolean).join(' · ');
+ title.textContent=[row.match,row.club,row.role,grantOriginLabels[row.origin],row.held?'Ús restringit':null].filter(Boolean).join(' · ');
  const context=document.createElement('p');
  context.textContent='Compte '+row.account+' · Partit '+row.match_id;
  details.append(title,context);
@@ -194,6 +194,29 @@ function historicalGrantRow(row){
   ?'Partits amb permisos dependents: '+row.dependents.map(match=>match.title+' ('+match.id+')').join(', ')
   :'Cap partit amb permisos dependents.';
  details.append(dependents);
+ if(row.hold_history?.length){
+  const history=document.createElement('ul');
+  for(const entry of row.hold_history){
+   const note=document.createElement('li');
+   note.textContent=[entry.held?'Restricció':'Represa',new Date(entry.date).toLocaleString('ca'),
+    entry.actor,entry.reason].join(' · ');
+   history.append(note);
+  }
+  details.append(history);
+ }
+ if(row.held||row.origin==='unverified'){
+  const form=document.createElement('form');
+  form.innerHTML='<label>Motiu de la restricció o represa <input name="reason" maxlength="500" required></label>'+
+   '<label><input name="impact" type="checkbox" required> Confirmo el canvi d’accés per a aquest partit i els dependents indicats</label>'+
+   '<button type="submit"></button>';
+  form.querySelector('button').textContent=row.held?'Retira la restricció':'Restringeix aquest permís';
+  form.onsubmit=event=>{
+   event.preventDefault();
+   loadHistoricalGrants({p_match:row.match_id,p_account:row.account,p_hold:!row.held,p_reason:form.elements.reason.value},
+    'set_historical_match_grant_hold');
+  };
+  details.append(form);
+ }
  if(row.origin==='unverified'){
   const form=document.createElement('form');
   form.innerHTML='<label>Origen acreditat <select name="origin" required><option value="">Tria l’origen</option>'+
@@ -227,7 +250,7 @@ function historicalGrantRow(row){
  return item;
 }
 
-async function loadHistoricalGrants(review){
+async function loadHistoricalGrants(review,operation='review_historical_match_grant'){
  const panel=$('historicalMatchGrants'),status=$('historicalMatchGrantsStatus');
  const version=directoryGeneration;
  if(!globalAdmin||panel.inert)return;
@@ -235,7 +258,7 @@ async function loadHistoricalGrants(review){
  status.textContent=review?'Registrant la revisió…':'Consultant permisos…';
  try{
   if(review){
-   const {error}=await db.rpc('review_historical_match_grant',review);
+   const {error}=await db.rpc(operation,review);
    if(error)throw error;
    if(!globalAdmin||version!==directoryGeneration)return;
   }

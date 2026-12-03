@@ -22,6 +22,20 @@ test('historical origin requires evidence and dependent impact confirmation',asy
  assert.equal(initial.origin,'unverified');
  assert.deepEqual(initial.dependents.map(row=>row.id),[ID.otherMatch]);
  assert.deepEqual(initial.assignments,[{id:membership.id,active:true}]);
+ const hold=(actor,held)=>asUser(db,actor,'select public.set_historical_match_grant_hold($1,$2,$3,$4)',
+  [ID.match,ID.delegate,held,'Motiu fictici']);
+ const write=()=>asUser(db,'delegate',`insert into public.pilot_events(id,match_id,user_id,event_type,team,payload)
+  values(gen_random_uuid(),$1,$2,'goal','home','{"kind":"gol","details":{"origin":"basic"}}')`,[ID.match,ID.delegate]);
+ await write();
+ await assert.rejects(hold('manager',true),{code:'42501'});
+ await hold('secondary',true);
+ assert.deepEqual((await asUser(db,'delegate','select match_id from public.pilot_members')).rows,[]);
+ await assert.rejects(write(),{code:'42501'});
+ const held=(await directory('secondary')).find(row=>row.match_id===ID.match&&row.account===ID.delegate);
+ assert.equal(held.held,true);
+ assert.equal(held.hold_history[0].reason,'Motiu fictici');
+ await hold('secondary',false);
+ await write();
  await assert.rejects(review('manager'),{code:'42501'});
  const independent=await review('secondary','independent',null,evidence,false,ID.principal);
  assert.equal(independent.origin,'independent');
