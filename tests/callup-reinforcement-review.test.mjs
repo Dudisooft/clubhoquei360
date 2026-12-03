@@ -18,6 +18,7 @@ test('publication follows the role stored for this session and rechecks the live
   asUser(db,'secondary','select public.save_club_callup($1,$2,$3,$4,$5)',
    [ID.match,ID.team,revision,[callupIds.starter],publish]);
  const first=crypto.randomUUID(),second=crypto.randomUUID();
+ const currentRole=async()=>(await asUser(db,'secondary','select public.read_active_callup_role($1) role',[ID.club])).rows[0].role;
  await session(first);
  assert.equal((await detail()).can_publish,false);
  await assert.rejects(save(true,0),{code:'42501'});
@@ -37,8 +38,10 @@ test('publication follows the role stored for this session and rechecks the live
   "select public.save_club_callup_with_staff($1,$2,1,$3,true,'{}'::jsonb,'{}'::uuid[])",
   [ID.match,ID.team,[callupIds.starter]]),{code:'42501'});
  await choose('general_coordinator');
+ assert.equal(await currentRole(),'general_coordinator');
  assert.equal((await detail()).can_publish,true);
  await session(second);
+ assert.equal(await currentRole(),null);
  await assert.rejects(save(true,1),{code:'42501'});
  await session(first);
  await save(true,1);

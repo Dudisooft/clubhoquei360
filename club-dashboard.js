@@ -41,7 +41,10 @@ const assignedRoles = new Map([
 ]);
 let allowedRoles=[];
 let roleScopeKey='';
-const selectedRole=()=>allowedRoles.includes($('previewRole').value)&&allowedRoles.length>1 ? $('previewRole').value : '';
+let serverRole=null;
+const selectedRole=()=>allowedRoles.includes($('previewRole').value)?$('previewRole').value:'';
+const showRoleSelection=()=>allowedRoles.length>1||
+ Boolean(isIgualadaPilot&&allowedRoles.length&&serverRole&&!allowedRoles.includes(serverRole));
 const previewRole=()=>isIgualadaPilot&&(callupPage||selectedRole()==='general_coordinator')?'':selectedRole();
 let publicationRoleBusy=false;
 const canPreviewEdit=()=>!previewRole();
@@ -664,10 +667,10 @@ function renderAccess(incoming){
   seasons:incoming.seasons?.filter(excludePilotClub),
   teams:incoming.teams?.filter(excludePilotClub)
  }:incoming;
- const savedRole=sessionStorage.getItem(previewKey);
+ const savedRole=isIgualadaPilot?serverRole:sessionStorage.getItem(previewKey);
  $('previewRole').replaceChildren(new Option(isIgualadaPilot?'Selecció automàtica':'Permisos del compte',''),
   ...allowedRoles.map(role=>new Option(assignedRoles.get(role),role)));
- $('previewRole').value=allowedRoles.length>1&&allowedRoles.includes(savedRole)?savedRole:'';
+ $('previewRole').value=allowedRoles.includes(savedRole)?savedRole:'';
  if(previewRole())weekly=false;
  configureSetup(previewRole()?null:access);
  const scoped=access?.teams.filter(team=>team.operational)||[];
@@ -689,7 +692,7 @@ function renderAccess(incoming){
  if(access?.global_admin!==true)ordinaryClub=club?.id??null;
  $('clubControl').hidden=access?.global_admin!==true||clubs.length<2;
  $('callupLink').hidden=!teams.size;
- $('rolePanel').hidden=allowedRoles.length<2;
+ $('rolePanel').hidden=!showRoleSelection();
  $('previewStatus').hidden=!previewRole();
  $('accessSetup').hidden=$('clubSetup').hidden;
  $('accessMessage').textContent=access?.global_admin
@@ -734,13 +737,17 @@ function refreshScopedRoles(){
  roleScopeKey=key;
  $('rolePanel').hidden=true;
  void (async()=>{
-  const {data,error}=await db.rpc('workspace_scoped_roles',scope);
+  const [{data,error},active]=await Promise.all([
+   db.rpc('workspace_scoped_roles',scope),db.rpc('read_active_callup_role',{p_club:scope.p_club})
+  ]);
   if(roleScopeKey!==key||key!==JSON.stringify([sessionVersion,currentRoleScope()]))return;
   const permitted=Array.isArray(data)&&!error?data.filter(role=>assignedRoles.has(role)):[];
-  if(JSON.stringify(permitted)===JSON.stringify(allowedRoles)){
-   $('rolePanel').hidden=permitted.length<2;
+  const current=active.error?null:active.data;
+  if(current===serverRole&&JSON.stringify(permitted)===JSON.stringify(allowedRoles)){
+   $('rolePanel').hidden=!showRoleSelection();
    return;
   }
+  serverRole=current;
   allowedRoles=permitted;
   renderAccess(access);
   if(detail)renderDetail();
@@ -784,7 +791,8 @@ $('previewRole').onchange=async()=>{
   if(version!==sessionVersion||$('previewRole').value!==selected||JSON.stringify(scope)!==JSON.stringify(currentRoleScope()))return;
   if(result.error){renderAccess(access);$('workspaceStatus').textContent=result.error.message;return;}
  }
- if(selected)sessionStorage.setItem(previewKey,selected);
+ if(isIgualadaPilot)serverRole=selected||null;
+ else if(selected)sessionStorage.setItem(previewKey,selected);
  else sessionStorage.removeItem(previewKey);
  if(previewRole()&&weekly)changeWeek(false);
  if($('publication').open)$('publication').close('cancel');
@@ -833,6 +841,7 @@ document.addEventListener('club-setup-updated',async event=>{
 document.addEventListener('club-auth-changed',async event=>{
  const version=++sessionVersion;
  ordinaryClub=null;
+ serverRole=null;
  disposeCoordination?.();disposeCoordination=null;coordinationKey='';coordinationRoot.hidden=true;
  weekRequest++;
  const user=event.detail;
