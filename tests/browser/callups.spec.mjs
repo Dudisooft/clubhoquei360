@@ -129,6 +129,50 @@ test('setup shows the superadministrator next step and previews CSV before commi
  expect(calls[1].p_preview).toHaveLength(2);
 });
 
+test('club administrator can submit a new assignment with a reason and a team from the selected club',async({page})=>{
+ const grants=[];
+ await page.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({body:'',contentType:'text/javascript'}));
+ await page.route('**/new-assignment-test',route=>{
+  grants.push(route.request().postDataJSON());
+  return route.fulfill({body:''});
+ });
+ await page.route('**/app-client.js',route=>route.fulfill({contentType:'text/javascript',body:`
+ const club={id:'club-a',name:'Club fictici A'};
+ const teams=[{id:'team-a',club_id:club.id,team_name:'Equip A',season_name:'2026/27',roster_import:true},
+  {id:'team-b',club_id:'club-b',team_name:'Equip B',season_name:'2026/27'}];
+ const account='10000000-0000-4000-8000-000000000001';
+ const row={id:'delegate-grant',account,role:'delegate',status:'active',history:[]};
+ export const db={
+  auth:{getUser:async()=>({data:{user:{id:'fictici',email:'admin@example.test'}}})},
+  from(){const q={select(){return q;},eq(){return q;},order(){return q;},
+   then(resolve){return Promise.resolve({data:[]}).then(resolve);}};return q;},
+  async rpc(name,args){
+   if(name==='club_setup_access')return {data:{clubs:[club],teams}};
+   if(name==='workspace_roles')return {data:['admin']};
+   if(name==='manage_access_assignments')return {data:[row]};
+   if(name==='create_existing_club_access_assignment'){
+    await fetch('/new-assignment-test',{method:'POST',body:JSON.stringify(args)});
+    return {data:[row,{...row,id:'coach-grant',role:'coach',team:'Equip A'}]};
+   }
+   return {data:[]};
+  }
+ };`}));
+ await page.goto('/clubhoquei360/dashboard.html');
+ await page.locator('#setupNav').click();
+ await page.locator('#loadAccessAssignments').click();
+ const form=page.locator('#accessAssignmentCreate');
+ await form.getByLabel('Compte').selectOption({label:'Compte 10000000'});
+ await expect(form.getByLabel('Rol').locator('option[value=admin]')).toHaveCount(0);
+ await form.getByLabel('Rol').selectOption('coach');
+ await expect(form.getByLabel('Equip').locator('option[value=team-b]')).toHaveCount(0);
+ await form.getByLabel('Equip').selectOption('team-a');
+ await form.getByLabel('Motiu').fill('Cobertura fictícia');
+ await form.getByRole('button',{name:'Crea l’assignació'}).click();
+ await expect(page.locator('#accessAssignmentsStatus')).toHaveText('Assignacions: 2');
+ expect(grants).toEqual([{p_club:'club-a',p_account:'10000000-0000-4000-8000-000000000001',
+  p_role:'coach',p_team:'team-a',p_reason:'Cobertura fictícia',p_access_until:null}]);
+});
+
 test('an assigned team is selectable even with an empty fixture list',async({page})=>{
  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:'',contentType:'text/javascript'}));
  await page.route('**/app-client.js',r=>r.fulfill({contentType:'text/javascript',body:`

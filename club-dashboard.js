@@ -770,7 +770,8 @@ $('previewRole').onchange=async()=>{
  }
 };
 
-$('setupNav').onclick=$('accessSetup').onclick=()=>{
+$('setupNav').onclick=$('accessSetup').onclick=event=>{
+ event.preventDefault();
  $('clubSetup').open=true;
  $('clubSetup').scrollIntoView();
 };
