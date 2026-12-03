@@ -3,6 +3,50 @@ import assert from 'node:assert/strict';
 import {createDatabase,ID,asOwner,asUser} from './helpers/stats-db.mjs';
 import {seedCallups,callupIds} from './helpers/callup-db.mjs';
 
+test('publication follows the role stored for this session and rechecks the live assignment',async t=>{
+ const db=await createDatabase();t.after(()=>db.close());
+ await seedCallups(db);
+ await asOwner(db,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'section_coordinator')",
+  [ID.secondary,ID.club,ID.team]);
+ const session=async id=>asUser(db,'secondary',"select set_config('request.jwt.claims',$1,false)",
+  [JSON.stringify({session_id:id})]);
+ const choose=(role,actor='secondary')=>asUser(db,actor,'select public.set_callup_publication_role($1,$2,$3)',
+  [ID.club,ID.team,role]);
+ const detail=async()=>(await asUser(db,'secondary','select public.read_callup_workflow($1,$2) data',
+  [ID.match,ID.team])).rows[0].data;
+ const save=(publish,revision)=>
+  asUser(db,'secondary','select public.save_club_callup($1,$2,$3,$4,$5)',
+   [ID.match,ID.team,revision,[callupIds.starter],publish]);
+ const first=crypto.randomUUID(),second=crypto.randomUUID();
+ await session(first);
+ assert.equal((await detail()).can_publish,false);
+ await assert.rejects(save(true,0),{code:'42501'});
+ await assert.rejects(choose('general_coordinator','delegate'),{code:'42501'});
+ await choose('section_coordinator');
+ assert.equal((await detail()).can_edit,true);
+ await save(false,0);
+ await assert.rejects(save(true,1),{code:'42501'});
+ await assert.rejects(asUser(db,'secondary',
+  "select public.save_club_callup_with_staff($1,$2,1,$3,true,'{}'::jsonb,'{}'::uuid[])",
+  [ID.match,ID.team,[callupIds.starter]]),{code:'42501'});
+ await choose('general_coordinator');
+ assert.equal((await detail()).can_publish,true);
+ await session(second);
+ await assert.rejects(save(true,1),{code:'42501'});
+ await session(first);
+ await save(true,1);
+ const published=(await asUser(db,'delegate','select public.read_callup_workflow($1,$2) data',
+  [ID.match,ID.team])).rows[0].data;
+ assert.equal(published.callup.revision,2);
+ const {rows:[membership]}=await asOwner(db,
+  "select id from club_memberships where user_id=$1 and role='general_coordinator'",[ID.secondary]);
+ await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
+  [ID.club,membership.id,'revoke','Baixa fictícia']);
+ assert.equal((await detail()).can_publish,false);
+ await assert.rejects(save(true,2),{code:'42501'});
+ assert.equal((await detail()).can_edit,true);
+});
+
 test('eligible reinforcement moves from coach to review, publication and delegate receipt',async t=>{
  const db=await createDatabase();t.after(()=>db.close());
  await seedCallups(db);

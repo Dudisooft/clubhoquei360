@@ -40,7 +40,9 @@ const assignedRoles = new Map([
 ]);
 let allowedRoles=[];
 let roleScopeKey='';
-const previewRole=()=>allowedRoles.includes($('previewRole').value)&&allowedRoles.length>1 ? $('previewRole').value : '';
+const selectedRole=()=>allowedRoles.includes($('previewRole').value)&&allowedRoles.length>1 ? $('previewRole').value : '';
+const previewRole=()=>isIgualadaPilot&&selectedRole()==='general_coordinator'?'':selectedRole();
+let publicationRoleBusy=false;
 const canPreviewEdit=()=>!previewRole();
 const previewKey='ch360-role-preview';
 const initialWeek=params.get('setmana');
@@ -596,7 +598,8 @@ async function loadDetail(fixtureId,teamId,version){
  renderDetail();
 }
 async function save(publish){
- if(working||previewRole()||!detail?.can_edit||typeof detail.can_publish!=='boolean'||publish&&!detail.can_publish)return;
+ if(working||previewRole()||!detail?.can_edit||typeof detail.can_publish!=='boolean'||
+  publish&&(publicationRoleBusy||!detail.can_publish))return;
  working=true;
  const version=sessionVersion, request=detailRequest;
  const f=detail.fixture;
@@ -654,7 +657,7 @@ function renderAccess(incoming){
   teams:incoming.teams?.filter(excludePilotClub)
  }:incoming;
  const savedRole=sessionStorage.getItem(previewKey);
- $('previewRole').replaceChildren(new Option('Permisos del compte',''),
+ $('previewRole').replaceChildren(new Option(isIgualadaPilot?'Selecció automàtica':'Permisos del compte',''),
   ...allowedRoles.map(role=>new Option(assignedRoles.get(role),role)));
  $('previewRole').value=allowedRoles.length>1&&allowedRoles.includes(savedRole)?savedRole:'';
  if(previewRole())weekly=false;
@@ -750,20 +753,35 @@ $('clubPicker').onchange=()=>{
  location.href=url;
 };
 $('previewRole').onchange=async()=>{
- const selected=previewRole(), version=sessionVersion;
- if(selected){
+ const selected=selectedRole(), version=sessionVersion;
+ if(isIgualadaPilot||selected){
   const scope=currentRoleScope();
-  const result=isIgualadaPilot
-   ?await db.rpc('workspace_scoped_roles',{...scope,p_selected:selected})
-   :await db.rpc('workspace_roles',{p_selected:selected});
+  publicationRoleBusy=true;
+  $('previewRole').disabled=true;
+  if($('publication').open)$('publication').close('cancel');
+  let result;
+  try{
+   result=isIgualadaPilot
+    ?await db.rpc('set_callup_publication_role',{...scope,p_role:selected||null})
+    :await db.rpc('workspace_roles',{p_selected:selected});
+  }catch(error){result={error};}
+  finally{
+   publicationRoleBusy=false;
+   $('previewRole').disabled=false;
+  }
   if(version!==sessionVersion||$('previewRole').value!==selected||JSON.stringify(scope)!==JSON.stringify(currentRoleScope()))return;
-  if(result.error){$('previewRole').value='';sessionStorage.removeItem(previewKey);renderAccess(access);return;}
+  if(result.error){renderAccess(access);$('workspaceStatus').textContent=result.error.message;return;}
  }
- if(previewRole())sessionStorage.setItem(previewKey,previewRole());
+ if(selected)sessionStorage.setItem(previewKey,selected);
  else sessionStorage.removeItem(previewKey);
  if(previewRole()&&weekly)changeWeek(false);
  if($('publication').open)$('publication').close('cancel');
  renderAccess(access);
+ if(isIgualadaPilot&&detail){
+  try{await loadDetail(detail.fixture.fixture_id,detail.fixture.team_id,version);}
+  catch(error){if(version===sessionVersion)$('workspaceStatus').textContent=error.message;}
+  return;
+ }
  if(detail){
   selection=new Set(((detail.amendment||detail.callup)?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
   renderDetail();
