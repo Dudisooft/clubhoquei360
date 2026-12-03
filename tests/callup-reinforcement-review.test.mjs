@@ -6,7 +6,7 @@ import {seedCallups,callupIds} from './helpers/callup-db.mjs';
 test('publication follows the role stored for this session and rechecks the live assignment',async t=>{
  const db=await createDatabase();t.after(()=>db.close());
  await seedCallups(db);
- await asOwner(db,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'section_coordinator')",
+ await asOwner(db,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'section_coordinator'),($1,$2,$3,'coach')",
   [ID.secondary,ID.club,ID.team]);
  const session=async id=>asUser(db,'secondary',"select set_config('request.jwt.claims',$1,false)",
   [JSON.stringify({session_id:id})]);
@@ -22,8 +22,15 @@ test('publication follows the role stored for this session and rechecks the live
  assert.equal((await detail()).can_publish,false);
  await assert.rejects(save(true,0),{code:'42501'});
  await assert.rejects(choose('general_coordinator','delegate'),{code:'42501'});
+ await choose('coach');
+ assert.equal((await detail()).can_edit,false);
+ await assert.rejects(save(false,0),{code:'42501'});
+ const request=()=>asUser(db,'secondary','select public.request_callup_reinforcement($1,$2,$3,$4)',
+  [ID.match,ID.team,callupIds.reinforcement,'Petició fictícia']);
+ await request();
  await choose('section_coordinator');
  assert.equal((await detail()).can_edit,true);
+ await assert.rejects(request(),{code:'42501'});
  await save(false,0);
  await assert.rejects(save(true,1),{code:'42501'});
  await assert.rejects(asUser(db,'secondary',
@@ -42,8 +49,9 @@ test('publication follows the role stored for this session and rechecks the live
   "select id from club_memberships where user_id=$1 and role='general_coordinator'",[ID.secondary]);
  await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
   [ID.club,membership.id,'revoke','Baixa fictícia']);
- assert.equal((await detail()).can_publish,false);
+ await assert.rejects(detail(),{code:'42501'});
  await assert.rejects(save(true,2),{code:'42501'});
+ await choose('section_coordinator');
  assert.equal((await detail()).can_edit,true);
 });
 

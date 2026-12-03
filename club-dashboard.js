@@ -41,7 +41,7 @@ const assignedRoles = new Map([
 let allowedRoles=[];
 let roleScopeKey='';
 const selectedRole=()=>allowedRoles.includes($('previewRole').value)&&allowedRoles.length>1 ? $('previewRole').value : '';
-const previewRole=()=>isIgualadaPilot&&selectedRole()==='general_coordinator'?'':selectedRole();
+const previewRole=()=>isIgualadaPilot&&(callupPage||selectedRole()==='general_coordinator')?'':selectedRole();
 let publicationRoleBusy=false;
 const canPreviewEdit=()=>!previewRole();
 const previewKey='ch360-role-preview';
@@ -777,9 +777,26 @@ $('previewRole').onchange=async()=>{
  if(previewRole()&&weekly)changeWeek(false);
  if($('publication').open)$('publication').close('cancel');
  renderAccess(access);
+ if(isIgualadaPilot&&callupPage){
+  try{
+   const [list,setup]=await Promise.all([rpc('read_club_callups',{}),rpc('club_setup_access',{})]);
+   if(version!==sessionVersion||selectedRole()!==selected)return;
+   fixtures=list.filter(excludePilotClub);
+   renderAccess(setup);
+  }catch(error){
+   if(version===sessionVersion)$('workspaceStatus').textContent=error.message;
+  }
+ }
  if(isIgualadaPilot&&detail){
   try{await loadDetail(detail.fixture.fixture_id,detail.fixture.team_id,version);}
-  catch(error){if(version===sessionVersion)$('workspaceStatus').textContent=error.message;}
+  catch(error){
+   if(version===sessionVersion){
+    detail=null;
+    $('detail').hidden=true;
+    $('detail').replaceChildren();
+    $('workspaceStatus').textContent=error.message;
+   }
+  }
   return;
  }
  if(detail){
