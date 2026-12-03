@@ -125,6 +125,12 @@
     <section id="detail" hidden></section>
     <details id="clubSetup" class="panel" hidden>
      <summary>Configuració del club i importació CSV</summary>
+     <section id="historicalMatchGrants" hidden aria-labelledby="historicalMatchGrantsTitle">
+      <h2 id="historicalMatchGrantsTitle">Permisos històrics de partit</h2>
+      <button id="loadHistoricalMatchGrants" type="button">Consulta els permisos de partit</button>
+      <p id="historicalMatchGrantsStatus" role="status"></p>
+      <ul id="historicalMatchGrantRows"></ul>
+     </section>
      <section id="clubAccessDirectory" hidden aria-label="Afiliacions del club">
       <label>Club <select id="accessDirectoryClub"></select></label>
       <button type="button" id="loadAccessDirectory">Consulta les afiliacions</button>

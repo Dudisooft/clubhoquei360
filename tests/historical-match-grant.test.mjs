@@ -16,6 +16,12 @@ test('historical origin requires evidence and dependent impact confirmation',asy
   (await asUser(db,actor,'select public.review_historical_match_grant($1,$2,$3,$4,$5,$6) data',
    [ID.match,account,decision,assignment,evidence,confirm])).rows[0].data;
  const evidence='Registre d’autorització fictici';
+ const directory=async actor=>(await asUser(db,actor,'select public.historical_match_grant_directory() data')).rows[0].data;
+ await assert.rejects(directory('manager'),{code:'42501'});
+ const initial=(await directory('secondary')).find(row=>row.match_id===ID.match&&row.account===ID.delegate);
+ assert.equal(initial.origin,'unverified');
+ assert.deepEqual(initial.dependents.map(row=>row.id),[ID.otherMatch]);
+ assert.deepEqual(initial.assignments,[{id:membership.id,active:true}]);
  await assert.rejects(review('manager'),{code:'42501'});
  const independent=await review('secondary','independent',null,evidence,false,ID.principal);
  assert.equal(independent.origin,'independent');
@@ -29,6 +35,7 @@ test('historical origin requires evidence and dependent impact confirmation',asy
  assert.equal(classify.origin,'club_assignment');
  assert.equal(classify.review.evidence,evidence);
  assert.equal(classify.review.reviewed_by,ID.secondary);
+ assert.equal((await directory('secondary')).find(row=>row.match_id===ID.match&&row.account===ID.delegate).review.evidence,evidence);
  await assert.rejects(review('secondary','independent',null,evidence),{code:'22023'});
  const visible=async()=>(await asUser(db,'delegate','select match_id from pilot_members')).rows.map(row=>row.match_id);
  assert.deepEqual(await visible(),[ID.match]);

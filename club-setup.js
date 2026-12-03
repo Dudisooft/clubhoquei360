@@ -13,6 +13,9 @@ const roleLabels={admin:'Administració',general_coordinator:'Coordinació gener
 
 function clearDirectory(){
  directoryGeneration++;
+ $('historicalMatchGrants').inert=false;
+ $('historicalMatchGrantsStatus').textContent='';
+ $('historicalMatchGrantRows').replaceChildren();
  $('accessAssignments').hidden=true;
  $('accessAssignments').inert=false;
  $('accessAssignmentCreate').reset();
@@ -59,6 +62,7 @@ export function configureSetup(access){
  invitationTeams=access?.teams||[];
  globalAdmin=Boolean(access?.global_admin);
  clearDirectory();
+ $('historicalMatchGrants').hidden=!globalAdmin;
  $('loadInvitationDrafts').hidden=!clubs.length||!['localhost','127.0.0.1'].includes(location.hostname);
  $('clubAccessDirectory').hidden=!clubs.length;
  $('accessDirectoryClub').replaceChildren(...clubs.map(club=>new Option(club.name,club.id)));
@@ -166,6 +170,87 @@ async function manageAccessAssignments(args={},operation='manage_access_assignme
  }
 }
 $('loadAccessAssignments').onclick=()=>manageAccessAssignments();
+
+const grantOriginLabels={unverified:'Origen pendent de verificar',independent:'Permís independent acreditat',
+ club_assignment:'Assignació de club',reference_match:'Partit de referència',platform:'Administració global'};
+
+function historicalGrantRow(row){
+ const item=document.createElement('li');
+ const details=document.createElement('details');
+ const title=document.createElement('summary');
+ title.textContent=[row.match,row.club,row.role,grantOriginLabels[row.origin]].filter(Boolean).join(' · ');
+ const context=document.createElement('p');
+ context.textContent='Compte '+row.account+' · Partit '+row.match_id;
+ details.append(title,context);
+ if(row.review||row.source_match_id||row.source_membership_id){
+  const source=document.createElement('p');
+  source.textContent=row.review
+   ?[row.review.evidence,row.review.reviewed_by,new Date(row.review.reviewed_at).toLocaleString('ca')].join(' · ')
+   :row.source_match_id||row.source_membership_id;
+  details.append(source);
+ }
+ const dependents=document.createElement('p');
+ dependents.textContent=row.dependents.length
+  ?'Partits amb permisos dependents: '+row.dependents.map(match=>match.title+' ('+match.id+')').join(', ')
+  :'Cap partit amb permisos dependents.';
+ details.append(dependents);
+ if(row.origin==='unverified'){
+  const form=document.createElement('form');
+  form.innerHTML='<label>Origen acreditat <select name="origin" required><option value="">Tria l’origen</option>'+
+   '<option value="independent">Permís independent</option><option value="club_assignment">Assignació de club</option>'+
+   '</select></label><label>Assignació de coordinació general <select name="membership" required></select></label>'+
+   '<label>Referència de l’evidència <input name="evidence" required maxlength="500"></label>'+
+   '<label><input name="impact" type="checkbox"> Confirmo que es retiraran els permisos dependents indicats</label>'+
+   '<button type="submit">Registra la revisió</button>';
+  const {origin,membership,evidence,impact}=form.elements;
+  origin.options[2].disabled=!row.assignments.length;
+  membership.replaceChildren(new Option('Tria l’assignació',''),...row.assignments.map(a=>
+   new Option(a.id+' · '+(a.active?'Activa':'Inactiva'),a.id)));
+  origin.onchange=()=>{
+   const derived=origin.value==='club_assignment';
+   membership.disabled=!derived;
+   membership.closest('label').hidden=!derived;
+   impact.required=derived&&row.dependents.length>0;
+   impact.closest('label').hidden=!impact.required;
+   impact.checked=false;
+  };
+  origin.onchange();
+  form.onsubmit=event=>{
+   event.preventDefault();
+   loadHistoricalGrants({p_match:row.match_id,p_account:row.account,p_decision:origin.value,
+    p_membership:membership.disabled?null:membership.value,p_evidence:evidence.value,
+    p_confirm_dependents:impact.checked});
+  };
+  details.append(form);
+ }
+ item.append(details);
+ return item;
+}
+
+async function loadHistoricalGrants(review){
+ const panel=$('historicalMatchGrants'),status=$('historicalMatchGrantsStatus');
+ const version=directoryGeneration;
+ if(!globalAdmin||panel.inert)return;
+ panel.inert=true;
+ status.textContent=review?'Registrant la revisió…':'Consultant permisos…';
+ try{
+  if(review){
+   const {error}=await db.rpc('review_historical_match_grant',review);
+   if(error)throw error;
+   if(!globalAdmin||version!==directoryGeneration)return;
+  }
+  const {data,error}=await db.rpc('historical_match_grant_directory',{});
+  if(!globalAdmin||version!==directoryGeneration)return;
+  if(error)throw error;
+  $('historicalMatchGrantRows').replaceChildren(...data.map(historicalGrantRow));
+  status.textContent=(review?'Revisió registrada. ':'')+(data.length?'Permisos: '+data.length:'Cap permís de partit.');
+ }catch(error){
+  if(globalAdmin&&version===directoryGeneration)status.textContent=error.message||'No s’han pogut consultar els permisos.';
+ }finally{
+  if(globalAdmin&&version===directoryGeneration)panel.inert=false;
+ }
+}
+$('loadHistoricalMatchGrants').onclick=()=>loadHistoricalGrants();
 async function manageSportStaff(action,args={}){
  const version=directoryGeneration,club=$('accessDirectoryClub').value,panel=$('sportStaff');
  if(!club)return;
