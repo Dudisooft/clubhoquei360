@@ -32,6 +32,7 @@ const description=p=>[p.dorsal==null?'Sense dorsal':'#'+p.dorsal,p.full_name,p.p
 let detailRequest=0;
 let fixtures=[],detail=null,selection=new Set(),sessionVersion=0,working=false,acknowledged=[];
 let access=null;
+let ordinaryClub=null;
 let teams=new Map();
 const assignedRoles = new Map([
  ['platform_superadmin','Superadministració global'], ['general_coordinator','Coordinació general'],
@@ -170,7 +171,7 @@ function showGuide(){
  const enabled=$('toggleGuide').getAttribute('aria-pressed')==='true';
  $('guide').hidden=!enabled;
  if(!enabled)return;
- $('guide').textContent=$('teamControl').hidden?'Tria un club amb equips disponibles o revisa’n la configuració.'
+ $('guide').textContent=!$('teamPicker').options.length?'Tria un club amb equips disponibles o revisa’n la configuració.'
   :!detail?(weekly?'Tria una setmana i obre la convocatòria del partit.':'Tria un equip a la capçalera i obre la convocatòria del partit.')
   :!detail.can_edit?(detail.can_request_reinforcement?'Consulta la plantilla i justifica els reforços que necessites.':'Consulta els convocats i confirma la recepció.')
   :!selection.size?'Pas 2. Marca els jugadors de la plantilla i els reforços que vols convocar.'
@@ -640,9 +641,16 @@ function renderTeamPicker(preferred){
   const category=t.category&&!t.team_name.toLocaleLowerCase('ca').includes(t.category.toLocaleLowerCase('ca'))?t.category:'';
   return new Option([$('clubControl').hidden?t.club_name:'',t.team_name,category,t.season_name].filter(Boolean).join(' · '),t.id);
  }));
- if(visible.some(t=>t.id===preferred))$('teamPicker').value=preferred;
+ const role=selectedRole();
+ const teamStaffOnly=role?['coach','delegate'].includes(role):
+  allowedRoles.length>0&&allowedRoles.every(value=>['coach','delegate'].includes(value));
+ const single=visible.length===1&&access?.global_admin!==true&&teamStaffOnly;
+ if(single)$('teamPicker').value=visible[0].id;
+ else if(visible.some(t=>t.id===preferred))$('teamPicker').value=preferred;
  else if(preferred!==''&&visible.length===1)$('teamPicker').value=visible[0].id;
- $('teamControl').hidden=!visible.length;
+ $('teamControl').hidden=!visible.length||single;
+ $('singleWorkspaceTeam').hidden=!single;
+ $('singleWorkspaceTeam').textContent=single?visible[0].team_name:'';
  $('accessPanel').hidden=!!visible.length;
  $('overview').hidden=!visible.length||!!detail;
  renderWorkspaceCalendar();
@@ -673,12 +681,13 @@ function renderAccess(incoming){
  const previous=$('teamPicker').options.length?$('teamPicker').value:params.get('equip');
  const clubs=[...new Map([...catalogueClubs.map(c=>[c.id,c]),...(access?.clubs||[]).map(c=>[c.id,c]),
   ...[...teams.values()].filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])]).values()];
- const requested=$('clubPicker').value||params.get('club');
+ const requested=access?.global_admin===true?$('clubPicker').value||params.get('club'):ordinaryClub;
  const club=clubs.find(c=>c.id===requested)||
   (isIgualadaPilot&&clubs.find(c=>isIgualadaName(c.name)))||clubs[0];
  $('clubPicker').replaceChildren(...clubs.map(c=>new Option(c.name,c.id)));
  if(club)$('clubPicker').value=club.id;
- $('clubControl').hidden=clubs.length<2;
+ if(access?.global_admin!==true)ordinaryClub=club?.id??null;
+ $('clubControl').hidden=access?.global_admin!==true||clubs.length<2;
  $('callupLink').hidden=!teams.size;
  $('rolePanel').hidden=allowedRoles.length<2;
  $('previewStatus').hidden=!previewRole();
@@ -713,7 +722,9 @@ function updateWorkspaceContext(){
 }
 
 function currentRoleScope(){
- return {p_club:$('clubPicker').value,p_team:$('teamPicker').value||null};
+ // The choice is club-wide for this Auth session. Operations still check the
+ // selected role against the concrete team and season on the server.
+ return {p_club:$('clubPicker').value,p_team:null};
 }
 
 function refreshScopedRoles(){
@@ -737,6 +748,7 @@ function refreshScopedRoles(){
 }
 
 $('clubPicker').onchange=()=>{
+ if(access?.global_admin!==true){renderAccess(access);return;}
  const url=new URL(location.href);
  detailRequest++;weekRequest++;
  detail=null;
@@ -820,6 +832,7 @@ document.addEventListener('club-setup-updated',async event=>{
 
 document.addEventListener('club-auth-changed',async event=>{
  const version=++sessionVersion;
+ ordinaryClub=null;
  disposeCoordination?.();disposeCoordination=null;coordinationKey='';coordinationRoot.hidden=true;
  weekRequest++;
  const user=event.detail;
@@ -843,6 +856,8 @@ document.addEventListener('club-auth-changed',async event=>{
  configureSetup(null);
  if($('publication').open)$('publication').close('cancel');
  $('teamControl').hidden=true;
+ $('singleWorkspaceTeam').hidden=true;
+ $('singleWorkspaceTeam').textContent='';
  $('workspace').hidden=!user;
  $('detail').hidden=true;
  $('detail').replaceChildren();

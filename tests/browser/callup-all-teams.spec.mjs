@@ -82,9 +82,11 @@ for(const width of [390,820,1280])test('all-team coordinator prepares own roster
 
 test('restricted coach sees only assigned team even when weekly response contains other teams',async({page})=>{
  await mock(page,{coach:true});
- await page.goto('/clubhoquei360/dashboard.html?vista=convocatories&setmana=2030-01-14');
+ await page.goto('/clubhoquei360/dashboard.html?vista=convocatories&setmana=2030-01-14&club=other-club');
  await expect(page.locator('#teamPicker option')).toHaveCount(2);
- await page.locator('#teamPicker').selectOption('');
+ await expect(page.locator('#teamPicker')).toBeHidden();
+ await expect(page.locator('#singleWorkspaceTeam')).toBeVisible();
+ await expect(page.locator('#clubControl')).toBeHidden();
  await expect(page.locator('#fixtures article')).toHaveCount(1);
  await expect(page.locator('#fixtures')).not.toContainText('Infantil D');
  await page.getByRole('link',{name:'Consultar convocatòria'}).click();
