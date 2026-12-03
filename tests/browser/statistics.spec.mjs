@@ -96,3 +96,42 @@ test('consulting a saved interrupted clock never writes its possession until exp
  const before=await snapshot(request);await page.goto('/clubhoquei360/avancat.html?match='+ID.match+'&view=stats');await expect(page.locator('#statsContent')).toBeVisible();await expect(page.locator('#statsRecoverSegment')).toBeVisible();await expect(page.locator('#statsPlay')).toBeDisabled();expect((await snapshot(request)).events).toEqual(before.events);
  await page.reload();await expect(page.locator('#statsRecoverSegment')).toBeVisible();expect((await snapshot(request)).events).toEqual(before.events);await page.locator('#statsRecoverSegment').click();await expect.poll(async()=>((await snapshot(request)).events.filter(e=>e.id===eventId).length)).toBe(1);await page.reload();await expect(page.locator('#statsRecoverSegment')).toBeHidden();expect((await snapshot(request)).events.filter(e=>e.id===eventId)).toHaveLength(1);
 });
+
+test('recorded video analysis resumes on a fresh device with team and player reports intact',async({browser,page,context,request})=>{
+ const before=await snapshot(request);
+ await setup(context);
+ await open(page);
+ await expect(page.locator('#statsMode')).toHaveValue('video');
+ await page.locator('#statsTime').fill('03:20');
+ await page.locator('#statsAdjust').click();
+ await page.locator('[data-stats-action=pass_complete]').click();
+ await expect(page.locator('#statsSync')).toHaveText('Accions confirmades al servidor');
+ await page.locator('#statsScope').selectOption('player');
+ await page.locator('#statsCategory').selectOption('recovery');
+ await page.locator('[data-stats-player="'+ID.player+'"]').click();
+ await page.locator('[data-stats-action=recovery]').click();
+ await expect.poll(async()=>(await snapshot(request)).events.length).toBe(2);
+ await page.locator('#statsSave').click();
+ await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.ms).toBe(200000);
+ await page.close();
+
+ const fresh=await browser.newContext();
+ try{
+  await setup(fresh);
+  const resumed=await fresh.newPage();
+  await open(resumed);
+  await expect(resumed.locator('#statsMode')).toHaveValue('video');
+  await expect(resumed.locator('#statsClock')).toHaveText('03:20');
+  await expect(resumed.locator('#statsPlay')).toContainText('Inicia');
+  await resumed.locator('[data-stats-view=report]').click();
+  await expect(resumed.locator('#statsTeamReport tr').filter({hasText:'Passades totals'})).toContainText('1');
+  await expect(resumed.locator('#statsPlayerReport')).toContainText('Jugadora fictícia 3');
+  const after=await snapshot(request);
+  expect(after.events).toEqual(expect.arrayContaining([
+   expect.objectContaining({origin:'video',player_id:null,action:'pass_complete'}),
+   expect.objectContaining({origin:'video',player_id:ID.player,action:'recovery'})
+  ]));
+  expect(after.official).toEqual(before.official);
+  expect(after.clock).toEqual(before.clock);
+ }finally{await fresh.close();}
+});

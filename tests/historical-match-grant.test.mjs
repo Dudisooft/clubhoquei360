@@ -11,11 +11,15 @@ test('historical origin requires evidence and dependent impact confirmation',asy
   values($1,$2,'general_coordinator') returning id`,[ID.delegate,ID.club]);
  await asOwner(db,`insert into pilot_members(match_id,user_id,role,source_match_id)
   values($1,$2,'operator',$3)`,[ID.otherMatch,ID.delegate,ID.match]);
+ await asOwner(db,"insert into pilot_members(match_id,user_id,role) values($1,$2,'viewer')",[ID.match,ID.principal]);
  const review=async(actor,decision=null,assignment=null,evidence=null,confirm=false,account=ID.delegate)=>
   (await asUser(db,actor,'select public.review_historical_match_grant($1,$2,$3,$4,$5,$6) data',
    [ID.match,account,decision,assignment,evidence,confirm])).rows[0].data;
  const evidence='Registre d’autorització fictici';
  await assert.rejects(review('manager'),{code:'42501'});
+ const independent=await review('secondary','independent',null,evidence,false,ID.principal);
+ assert.equal(independent.origin,'independent');
+ assert.equal(independent.review.membership_id,null);
  assert.equal((await review('secondary')).origin,'unverified');
  assert.equal((await review('secondary')).dependent_count,1);
  await assert.rejects(review('secondary','club_assignment',membership.id,'  ',true),{code:'22023'});
@@ -31,4 +35,6 @@ test('historical origin requires evidence and dependent impact confirmation',asy
  await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
   [ID.club,membership.id,'revoke','Baixa fictícia']);
  assert.deepEqual(await visible(),[]);
+ const {rows}=await asUser(db,'principal','select role from pilot_members where match_id=$1',[ID.match]);
+ assert.deepEqual(rows,[{role:'viewer'}]);
 });
