@@ -7,13 +7,16 @@ const statuses={new:'Nova',repeated:'Repetida al fitxer',existing:'Ja existeix',
 let scopes={},prepared=null,generation=0;
 let directoryGeneration=0;
 let invitationTeams=[];
+let globalAdmin=false;
 const roleLabels={admin:'Administració',general_coordinator:'Coordinació general',
- section_coordinator:'Coordinació de secció',coach:'Entrenador/a',delegate:'Delegat/da'};
+ section_coordinator:'Coordinació de secció',coach:'Entrenador/a',delegate:'Delegat/da',registrar:'Registre de partits'};
 
 function clearDirectory(){
  directoryGeneration++;
  $('accessAssignments').hidden=true;
  $('accessAssignments').inert=false;
+ $('accessAssignmentCreate').reset();
+ $('accessAssignmentCreate').hidden=true;
  $('accessAssignmentsRows').replaceChildren();
  $('accessAssignmentsStatus').textContent='';
  $('sportStaff').hidden=true;
@@ -54,6 +57,7 @@ function updateScope(preferred){
 export function configureSetup(access){
  const clubs=access?.clubs||[];
  invitationTeams=access?.teams||[];
+ globalAdmin=Boolean(access?.global_admin);
  clearDirectory();
  $('loadInvitationDrafts').hidden=!clubs.length||!['localhost','127.0.0.1'].includes(location.hostname);
  $('clubAccessDirectory').hidden=!clubs.length;
@@ -85,7 +89,22 @@ export function openSetup(team,kind='roster'){
 
 $('csvKind').onchange=()=>updateScope();
 $('accessDirectoryClub').onchange=clearDirectory;
-async function manageAccessAssignments(args={}){
+const assignmentForm=$('accessAssignmentCreate');
+const assignmentFields=assignmentForm.elements;
+function updateAssignmentTeam(){
+ const needsTeam=!['admin','general_coordinator'].includes(assignmentFields.role.value);
+ assignmentFields.team.disabled=!needsTeam;
+ assignmentFields.team.closest('label').hidden=!needsTeam;
+}
+assignmentFields.role.onchange=updateAssignmentTeam;
+assignmentForm.onsubmit=event=>{
+ event.preventDefault();
+ const {account,role,team,reason,expiry}=assignmentFields;
+ manageAccessAssignments({p_account:account.value,p_role:role.value,p_team:team.disabled?null:team.value,
+  p_reason:reason.value,p_access_until:expiry.value?new Date(expiry.value).toISOString():null},
+ 'create_existing_club_access_assignment');
+};
+async function manageAccessAssignments(args={},operation='manage_access_assignments'){
  const version=directoryGeneration,club=$('accessDirectoryClub').value,panel=$('accessAssignments');
  if(!club||panel.inert)return;
  panel.hidden=false;
@@ -93,9 +112,19 @@ async function manageAccessAssignments(args={}){
  const status=$('accessAssignmentsStatus');
  status.textContent='Consultant assignacions…';
  try{
-  const {data,error}=await db.rpc('manage_access_assignments',{p_club:club,...args});
+  const {data,error}=await db.rpc(operation,{p_club:club,...args});
   if(version!==directoryGeneration)return;
   if(error)throw error;
+  const accounts=[...new Set(data.filter(row=>row.status==='active').map(row=>row.account))];
+  if(operation==='create_existing_club_access_assignment')assignmentForm.reset();
+  assignmentFields.account.replaceChildren(new Option('Selecciona un compte',''),
+   ...accounts.map(account=>new Option('Compte '+account.slice(0,8),account)));
+  assignmentFields.role.replaceChildren(...Object.entries(roleLabels)
+   .filter(([role])=>role!=='admin'||globalAdmin).map(([role,label])=>new Option(label,role)));
+  assignmentFields.team.replaceChildren(new Option('Selecciona un equip',''),...invitationTeams
+   .filter(team=>team.club_id===club).map(team=>new Option([team.team_name,team.season_name].join(' · '),team.id)));
+  assignmentForm.hidden=!accounts.length;
+  updateAssignmentTeam();
   const labels={active:'Activa',suspended:'Suspesa',revoked:'Revocada',expired:'Caducada'};
   $('accessAssignmentsRows').replaceChildren(...data.map(row=>{
    const item=document.createElement('li');

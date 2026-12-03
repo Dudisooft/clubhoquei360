@@ -3,6 +3,31 @@ import test from 'node:test';
 import {createDatabase,asOwner,asUser,ID} from './helpers/stats-db.mjs';
 import {seedCallups,callupIds} from './helpers/callup-db.mjs';
 
+test('club administrator adds a scoped assignment to an existing account with an audit entry',async t=>{
+ const db=await createDatabase();t.after(()=>db.close());
+ await seedCallups(db);
+ const create=(actor,account=ID.coach,role='coach',team=ID.otherTeam)=>asUser(db,actor,
+  'select public.create_existing_club_access_assignment($1,$2,$3,$4,$5) data',
+  [ID.club,account,role,team,'Cobertura fictícia']);
+ const read=()=>asUser(db,'coach','select public.read_callup_team_roster($1)',[ID.otherTeam]);
+ await assert.rejects(read(),{code:'42501'});
+ await assert.rejects(create('alien'),{code:'42501'});
+ await assert.rejects(create('manager',ID.alien),{code:'42501'});
+ await assert.rejects(create('manager',ID.coach,'admin',null),{code:'42501'});
+ await assert.rejects(create('manager',ID.manager),{code:'42501'});
+ await assert.rejects(create('manager',ID.coach,'coach',crypto.randomUUID()),{code:'42501'});
+ const {rows}=await create('manager');
+ const created=rows[0].data.find(row=>row.account===ID.coach&&row.history.some(entry=>entry.action==='create'));
+ assert.equal(created.history[0].actor,ID.manager);
+ assert.equal(created.history[0].reason,'Cobertura fictícia');
+ await read();
+ await assert.rejects(create('manager'),{code:'23505'});
+ await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
+  [ID.club,created.id,'revoke','Fi de la cobertura fictícia']);
+ await assert.rejects(read(),{code:'42501'});
+ await asUser(db,'coach','select public.read_callup_team_roster($1)',[ID.team]);
+});
+
 test('assignment states affect protected reads and writes without removing another responsibility',async t=>{
  const db=await createDatabase();t.after(()=>db.close());
  await seedCallups(db);

@@ -132,6 +132,14 @@
       <ul id="accessDirectoryRows"></ul>
       <button type="button" id="loadAccessAssignments">Gestiona assignacions d’accés</button>
       <div id="accessAssignments" hidden>
+       <form id="accessAssignmentCreate" hidden>
+        <label>Compte <select name="account" required></select></label>
+        <label>Rol <select name="role" required></select></label>
+        <label>Equip <select name="team" required></select></label>
+        <label>Caducitat (buida: indefinida) <input name="expiry" type="datetime-local"></label>
+        <label>Motiu <input name="reason" maxlength="500" required></label>
+        <button>Crea l’assignació</button>
+       </form>
        <p id="accessAssignmentsStatus" role="status"></p>
        <ul id="accessAssignmentsRows"></ul>
       </div>
