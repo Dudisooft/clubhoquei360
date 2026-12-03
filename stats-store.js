@@ -8,9 +8,16 @@ export class StatsStore {
     const out=[];for(let offset=0;;offset+=500){let query=configure(this.db.from(table).select(columns)).order(({stats_event_audit:'mutation_id',stats_matches:'match_id',stats_coverage:'match_id',stats_sessions:'match_id',federation_match_sources:'match_id',pilot_operator_state:'match_id'})[table]||'id');if(table==='stats_coverage')query=query.order('side').order('category');if(table==='stats_sessions')query=query.order('user_id');const r=await query.range(offset,offset+499);if(r.error)throw r.error;out.push(...r.data);if(r.data.length<500)return out;}
   }
   async open(match,uid){
-    this.generation++;this.match=match;this.uid=uid;this.pending=JSON.parse(this.storage.getItem(this.key())||'[]');this.events=[];this.session=null;this.access={read:false,manage:false};
+    const generation=++this.generation;
+    this.match=match;this.uid=uid;this.pending=JSON.parse(this.storage.getItem(this.key())||'[]');this.events=[];this.official=[];this.coverage=[];this.assignments=[];this.context=null;this.session=null;this.access={read:false,manage:false};
     await this.refresh();
-    if(this.access.read){const r=await this.db.from('stats_sessions').select('*').eq('match_id',match).eq('user_id',uid).maybeSingle();if(r.error)throw r.error;this.session=r.data;}
+    if(generation!==this.generation)return;
+    if(this.access.read){
+      const r=await this.db.from('stats_sessions').select('*').eq('match_id',match).eq('user_id',uid).maybeSingle();
+      if(generation!==this.generation)return;
+      if(r.error)throw r.error;
+      if(this.access.read)this.session=r.data;
+    }
     this.onChange();
   }
   async refresh(){
@@ -18,7 +25,7 @@ export class StatsStore {
     const permission=await this.db.rpc('stats_access',{p_match:match});if(permission.error)throw permission.error;
     if(generation!==this.generation)return;
     this.access=permission.data||{};this.accessReceivedAt=Date.now();
-    if(!this.access.read){this.events=[];this.official=[];this.coverage=[];this.assignments=[];this.onChange();return;}
+    if(!this.access.read){this.events=[];this.official=[];this.coverage=[];this.assignments=[];this.context=null;this.session=null;this.onChange();return;}
     const query=table=>this.all(table,'*',q=>q.eq('match_id',match));
     const results=await Promise.all([query('stats_events'),query('pilot_events'),query('stats_assignments'),query('stats_coverage'),this.db.from('stats_matches').select('*').eq('match_id',match).single()]);
     if(generation!==this.generation)return;
@@ -59,8 +66,15 @@ export class StatsStore {
   localClock(){try{return JSON.parse(this.storage.getItem(this.key('clock'))||'null');}catch{return null;}}
   async saveSession(state){
     const generation=this.generation,match=this.match;this.saveLocalClock(state);
-    const response=await this.db.rpc('stats_save_session',{p_match:match,p_expected:this.session?.revision||0,p_state:state});if(response.error){if(response.error.code==='42501'){try{await this.refresh();}catch{this.access={...this.access,read:false};}}throw response.error;}
+    const response=await this.db.rpc('stats_save_session',{p_match:match,p_expected:this.session?.revision||0,p_state:state});
     if(generation!==this.generation)return null;
+    if(response.error){
+      if(response.error.code==='42501'){
+        try{await this.refresh();}
+        catch{if(generation===this.generation)this.access={...this.access,read:false};}
+      }
+      throw response.error;
+    }
     this.session=Array.isArray(response.data)?response.data[0]:response.data;this.saveLocalClock(state);return this.session;
   }
 }

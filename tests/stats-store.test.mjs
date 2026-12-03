@@ -32,3 +32,24 @@ test('an in-flight ACK cannot leak across matches and the new match outbox flush
  const first=event();const initial=s.enqueue(first);const oldKey=s.key();s.generation++;s.match=ID.otherMatch;s.pending=[];s.events=[];const second=event({match_id:ID.otherMatch});const next=s.enqueue(second);release();await Promise.all([initial,next]);
  assert.equal(s.events.length,1);assert.equal(s.events[0].match_id,ID.otherMatch);assert.equal(s.pending.length,0);assert.ok(local.getItem(oldKey).includes(first.id));
 });
+
+test('opening another match ignores late analysis session reads',async()=>{
+ let startRead,releaseRead;
+ const started=new Promise(resolve=>{startRead=resolve;});
+ const late=new Promise(resolve=>{releaseRead=resolve;});
+ const s=store({from:()=>({
+  select(){return this;},
+  eq(column,value){if(column==='match_id')this.match=value;return this;},
+  async maybeSingle(){
+   if(this.match===ID.match){startRead();await late;}
+   return {data:{match_id:this.match,revision:1}};
+  }
+ })});
+ s.refresh=async()=>{s.access={read:true};};
+ const initial=s.open(ID.match,ID.principal);
+ await started;
+ await s.open(ID.otherMatch,ID.principal);
+ releaseRead();
+ await initial;
+ assert.equal(s.session.match_id,ID.otherMatch);
+});
