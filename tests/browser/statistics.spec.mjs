@@ -104,6 +104,9 @@ test('recorded video analysis resumes on a fresh device with team and player rep
  await expect(page.locator('#statsMode')).toHaveValue('video');
  await page.locator('#statsTime').fill('03:20');
  await page.locator('#statsAdjust').click();
+ await page.getByText('Marcadors d’anàlisi de vídeo',{exact:true}).click();
+ await page.getByRole('button',{name:'Marca aquest punt'}).click();
+ await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.videoBookmarks).toEqual([{period:1,ms:200000}]);
  await page.locator('[data-stats-action=pass_complete]').click();
  await expect(page.locator('#statsSync')).toHaveText('Accions confirmades al servidor');
  await page.locator('#statsScope').selectOption('player');
@@ -111,8 +114,9 @@ test('recorded video analysis resumes on a fresh device with team and player rep
  await page.locator('[data-stats-player="'+ID.player+'"]').click();
  await page.locator('[data-stats-action=recovery]').click();
  await expect.poll(async()=>(await snapshot(request)).events.length).toBe(2);
- await page.locator('#statsSave').click();
- await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.ms).toBe(200000);
+ await page.locator('#statsTime').fill('03:30');
+ await page.locator('#statsAdjust').click();
+ await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.ms).toBe(210000);
  await page.close();
 
  const fresh=await browser.newContext();
@@ -121,7 +125,11 @@ test('recorded video analysis resumes on a fresh device with team and player rep
   const resumed=await fresh.newPage();
   await open(resumed);
   await expect(resumed.locator('#statsMode')).toHaveValue('video');
+  await expect(resumed.locator('#statsClock')).toHaveText('03:30');
+  await resumed.getByText('Marcadors d’anàlisi de vídeo',{exact:true}).click();
+  await resumed.getByRole('button',{name:'P1 · 03:20',exact:true}).click();
   await expect(resumed.locator('#statsClock')).toHaveText('03:20');
+  await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.ms).toBe(200000);
   await expect(resumed.locator('#statsPlay')).toContainText('Inicia');
   await resumed.locator('[data-stats-view=report]').click();
   await expect(resumed.locator('#statsTeamReport tr').filter({hasText:'Passades totals'})).toContainText('1');

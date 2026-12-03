@@ -64,10 +64,21 @@ test('possession rejects overlap, invalid intervals and empty clocks; correction
  await assert.rejects(asUser(db,'principal','select public.stats_save_session($1,$2,0)',[ID.match,JSON.stringify({})]),/fields required/);
 });
 test('analysis session survives reopen paused and concurrent clock save rejects stale revision',async()=>{
- const state={period:2,ms:123000,mode:'video',running:true,videoUrl:'https://example.com/video'};
+ const state={period:2,ms:123000,mode:'video',running:true,videoUrl:'https://example.com/video',videoBookmarks:[{period:2,ms:121046}]};
  await asUser(db,'principal','select * from public.stats_save_session($1,$2,0)',[ID.match,JSON.stringify(state)]);
  const r=await asUser(db,'principal','select * from stats_sessions where match_id=$1',[ID.match]);assert.equal(r.rows[0].state.ms,123000);assert.equal(r.rows[0].state.running,undefined);
+ assert.deepEqual(r.rows[0].state.videoBookmarks,state.videoBookmarks);
+ const invalid=[null,[{period:2,ms:-1}],[{period:2,ms:20.5}],[{period:2,ms:10,title:'Invalid'}],
+  [{period:2,ms:10},{period:2,ms:10}],Array.from({length:33},(_,ms)=>({period:2,ms}))];
+ for(const videoBookmarks of invalid)await assert.rejects(asUser(db,'principal',
+  'select public.stats_save_session($1,$2,1)',[ID.match,JSON.stringify({...state,videoBookmarks})]),{code:'22023'});
+ await assert.rejects(asUser(db,'delegate','select public.stats_save_session($1,$2,1)',
+  [ID.match,JSON.stringify(state)]),{code:'42501'});
  await assert.rejects(asUser(db,'principal','select public.stats_save_session($1,$2,0)',[ID.match,JSON.stringify(state)]),/revision conflict/);
+ const {videoBookmarks,...oldClientState}=state;
+ const {rows:[saved]}=await asUser(db,'principal','select * from public.stats_save_session($1,$2,1)',
+  [ID.match,JSON.stringify({...oldClientState,ms:130000})]);
+ assert.deepEqual(saved.state.videoBookmarks,videoBookmarks);
  assert.equal((await asOwner(db,'select state from pilot_operator_state where match_id=$1',[ID.match])).rows[0].state.sec,50);
 });
 test('official reference is unique and analytic void leaves original official goal untouched',async()=>{

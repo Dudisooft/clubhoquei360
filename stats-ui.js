@@ -22,6 +22,7 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  <section id="statsRecord"><div class="panel"><h2>Cronòmetre d’anàlisi manual</h2><p class="muted">Independent del rellotge oficial. El vídeo es controla manualment. Pausar o ajustar no afegeix temps de possessió. En recuperar la sessió, el rellotge queda pausat.</p><div class="stats-toolbar"><label>Mode <select id="statsMode"><option value="video">Vídeo en diferit</option><option value="live">Partit en directe</option></select></label><label>Període <select id="statsPeriod">${options(Array.from({length:8},(_,i)=>[String(i+1),'P'+(i+1)]),'1')}</select></label><strong id="statsClock" class="clock">00:00</strong><button id="statsPlay" class="primary" type="button">▶ Inicia anàlisi</button><button id="statsBack" type="button">−10 s</button><button id="statsForward" type="button">+10 s</button><label>Temps jugat <input id="statsTime" placeholder="mm:ss" inputmode="numeric" size="7" maxlength="7"></label><button id="statsAdjust" type="button">Ajusta</button><button id="statsCopyClock" type="button">Copia temps oficial</button></div>
  <p id="statsTvGuide" class="muted" hidden>Vídeo a la TV: controla la gravació amb el comandament i pausa o reprèn també aquest cronòmetre. Indica el temps jugat del període: en una part de 25 minuts, si a la TV en resten 18:30, introdueix 06:30. <a id="statsTvVideoLink" target="_blank" rel="noopener noreferrer" hidden>Obre la gravació</a></p>
  <details><summary>Vídeo opcional</summary><div class="stats-toolbar"><label>Enllaç extern <input id="statsVideoUrl" type="url" placeholder="https://…" maxlength="2000"></label><button id="statsVideoSave" type="button">Desa enllaç</button><a id="statsVideoLink" target="_blank" rel="noopener noreferrer" hidden>Obre vídeo</a><label>Fitxer d’aquest dispositiu <input id="statsVideoFile" type="file" accept="video/*"></label></div><p class="muted">El fitxer es reprodueix al dispositiu i no es puja al servidor. Cal tornar-lo a seleccionar en reobrir.</p><video id="statsVideo" class="stats-video" controls hidden></video></details>
+ <details id="statsBookmarks"><summary>Marcadors d’anàlisi de vídeo</summary><button id="statsBookmarkAdd" type="button">Marca aquest punt</button><ul id="statsBookmarkList"></ul></details>
  <div class="stats-possession" aria-label="Possessió observada"><button data-possession="home" type="button">Local</button><button data-possession="disputed" type="button">En disputa</button><button data-possession="away" type="button">Visitant</button></div><p id="statsPossession" class="muted">Sense temps de possessió observat.</p></div>
  <div class="panel"><div class="stats-toolbar"><h2>Registre d’accions</h2><button data-stats-side="home" type="button">Local</button><button data-stats-side="away" type="button">Visitant</button></div><div class="stats-toolbar"><label>Sistema <select id="statsScope"><option value="team">Equip · un toc per acció</option><option value="player">Individual</option></select></label><label id="statsOrderLabel" hidden>Via <select id="statsOrder"><option value="player_first">Jugador → Acció</option><option value="action_first">Acció → Jugador</option></select></label><label>Categoria <select id="statsCategory">${options(Object.entries(CATEGORIES).filter(([id])=>id!=='possession'),'pass')}</select></label></div><p id="statsSelection" class="notice"></p><div id="statsPlayers" class="stats-players"></div><div id="statsActions" class="stats-actions"></div><p class="muted">Una acció individual compta també per a l’equip. Per atribuir una acció ja registrada, corregeix-la a l’historial. Els xuts i els gols són observacions diferents: un gol oficial no pressuposa un xut observat.</p></div></section>
  <section id="statsReport" hidden><div class="panel"><h2>Comparativa del partit · dades observades</h2><p class="muted">«No registrat» indica que falta observació; un zero requereix observació o cobertura completa declarada. Els percentatges descriuen només la mostra registrada. La possessió inclou el temps en disputa en el denominador i mostra el temps observat.</p><div id="statsTeamReport" class="stats-table-wrap"></div></div><div class="panel"><h2>Estadístiques individuals</h2><p class="muted">Participació calculada només amb entrades i sortides completes del mateix període; sense deduccions per noms o minuts oficials.</p><div id="statsPlayerReport" class="stats-table-wrap"></div></div><div class="panel" id="statsCoveragePanel"><h2>Cobertura revisada</h2><p class="muted">Marca una categoria completa només després de revisar tot el partit per a l’equip seleccionat. Això permet distingir zero de dades absents.</p><div class="stats-toolbar"><label>Equip <select id="statsCoverageSide"><option value="home">Local</option><option value="away">Visitant</option></select></label><label>Categoria <select id="statsCoverageCategory">${options(Object.entries(CATEGORIES),'pass')}</select></label><button id="statsCoverageComplete">Marca completa</button><button id="statsCoveragePartial">Marca parcial</button></div><div id="statsCoverageList" class="stats-meta"></div></div></section>
@@ -64,6 +65,7 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
   if(status.textContent!==text)status.textContent=text;
  }
  function draw(){
+  drawBookmarks();
   drawLive();
   const temp=store.access.temporary,expired=temp&&Date.parse(temp.expires_at)<=Date.now();
   if(temp&&(!store.access.read||expired)&&clock.running){clock.running=false;clock.possession=null;}
@@ -158,7 +160,7 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  $('statsAdjust').onclick=run(async()=>{const ms=parseTime($('statsTime').value);if(ms===null)throw Error('Introdueix el temps com mm:ss.');await chunks(clock.adjust(ms));await saveSession();drawClock();});
  $('statsCopyClock').onclick=run(async()=>{await pause();const official=getOfficialClock();await chunks(clock.adjust(official.ms,official.period));await saveSession();drawClock();});
  $('statsPeriod').onchange=run(async()=>{const chosen=Number($('statsPeriod').value);await pause();await chunks(clock.adjust(0,chosen));await saveSession();drawClock();});
- $('statsMode').onchange=run(async()=>{const chosen=$('statsMode').value;await pause();clock.mode=chosen;await saveSession();});
+ $('statsMode').onchange=run(async()=>{const chosen=$('statsMode').value;await pause();clock.mode=chosen;await saveSession();drawBookmarks();});
  for(const id of ['statsScope','statsOrder','statsCategory'])$(id).onchange=()=>{pendingAction=null;draw();};
  $('statsSave').onclick=run(async()=>{await chunks(clock.flush());await store.flush();await saveSession();});
  async function recoverSegment(){if(!pendingRecovery||!writable())return;const segment=pendingRecovery;await store.refresh();if(!store.events.some(e=>e.id===segment.id)){if(store.pending.some(p=>p.event.id===segment.id))await store.retry();else await chunks([segment]);}if(store.events.some(e=>e.id===segment.id)){pendingRecovery=null;await saveSession();draw();}else message('El tram es conserva pendent; revisa la connexió i els permisos abans de tornar-ho a provar.',true);}
@@ -166,6 +168,44 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  $('statsRetry').onclick=run(async()=>{recordingTouched=true;await store.refresh();await recoverSegment();await store.retry();});
  $('statsRestore').onclick=run(async()=>{if(!confirm('Recuperar la còpia local del rellotge després de comparar-la amb la sessió compartida?'))return;const local=store.localClock();const r=await db.from('stats_sessions').select('*').eq('match_id',store.match).eq('user_id',store.uid).maybeSingle();if(r.error)throw r.error;store.session=r.data;await store.refresh();clock=new AnalysisClock(local?.state||store.session?.state);const recovered=local?.state?.pendingPossession;if(recovered&&!store.events.some(e=>e.id===recovered.id)&&!store.pending.some(p=>p.event.id===recovered.id))await chunks([recovered]);sessionConflict=false;$('statsRestore').hidden=true;await saveSession();draw();});
  $('statsVideoSave').onclick=run(async()=>{clock.videoUrl=normalizeVideoUrl($('statsVideoUrl').value);drawClock();await saveSession();});
+ function drawBookmarks(){
+  $('statsBookmarks').hidden=clock.mode!=='video';
+  const canEdit=writable()&&!sessionConflict&&!pendingRecovery;
+  $('statsBookmarkAdd').disabled=!canEdit||clock.videoBookmarks.length>=32;
+  $('statsBookmarkList').replaceChildren(...clock.videoBookmarks.map(({period,ms},index)=>{
+   const item=document.createElement('li');
+   const label='P'+period+' · '+fmt(ms);
+   const jump=document.createElement('button'),remove=document.createElement('button');
+   jump.type=remove.type='button';
+   jump.textContent=label;
+   remove.textContent='Retira el marcador';
+   remove.setAttribute('aria-label','Retira el marcador '+label);
+   jump.disabled=remove.disabled=!canEdit;
+   jump.onclick=run(async()=>{
+    if(!writable()||sessionBusy||sessionConflict||pendingRecovery)return;
+    await chunks(clock.pause());
+    clock.adjust(ms,period);
+    await saveSession();
+    draw();
+   });
+   remove.onclick=run(async()=>{
+    if(!writable()||sessionBusy||sessionConflict||pendingRecovery)return;
+    clock.videoBookmarks=clock.videoBookmarks.filter((_,i)=>i!==index);
+    await saveSession();
+    draw();
+   });
+   item.append(jump,' ',remove);
+   return item;
+  }));
+ }
+ $('statsBookmarkAdd').onclick=run(async()=>{
+  if(!writable()||sessionBusy||sessionConflict||pendingRecovery||clock.videoBookmarks.length>=32)return;
+  const ms=Math.round(clock.advance()),period=clock.period;
+  if(clock.videoBookmarks.some(mark=>mark.ms===ms&&mark.period===period))return;
+  clock.videoBookmarks=[...clock.videoBookmarks,{ms,period}];
+  await saveSession();
+  draw();
+ });
  $('statsVideoFile').onchange=()=>{if(videoObject)URL.revokeObjectURL(videoObject);const file=$('statsVideoFile').files[0];$('statsVideo').hidden=!file;if(file){videoObject=URL.createObjectURL(file);$('statsVideo').src=videoObject;}};
  $('statsVideo').addEventListener('pause',()=>{if(clock.running)pause().catch(e=>message(e.message,true));});
  $('statsShowVoided').onchange=drawHistory;
