@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {asOwner,asUser,createDatabase,ID} from './helpers/stats-db.mjs';
+
+test('historical origin requires evidence and dependent impact confirmation',async t=>{
+ const db=await createDatabase();t.after(()=>db.close());
+ await asOwner(db,`create or replace function app_private.is_platform_superadmin()
+  returns boolean language sql stable security definer set search_path=''
+  as $$select auth.uid()='${ID.secondary}'::uuid$$`);
+ const {rows:[membership]}=await asOwner(db,`insert into public.club_memberships(user_id,club_id,role)
+  values($1,$2,'general_coordinator') returning id`,[ID.delegate,ID.club]);
+ await asOwner(db,`insert into pilot_members(match_id,user_id,role,source_match_id)
+  values($1,$2,'operator',$3)`,[ID.otherMatch,ID.delegate,ID.match]);
+ const review=async(actor,decision=null,assignment=null,evidence=null,confirm=false,account=ID.delegate)=>
+  (await asUser(db,actor,'select public.review_historical_match_grant($1,$2,$3,$4,$5,$6) data',
+   [ID.match,account,decision,assignment,evidence,confirm])).rows[0].data;
+ const evidence='Registre d’autorització fictici';
+ await assert.rejects(review('manager'),{code:'42501'});
+ assert.equal((await review('secondary')).origin,'unverified');
+ assert.equal((await review('secondary')).dependent_count,1);
+ await assert.rejects(review('secondary','club_assignment',membership.id,'  ',true),{code:'22023'});
+ await assert.rejects(review('secondary','club_assignment',crypto.randomUUID(),evidence,true),{code:'22023'});
+ await assert.rejects(review('secondary','club_assignment',membership.id,evidence),{code:'22023'});
+ const classify=await review('secondary','club_assignment',membership.id,evidence,true);
+ assert.equal(classify.origin,'club_assignment');
+ assert.equal(classify.review.evidence,evidence);
+ assert.equal(classify.review.reviewed_by,ID.secondary);
+ await assert.rejects(review('secondary','independent',null,evidence),{code:'22023'});
+ const visible=async()=>(await asUser(db,'delegate','select match_id from pilot_members')).rows.map(row=>row.match_id);
+ assert.deepEqual(await visible(),[ID.match]);
+ await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
+  [ID.club,membership.id,'revoke','Baixa fictícia']);
+ assert.deepEqual(await visible(),[]);
+});
