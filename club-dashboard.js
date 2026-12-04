@@ -45,7 +45,7 @@ let serverRole=null;
 const selectedRole=()=>allowedRoles.includes($('previewRole').value)?$('previewRole').value:'';
 const showRoleSelection=()=>allowedRoles.length>1||
  Boolean(isIgualadaPilot&&allowedRoles.length&&serverRole&&!allowedRoles.includes(serverRole));
-const previewRole=()=>isIgualadaPilot&&(callupPage||selectedRole()==='general_coordinator')?'':selectedRole();
+const previewRole=()=>isIgualadaPilot&&(callupPage||['general_coordinator','admin'].includes(selectedRole()))?'':selectedRole();
 let publicationRoleBusy=false;
 const canPreviewEdit=()=>!previewRole();
 const previewKey='ch360-role-preview';
@@ -797,9 +797,9 @@ $('previewRole').onchange=async()=>{
  if(previewRole()&&weekly)changeWeek(false);
  if($('publication').open)$('publication').close('cancel');
  renderAccess(access);
- if(isIgualadaPilot&&callupPage){
+ if(isIgualadaPilot){
   try{
-   const [list,setup]=await Promise.all([rpc('read_club_callups',{}),rpc('club_setup_access',{})]);
+   const [list,setup]=await Promise.all([callupPage?rpc('read_club_callups',{}):fixtures,rpc('club_setup_access',{})]);
    if(version!==sessionVersion||selectedRole()!==selected)return;
    fixtures=list.filter(excludePilotClub);
    renderAccess(setup);

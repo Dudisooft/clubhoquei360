@@ -3,6 +3,31 @@ import test from 'node:test';
 import {createDatabase,asOwner,asUser,ID} from './helpers/stats-db.mjs';
 import {seedCallups,callupIds} from './helpers/callup-db.mjs';
 
+test('multi-role club administrator must select administration and stays inside the assigned club',async t=>{
+ const db=await createDatabase();t.after(()=>db.close());
+ const foreign=crypto.randomUUID();
+ await asOwner(db,"insert into clubs(id,name) values($1,'Club fictici rival')",[foreign]);
+ await asOwner(db,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'coach')",
+  [ID.manager,ID.club,ID.team]);
+ await asUser(db,'manager',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ const choose=(role,club=ID.club)=>asUser(db,'manager','select public.set_callup_publication_role($1,null,$2)',[club,role]);
+ const read=(club=ID.club)=>asUser(db,'manager','select public.club_access_directory($1)',[club]);
+ const write=(club=ID.club)=>asUser(db,'manager','select public.create_existing_club_access_assignment($1,$2,$3,$4,$5)',
+  [club,ID.coach,'coach',ID.otherTeam,'Cobertura fictícia']);
+ await assert.rejects(read(),{code:'42501'});
+ await choose('coach');
+ await assert.rejects(read(),{code:'42501'});
+ await assert.rejects(write(),{code:'42501'});
+ await assert.rejects(choose('admin',foreign),{code:'42501'});
+ await choose('admin');
+ await read();
+ await assert.rejects(read(foreign),{code:'42501'});
+ await assert.rejects(write(foreign),{code:'42501'});
+ await write();
+ await choose('coach');
+ await assert.rejects(read(),{code:'42501'});
+});
+
 test('club administrator adds a scoped assignment to an existing account with an audit entry',async t=>{
  const db=await createDatabase();t.after(()=>db.close());
  await seedCallups(db);
