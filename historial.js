@@ -6,7 +6,7 @@ const fmt=v=>{let n=Math.max(0,Math.round(Number(v)||0));return Math.floor(n/60)
 const num=v=>Number.isFinite(Number(v))?Number(v):0;
 let paintHistoryClub=()=>{};
 let searchVisibleSportsRows=rows=>rows;
-let renderTeamProfileView,renderCompetitionCenterView;
+let renderTeamProfileView,renderCompetitionCenterView,renderPlayerProfileView,renderStaffProfileView;
 let profileLink,catalogueCard,handleMatchCards,matchCards,newMatchCardState;
 let matchOwners=new Map();
 let isPlatformAdmin=false,clubList=[],selectedAdminClub=null;let matches=[],sources=[],members=[],states=[],players=[],allEvents=[],active=[],tab='club',selectedPlayer=null,comparePlayers=[],selectedMatch=null,selectedTeam=null,selectedCategory=null,clubTeams=[],clubEntries=[],clubRoster=[],clubPeople=[],selectedClubTeam=null,selectedFederationPerson=null,clubLoadError='';
@@ -178,7 +178,7 @@ async function init(){
  const {isIgualadaName}=await import('./pilot-igualada.js');
  ({applyWorkspaceSkin:paintHistoryClub}=await import('./workspace-skin.js'));
  ({searchVisibleSportsRows}=await import('./sport-ui-integration.js'));
- ({renderTeamProfileView,renderCompetitionCenterView}=await import('./sport-center-views.js'));
+ ({renderTeamProfileView,renderCompetitionCenterView,renderPlayerProfileView,renderStaffProfileView}=await import('./sport-center-views.js'));
  const {data:{user}}=await db.auth.getUser();
  if(!user){$('status').textContent='Inicia sessió des del Centre de partit per consultar les dades privades.';return;}
  const [memberResponse,adminCheck,clubsResponse]=await Promise.all([

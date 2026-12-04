@@ -494,7 +494,7 @@ export function renderPlayerProfileView(model = {}) {
               <td>${renderEntityTrigger('team', aff.teamId, aff.teamName, {className: 'sc-inline-btn'})}</td>
               <td>${isPresent(aff.category) ? `<span class="su-pill is-muted">${escapeHtml(aff.category)}</span>` : renderMissing()}</td>
               <td>${isPresent(aff.competitionName) ? renderEntityTrigger('competition', aff.competitionId, aff.competitionName, {className: 'sc-inline-btn'}) : renderMissing()}</td>
-              <td><span class="su-pill is-${aff.isPrimary ? 'brand' : 'caution'}">${escapeHtml(aff.isPrimary ? 'Equip principal' : 'Multi-equip / Reforç')}</span></td>
+              <td><span class="su-pill is-${aff.isPrimary ? 'brand' : 'muted'}">${aff.isPrimary === true ? 'Equip principal' : aff.isPrimary === false ? 'Multi-equip / Reforç' : 'Afiliació documentada'}</span></td>
               <td>${renderAccreditedMatchCell(aff.accreditedMatch)}</td>
             </tr>`).join('')}
           </tbody>
@@ -686,7 +686,7 @@ export function renderStaffProfileView(model = {}) {
     ${renderKpiTile({
       label: 'Responsabilitats actives',
       value: isFiniteNum(summary.activeCount) ? String(summary.activeCount) : null,
-      subtitle: staff.hasActiveScope ? 'En curs aquesta temporada' : 'Sense assignació vigent',
+      subtitle: model.evidenceOnly ? 'Vigència no acreditada' : staff.hasActiveScope ? 'En curs aquesta temporada' : 'Sense assignació vigent',
       tone: 'brand'
     })}
     ${renderKpiTile({
@@ -788,7 +788,7 @@ export function renderStaffProfileView(model = {}) {
         <div class="sc-hero-copy">
           <div class="sc-hero-tags">
             ${isPresent(staff.primaryRoleLabel) ? `<span class="su-pill is-brand">${escapeHtml(staff.primaryRoleLabel)}</span>` : ''}
-            <span class="su-status-badge is-${staff.hasActiveScope ? 'positive' : 'muted'}">${staff.hasActiveScope ? 'Actiu al club' : 'Històric'}</span>
+            <span class="su-status-badge is-${staff.hasActiveScope ? 'positive' : 'muted'}">${model.evidenceOnly ? 'Vigència no acreditada' : staff.hasActiveScope ? 'Actiu al club' : 'Històric'}</span>
             ${isPresent(club.name) ? `<span class="sc-club-label">${escapeHtml(club.name)}</span>` : ''}
           </div>
           <h2 class="sc-hero-title">${escapeHtml(staff.name)}</h2>
@@ -816,7 +816,7 @@ export function renderStaffProfileView(model = {}) {
 
       <section class="sc-panel" aria-label="Equips assignats">
         <div class="sc-panel-head">
-          <h3>Equips assignats</h3>
+          <h3>${model.evidenceOnly?'Equips documentats':'Equips assignats'}</h3>
           <span class="su-nav-count">${assignedTeams.length}</span>
         </div>
         ${teamsHtml}
