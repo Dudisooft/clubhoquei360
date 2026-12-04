@@ -44,14 +44,6 @@ function teamStaff(team){
   '<h3>Staff de plantilla</h3>'+(registered.length?dataTable(headings,registered):'<p class="muted">No hi ha registres de staff de plantilla disponibles.</p>')+
   (observed.length?'<details><summary>Staff observat en actes oficials</summary>'+dataTable(headings,observed)+'</details>':''));
 }
-function teamCompetitions(team){
- const entries=catalog.entries.filter(e=>e.club_team_id===team.id);
- const rows=entries.map(e=>{
-  const c=catalog.entryCompetition(e.id);
-  return [esc(c?.name||'—'),esc(c?.federation||'—'),esc(e.display_name||team.name)];
- });
- return rows.length?section('Competicions de l’equip',dataTable(['Competició','Federació','Nom publicat'],rows)):'';
-}
 function visiblePeople(role='player'){return searchVisibleSportsRows(catalog.persons(selection(),role),$('filter').value,p=>[p.name])}
 async function loadClubCatalog(){
  const club=selectedAdminClub, request=++catalogueRequest;
@@ -102,9 +94,58 @@ function renderPerson(key){const rows=catalog.roster.filter(r=>catalog.personKey
 function standingsFor(teamId){const allowed=new Set(catalog.teamsFor(selection()).map(t=>t.id));const entries=catalog.entries.filter(e=>allowed.has(e.club_team_id)&&(!teamId||e.club_team_id===teamId));const rows=entries.flatMap(e=>(e.raw_data?.standings||[]).flatMap(g=>(g.rows||[]).filter(r=>r.team_name===e.display_name).map(r=>({e,r}))));return rows.length?dataTable(['Equip','Competició','Pos.','PJ','V','E','D','GF','GC','DG','Punts'],rows.map(({e,r})=>[ownTeamLink(e.club_team_id),esc(catalog.competitions.find(c=>c.id===e.competition_id)?.name),...['rank','played','won','drawn','lost','goals_for','goals_against','goal_difference','points'].map(k=>show(r[k]))])):'<p>Classificació no publicada o pendent d’actualització.</p>'}
 function renderOfficialMatch(m){const f=m._federationFixture;if(!f)return '';const preparation='<p><a href="./partit-consulta.html?'+esc(new URLSearchParams({club:selectedAdminClub,catalogue:f.id}))+'">Obre la fitxa i els modes de preparació</a></p>';const data=f.raw_data?.report_data||{},lineups=catalog.lineups.filter(l=>l.match_id===f.id),staff=catalog.staffPresences.filter(s=>s.match_id===f.id);const safeUrl=f.raw_data?.source_url;const link=safeUrl&&/^https:\/\/(www\.)?(hoqueipatins\.fecapa\.cat|hockeypatines\.fep\.es)\//.test(safeUrl)?'<a href="'+esc(safeUrl)+'" target="_blank" rel="noopener">Portal federatiu oficial · codi de fitxa '+esc(f.external_match_id||'quan es publiqui')+'</a>':'';
  return section('Dades oficials · '+matchTitle(m),'<p>'+esc(f.round_label)+' · '+esc(m.starts_at?new Date(m.starts_at).toLocaleString('ca-ES'):'Data/hora pendent')+' · '+show(f.venue)+'</p><p>Resultat federatiu: <strong>'+show(f.home_score)+' – '+show(f.away_score)+'</strong> · Codi: '+show(f.external_match_id)+'</p><p>Faltes oficials: '+show(data.home_fouls)+' – '+show(data.away_fouls)+' · '+show(data.official_status)+'</p><p class="small muted">Actualitzat: '+esc(f.fetched_at)+' · '+esc(f.raw_data?.report_status==='metadata_only'?'Només metadades':f.raw_data?.report_status||'Acta pendent')+'</p>'+preparation+link+(f.raw_data?.provenance==='preexisting_official_match_metadata'?'<p class="notice">Metadades recuperades d’una còpia federativa anterior. L’acta nominal no s’ha incorporat a aquest club.</p>':'')+(data.score_discrepancy?'<p class="notice">Discrepància de font: l’acta publica '+show(data.reported_home_score)+' – '+show(data.reported_away_score)+'. Es conserva separat del resultat del calendari.</p>':''))+section('Convocatòries oficials',dataTable(['Equip','Dorsal','Jugador/a','Posició','Titular','Gols','Assist.','G/B/V'],lineups.map(l=>{const own=catalog.people.find(p=>p.id===l.player_id),r=catalog.roster.find(r=>r.player_id===own?.id);return[esc(l.side==='home'?f.home_team:f.away_team),show(l.shirt_number),r?personLink(own.display_name,catalog.personKey(r)):esc(l.display_name),l.is_goalkeeper===null?'—':l.is_goalkeeper?'Porter/a':'Pista',l.raw_data?.starter===true?'Sí':l.raw_data?.starter===false?'No':'—',show(l.reported_goals),show(l.reported_assists),[l.raw_data?.yellow,l.raw_data?.blue,l.raw_data?.red].map(show).join(' / ')]})))+section('Staff present a l’acta',dataTable(['Equip','Nom','Funció','G/B/V'],staff.map(s=>[esc(s.side==='home'?f.home_team:f.away_team),btn(s.display_name,'reportstaff',s.id),esc(roleLabel(s.role)),[s.yellow_cards,s.blue_cards,s.red_cards].map(show).join(' / ')])))+section('Incidències oficials',data.event_timeline_status==='not_published'?'<p>La federació no publica la cronologia en aquesta fitxa. No s’infereixen minuts de gols o targetes.</p>':dataTable(['Període','Temps publicat','Tipus','Jugador/a','Resultat de l’acció'],(data.incidents||[]).map(e=>[show(e.period_label),show(e.clock_label),esc(e.label||e.event_type),show(e.player_name),show(e.outcome||e.score_label)]))+'<p class="small muted">Temps exactes de la font; no es converteixen en minuts transcorreguts.</p>')}
-function teamFixtureSections(teamId,seasonId){
- const all=matches.filter(m=>m._clubTeamIds?.includes(teamId)&&m._catalogSeason===seasonId);
- return section('Calendari de l’equip',renderMatches(all,'team:'+teamId));
+function teamOperationalHistory(team){
+ const own=matches.filter(m=>m._clubTeamIds?.includes(team.id)&&m._catalogSeason===team.season_id&&!m._officialOnly);
+ return own.length?section('Historial operatiu de l’equip',renderMatches(own,'team:'+team.id)):'';
+}
+function sportFixture(f,teamId){
+ const own=side=>catalog.entryTeam(catalog.links.find(l=>l.match_id===f.id&&l.side===side)?.entry_id)?.id;
+ const competition=catalog.competitions.find(c=>c.id===catalog.groups.find(g=>g.id===f.group_id)?.competition_id);
+ const observed=Number.isFinite(f.home_score)&&Number.isFinite(f.away_score);
+ return {id:f.id,round:f.round_label,roundId:f.round_label,homeTeam:f.home_team,awayTeam:f.away_team,
+  homeTeamId:own('home'),awayTeamId:own('away'),homeScore:f.home_score,awayScore:f.away_score,
+  side:own('home')===teamId?'home':own('away')===teamId?'away':null,
+  dateLabel:f.federation_start_at?new Date(f.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):null,
+  venue:f.venue,competitionName:competition?.name,
+  status:observed?'played':Date.parse(f.federation_start_at)>Date.now()?'upcoming':'pending',isClubMatch:true};
+}
+function sportClub(){return clubList.find(club=>club.id===selectedAdminClub)||{};}
+function sportStandings(entries){
+ return entries.flatMap(entry=>(entry.raw_data?.standings||[]).flatMap(group=>(group.rows||[])
+  .filter(row=>row.team_name===entry.display_name).map(row=>({teamId:entry.club_team_id,teamName:row.team_name,
+   position:row.rank,played:row.played,won:row.won,drawn:row.drawn,lost:row.lost,points:row.points,
+   goalsFor:row.goals_for,goalsAgainst:row.goals_against,goalDiff:row.goal_difference,isClubTeam:true,isCurrentTeam:true}))));
+}
+function sportTeamProfile(team){
+ const entries=catalog.entries.filter(entry=>entry.club_team_id===team.id);
+ const roster=catalog.persons({team:team.id},'player').map(person=>{
+  const shirts=[...new Set(person.rows.map(row=>row.shirt_number).filter(value=>/^\d+$/.test(value??'')))];
+  return {id:person.key,fullName:person.name,dorsal:shirts.length===1?Number(shirts[0]):null,
+   otherTeams:[...new Set(catalog.roster.filter(row=>catalog.personKey(row)===person.key)
+    .map(row=>catalog.entryTeam(row.entry_id)).filter(other=>other&&other.id!==team.id).map(other=>other.name))]};
+ });
+ const fixtures=catalog.fixtures.filter(f=>catalog.fixtureTeams(f).includes(team.id)).map(f=>sportFixture(f,team.id));
+ const standings=sportStandings(entries);
+ const competitions=[...new Set(entries.map(entry=>entry.competition_id))]
+  .map(id=>catalog.competitions.find(c=>c.id===id)).filter(Boolean);
+ return renderTeamProfileView({club:sportClub(),
+  team:{...team,season:seasonLabel(team.season_id),crest:entries.find(e=>e.raw_data?.crest_url)?.raw_data.crest_url},
+  standings,competitions,roster,teamStats:{...(standings.length===1?standings[0]:{}),rosterCount:roster.length},
+  results:fixtures.filter(f=>f.status==='played'),upcoming:fixtures.filter(f=>f.status!=='played'),
+  staff:null});
+}
+let displayedCompetition=null;
+function sportCompetition(id,selectedRound='all'){
+ const competition=catalog.competitions.find(c=>c.id===id);
+ if(!competition)return null;
+ const groups=new Set(catalog.groups.filter(g=>g.competition_id===id).map(g=>g.id));
+ const fixtures=catalog.fixtures.filter(f=>groups.has(f.group_id)).map(f=>sportFixture(f));
+ const rounds=[...new Set(fixtures.map(f=>f.roundId).filter(Boolean))].map(round=>{
+  const rows=fixtures.filter(f=>f.roundId===round);
+  return {id:round,label:round,totalCount:rows.length,playedCount:rows.filter(f=>f.status==='played').length};
+ });
+ return renderCompetitionCenterView({club:sportClub(),competition,fixtures,rounds,
+  standings:sportStandings(catalog.entries.filter(e=>e.competition_id===id))},{selectedRound});
 }
 function renderMatches(ms,id='history'){
  if(!cardStates.has(id))cardStates.set(id,newMatchCardState());
@@ -136,7 +177,7 @@ function render(){
  else if(tab==='admin')out=section('Superadministració · Clubs',dataTable(['Club','Acció'],clubList.map(c=>[btn(c.name,'adminclub',c.id),btn('Consultar','adminclub',c.id)])));
  else if(tab==='club')out=section('Club i categories',catalogueTeams());
  else if(tab==='equip'){
-  const id=team?.id||($('team').value!=='all'?$('team').value:null);if(id){const t=catalog.teams.find(t=>t.id===id);out=section('Equip · '+t.name,'<p>'+btn(t.category,'clubcategory',t.category)+' · '+esc(seasonLabel(t.season_id))+'</p><p>'+teamVerification(t)+'</p>'+standingsFor(id))+section('Plantilla oficial',personTable(catalog.persons({team:id},'player')))+teamStaff(t)+teamCompetitions(t)+teamFixtureSections(id,t.season_id)}else out=section('Equips de la selecció',catalogueTeams())+section('Plantilles oficials',personTable(visiblePeople()))}
+  const id=team?.id||($('team').value!=='all'?$('team').value:null);if(id){const t=catalog.teams.find(t=>t.id===id);out=sportTeamProfile(t)+teamStaff(t)+teamOperationalHistory(t)}else out=section('Equips de la selecció',catalogueTeams())+section('Plantilles oficials',personTable(visiblePeople()))}
  else if(tab==='jugadors')out=selectedPlayer?renderPlayer(aggregateRoster(ms).find(p=>p.key===selectedPlayer)||{name:'Jugador no disponible',records:[]}):section('Jugadors del club',personTable(visiblePeople()));
  else if(tab==='partits')out=m?renderOfficialMatch(m)+(m._officialOnly?'':renderMatch(m)):section('Partits · calendari oficial i historial intern',renderMatches(ms));
  else if(tab==='auditoria')out=m&&!m._officialOnly?renderAudit(m):section('Revisió postpartit',emptyStats+'<p>La conciliació de minuts només s’aplica a partits amb dades internes enregistrades.</p>'+renderMatches(ms.filter(m=>!m._officialOnly)));
@@ -164,7 +205,33 @@ function wire(){
   catch(e){if(request===catalogueRequest&&club===selectedAdminClub){catalog=new ClubCatalog();matches=[];sources=[];populate();$('status').textContent=e.message;}}
   finally{if(request===catalogueRequest&&club===selectedAdminClub){catalogueLoading=false;$('tabs').inert=false;}}};
  $('filter').oninput=()=>{render();saveNavigation()};$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;selectedFederationPerson=null;selectedPlayer=null;selectedClubTeam=null;selectedMatch=$('match').value==='all'?null:$('match').value;syncFilterMode();render();saveNavigation()};
+ $('content').onchange=e=>{
+  if(e.target.matches('[data-sc-round-select]')&&displayedCompetition){
+   const view=sportCompetition(displayedCompetition,e.target.value);
+   if(view){$('content').innerHTML=view;$('scRoundSelect')?.focus();}
+  }
+ };
  $('content').onclick=e=>{const list=e.target.closest('[data-card-list]')?.dataset.cardList;
+  const round=e.target.closest('[data-sc-round]');
+  if(round&&displayedCompetition){
+   const view=sportCompetition(displayedCompetition,round.dataset.scRound);
+   if(view){$('content').innerHTML=view;$('scRoundSelect')?.focus();}
+   return;
+  }
+  const sport=e.target.closest('[data-sc-open]');
+  if(sport){
+   const {scOpen:kind,scId:id}=sport.dataset;
+   if(kind==='match'&&catalog.fixtures.some(f=>f.id===id)){location.href='./partit-consulta.html?'+new URLSearchParams({club:selectedAdminClub,catalogue:id});return;}
+   if(kind==='competition'){
+    const view=sportCompetition(id);
+    if(view){displayedCompetition=id;$('content').innerHTML=view;}
+    return;
+   }
+   if(kind==='team'&&catalog.teams.some(t=>t.id===id)){location.href='./historial.html?'+new URLSearchParams({club:selectedAdminClub,team:id});return;}
+   if(['staff','player'].includes(kind)&&catalog.roster.some(row=>catalog.personKey(row)===id))
+    location.href='./historial.html?'+new URLSearchParams({club:selectedAdminClub,person:id});
+   return;
+  }
   if(list&&cardStates.has(list)&&handleMatchCards(e.target,list,cardStates.get(list))){render();return;}
   const b=e.target.closest('[data-action]');if(!b)return;const {action:a,id}=b.dataset;
   if(a==='match'||a==='audit'||a==='roster'){selectedMatch=id;selectedFederationPerson=null;selectedClubTeam=null;tab=a==='audit'?'auditoria':a==='roster'?'equip':'partits';$('match').value=id}
