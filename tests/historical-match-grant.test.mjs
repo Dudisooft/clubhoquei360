@@ -52,6 +52,12 @@ test('historical origin requires evidence and dependent impact confirmation',asy
  assert.equal((await directory('secondary')).find(row=>row.match_id===ID.match&&row.account===ID.delegate).review.evidence,evidence);
  await assert.rejects(review('secondary','independent',null,evidence),{code:'22023'});
  const visible=async()=>(await asUser(db,'delegate','select match_id from pilot_members')).rows.map(row=>row.match_id);
+ assert.deepEqual(await visible(),[]);
+ await asUser(db,'delegate',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ const selectRole=role=>asUser(db,'delegate','select public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,role]);
+ await selectRole('delegate');
+ assert.deepEqual(await visible(),[]);
+ await selectRole('general_coordinator');
  assert.deepEqual(await visible(),[ID.match]);
  await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
   [ID.club,membership.id,'revoke','Baixa fictícia']);
