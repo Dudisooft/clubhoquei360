@@ -686,7 +686,8 @@ function renderAccess(incoming){
   ...[...teams.values()].filter(t=>t.club_id).map(t=>[t.club_id,{id:t.club_id,name:t.club_name}])]).values()];
  const requested=access?.global_admin===true?$('clubPicker').value||params.get('club'):ordinaryClub;
  const club=clubs.find(c=>c.id===requested)||
-  (isIgualadaPilot&&clubs.find(c=>isIgualadaName(c.name)))||clubs[0];
+  (access?.global_admin===true&&isIgualadaPilot&&clubs.find(c=>isIgualadaName(c.name)))||
+  [...clubs].sort((a,b)=>a.name.localeCompare(b.name,'ca')||a.id.localeCompare(b.id))[0];
  $('clubPicker').replaceChildren(...clubs.map(c=>new Option(c.name,c.id)));
  if(club)$('clubPicker').value=club.id;
  if(access?.global_admin!==true)ordinaryClub=club?.id??null;

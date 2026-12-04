@@ -80,7 +80,10 @@ function populate(){
  fill('category',catalog.categories($('season').value).map(c=>({value:c,label:c})),'Totes');
  fill('team',catalog.teamsFor({season:$('season').value,category:$('category').value}).map(t=>({value:t.id,label:t.category+' · '+t.name})),'Tots');
  const eligible=matches.filter(m=>catalog.accepts(m,{...selection(),match:'all'}));fill('match',eligible.map(m=>({value:m.id,label:(m.starts_at?new Date(m.starts_at).toLocaleDateString('ca-ES')+' · ':'')+matchTitle(m)})),'Tots els partits');
- const picker=$('clubPicker');picker.innerHTML=clubList.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');picker.value=selectedAdminClub||'';
+ const picker=$('clubPicker');
+ $('historyClubControl').hidden=!isPlatformAdmin||clubList.length<2;
+ picker.replaceChildren(...(isPlatformAdmin?clubList:[]).map(c=>new Option(c.name,c.id)));
+ picker.value=selectedAdminClub||'';
 }
 function syncFilterMode(){populate();$('match').closest('label').classList.toggle('hidden',tab==='club'||tab==='admin');$('category').title='Categories del catàleg oficial del club'}
 function teamVerification(team){
@@ -156,7 +159,7 @@ function render(){
 }
 function wire(){
  for(const id of ['season','category','team','match'])$(id).onchange=()=>{selectedFederationPerson=null;selectedPlayer=null;selectedClubTeam=null;selectedMatch=null;populate();if(id==='match')selectedMatch=$('match').value==='all'?null:$('match').value;render();saveNavigation()};
- $('clubPicker').onchange=async()=>{selectedAdminClub=$('clubPicker').value;paintHistoryClub(clubList.find(club=>club.id===selectedAdminClub)?.name,{club_id:selectedAdminClub});selectedClubTeam=selectedFederationPerson=selectedMatch=null;for(const id of ['season','category','team','match'])$(id).value='all';$('status').textContent='Carregant el catàleg autoritzat…';const club=selectedAdminClub, request=catalogueRequest+1;catalogueLoading=true;$('content').replaceChildren();$('tabs').inert=true;
+ $('clubPicker').onchange=async()=>{const selected=clubList.find(club=>club.id===$('clubPicker').value);if(!isPlatformAdmin||!selected)return;selectedAdminClub=selected.id;paintHistoryClub(selected.name,{club_id:selectedAdminClub});selectedClubTeam=selectedFederationPerson=selectedMatch=null;for(const id of ['season','category','team','match'])$(id).value='all';$('status').textContent='Carregant el catàleg autoritzat…';const club=selectedAdminClub, request=catalogueRequest+1;catalogueLoading=true;$('content').replaceChildren();$('tabs').inert=true;
   try{if(!await loadClubCatalog())return;catalogueLoading=false;populate();render();saveNavigation();$('status').textContent='Catàleg del club carregat · '+catalog.teams.length+' equips · '+catalog.fixtures.length+' partits oficials'}
   catch(e){if(request===catalogueRequest&&club===selectedAdminClub){catalog=new ClubCatalog();matches=[];sources=[];populate();$('status').textContent=e.message;}}
   finally{if(request===catalogueRequest&&club===selectedAdminClub){catalogueLoading=false;$('tabs').inert=false;}}};

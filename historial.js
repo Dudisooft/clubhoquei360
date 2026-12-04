@@ -187,7 +187,9 @@ async function init(){
  isPlatformAdmin=adminCheck;
  clubList=(clubsResponse.data||[]).filter(club=>!excludedClubs.has(club.id));
  const requestedClub=new URLSearchParams(location.search).get('club');
- selectedAdminClub=clubList.find(c=>c.id===requestedClub)?.id||clubList.find(c=>c.short_name==='IHC'||isIgualadaName(c.name))?.id||clubList[0]?.id||null;
+ const defaultClub=[...clubList].sort((a,b)=>a.name.localeCompare(b.name,'ca')||a.id.localeCompare(b.id))[0];
+ selectedAdminClub=(isPlatformAdmin?(clubList.find(c=>c.id===requestedClub)||
+  clubList.find(c=>c.short_name==='IHC'||isIgualadaName(c.name))):null)?.id||defaultClub?.id||null;
  const initialClub=clubList.find(club=>club.id===selectedAdminClub);
  if(initialClub)paintHistoryClub(initialClub.name,{club_id:initialClub.id});
  if(isPlatformAdmin){
