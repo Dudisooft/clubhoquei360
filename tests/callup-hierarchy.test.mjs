@@ -63,6 +63,10 @@ test('each 2026/27 entry follows the club-scoped proposal, approval, publication
  }
  for(const club of clubs){
   const other=clubs.find(c=>c!==club);
+  for(const [actor,role] of [[club.section,'section_coordinator'],[club.general,'general_coordinator'],[club.coach,'coach']]){
+   await asUser(db,actor,"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:ID.secondary})]);
+   await rpc(db,actor,'public.set_callup_publication_role($1,null,$2)',[club.id,role]);
+  }
   const scope=await rpc(db,club.section,'public.club_setup_access()');
   assert.deepEqual(new Set(scope.teams.filter(x=>x.operational).map(x=>x.id)),new Set(club.teams.map(x=>x.team)));
   assert.deepEqual(await rpc(db,club.general,'public.read_callup_week_workflow($1,$2)',[monday,other.id]),[]);
@@ -114,13 +118,19 @@ test('reinforcement requests are justified, eligible, private, and independent o
  assert.deepEqual((await details('secondary')).amendment,null);
  assert.equal((await details('secondary')).callup,null);
  await asOwner(db,"insert into club_memberships values($1,$2,$3,'delegate')",[ID.coach,ID.club,ID.team]);
- assert.equal((await details('coach')).can_acknowledge,false);
+ await assert.rejects(details('coach'),{code:'42501'});
+ await assert.rejects(request('coach',reinforcement,'Motiu fictici'),{code:'42501'});
  await rpc(db,'secondary','public.save_club_callup($1,$2,0,$3,true)',[...args,[callupIds.starter]]);
- const both=await details('coach');
- assert.equal(both.can_edit,false);
- assert.equal(both.can_publish,false);
- assert.equal(both.can_acknowledge,true);
- assert.equal(both.can_request_reinforcement,true);
- assert.equal(both.callup.players[0].id,callupIds.starter);
+ await asUser(db,'coach',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:randomUUID()})]);
+ await rpc(db,'coach','public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,'delegate']);
+ const delegate=await details('coach');
+ assert.equal(delegate.can_acknowledge,true);
+ assert.equal(delegate.can_request_reinforcement,false);
+ assert.equal(delegate.callup.players[0].id,callupIds.starter);
+ await rpc(db,'coach','public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,'coach']);
+ const coach=await details('coach');
+ assert.equal(coach.can_acknowledge,false);
+ assert.equal(coach.can_request_reinforcement,true);
+ assert.equal(coach.callup,null);
  assert.deepEqual((await details('delegate')).reinforcement_requests,[]);
 });

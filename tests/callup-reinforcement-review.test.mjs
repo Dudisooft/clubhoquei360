@@ -20,7 +20,7 @@ test('publication follows the role stored for this session and rechecks the live
  const first=crypto.randomUUID(),second=crypto.randomUUID();
  const currentRole=async()=>(await asUser(db,'secondary','select public.read_active_callup_role($1) role',[ID.club])).rows[0].role;
  await session(first);
- assert.equal((await detail()).can_publish,false);
+ await assert.rejects(detail(),{code:'42501'});
  await assert.rejects(save(true,0),{code:'42501'});
  await assert.rejects(choose('general_coordinator','delegate'),{code:'42501'});
  await choose('coach');

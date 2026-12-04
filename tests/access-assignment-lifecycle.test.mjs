@@ -44,6 +44,8 @@ test('assignment states affect protected reads and writes without removing anoth
  const read=team=>asUser(db,'coach','select public.read_callup_team_roster($1)',[team]);
  const request=()=>asUser(db,'coach','select public.request_callup_reinforcement($1,$2,$3,$4)',
   [ID.match,ID.team,callupIds.reinforcement,'Petició fictícia']);
+ await asUser(db,'coach',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ await asUser(db,'coach',"select public.set_callup_publication_role($1,$2,'coach')",[ID.club,ID.team]);
  await read(ID.team);await read(ID.otherTeam);await request();
  await assert.rejects(call('alien',ID.club,first.id,'suspend'),{code:'42501'});
  await call('manager',ID.club,first.id,'suspend');

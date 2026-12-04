@@ -807,8 +807,10 @@ $('previewRole').onchange=async()=>{
    if(version===sessionVersion)$('workspaceStatus').textContent=error.message;
   }
  }
- if(isIgualadaPilot&&detail){
-  try{await loadDetail(detail.fixture.fixture_id,detail.fixture.team_id,version);}
+ const openFixture=detail?.fixture?.fixture_id||(callupPage?params.get('partit'):null);
+ const openTeam=detail?.fixture?.team_id||(callupPage?params.get('equip'):null);
+ if(isIgualadaPilot&&openFixture&&openTeam){
+  try{await loadDetail(openFixture,openTeam,version);}
   catch(error){
    if(version===sessionVersion){
     detail=null;
