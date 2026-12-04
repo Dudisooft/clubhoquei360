@@ -8,6 +8,7 @@ import {readLineupSummary} from './match-provenance.js';
 import {readModeAccess,modeAllowed,activateCatalogue} from './match-mode-access.js';
 import {renderCalendarChanges} from './match-calendar-changes.js';
 import {mountCallupDocuments} from './callup-documents.js';
+import {mountAuthorizedMatchHub} from './sport-ui-integration.js';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),catalogue=params.get('catalogue'),mode=params.get('mode');
 let access,fixture;
 const href=id=>operativeMatchHref(id,mode,fixture);
@@ -54,6 +55,8 @@ const href=id=>operativeMatchHref(id,mode,fixture);
  applyWorkspaceSkin(club?.clubs?.name||'',{club_id:club?.club_id});
  fixture=f;mountOfficialPreview({db,root:document.querySelector('main'),getCatalogue:()=>catalogue});readLineupSummary(db,f).then(summary=>{$('lineupStatus').textContent=summary.text;});$('fixtureTitle').textContent=f.home_team+' – '+f.away_team;
  const relation=await db.from('federation_match_teams').select('side,federation_team_entries(club_team_id)').eq('match_id',catalogue);
+ void mountAuthorizedMatchHub($('officialMatchHub'),{db,fixture:f,club,access,
+  relations:relation.error?[]:relation.data||[]}).catch(()=>{});
  if(!relation.error){
   const titleSide=side=>{
    const team=relation.data.find(item=>item.side===side)?.federation_team_entries?.club_team_id;
