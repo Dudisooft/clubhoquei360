@@ -1,6 +1,7 @@
 import {ACTIONS,CATEGORIES,action,fmt,parseTime,effectiveEvents,aggregate,eventCsv,csv} from './stats-model.js';
 import {AnalysisClock} from './stats-clock.js';
 import {StatsStore} from './stats-store.js?v=temporary1';
+import {StatsStoreAnalyticsAdapter} from './video-stats-integration.js';
 import {StatsLiveSync} from './stats-realtime.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const requiredPlayer=code=>['assist','player_in','player_out'].includes(code)||action(code)?.category==='goalkeeper';
@@ -33,6 +34,7 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  let pendingRecovery=null,recordingTouched=false,temporaryRequest=null,temporaryRows=[],temporaryExpiryShown=null;
  let opened=false,clock=new AnalysisClock(),roster=[],names={home:'Local',away:'Visitant'},title='',side='home',playerId=null,pendingAction=null,view='record',editing=null,videoObject=null,sessionBusy=false,sessionConflict=false,ownSetupBusy=false,lastSave=0,lastClick=null,evolution=null,disposed=false;
  const store=new StatsStore(db,{onChange:()=>{if(opened)draw();}});
+ const analytics=new StatsStoreAnalyticsAdapter(store);
  const message=(text,error=false)=>{$('statsMessage').textContent=text;$('statsMessage').dataset.error=String(error);};
  const live=new StatsLiveSync(db,{refresh:async()=>{await store.refresh();return !!store.access.read;},onChange:()=>drawLive(),onError:e=>message('Actualització en directe pendent: '+e.message,true)});
  const run=fn=>async(...args)=>{try{await fn(...args);}catch(e){message(e.message||String(e),true);}};
@@ -47,7 +49,7 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  const playerLabel=id=>{const p=roster.find(p=>p.id===id);return p?'#'+p.dorsal+' '+p.full_name:id?'Identitat '+id:'Equip / sense jugador';};
  const eventOwner=e=>e.readonly?store.access.manage:store.access.manage||(e.operator_id===store.uid&&allowed(e.action,e.side,e.player_id));
  const download=(content,name,type)=>{const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- async function saveSession(){if(!writable()||sessionBusy||sessionConflict||pendingRecovery)return;recordingTouched=true;sessionBusy=true;try{await store.saveSession(clock.snapshot());lastSave=Date.now();message('Sessió desada al servidor.');}catch(e){if(e.code==='40001'){clock.pause();sessionConflict=true;$('statsRestore').hidden=false;message('Un altre dispositiu ha desat aquest rellotge. La còpia local es conserva: revisa-la abans de recuperar-la.',true);}else message('Rellotge conservat localment; desament compartit pendent: '+e.message,true);}finally{sessionBusy=false;drawClock();}}
+ async function saveSession(){if(!writable()||sessionBusy||sessionConflict||pendingRecovery)return;recordingTouched=true;sessionBusy=true;try{await analytics.saveVideoSessionState({clock});lastSave=Date.now();message('Sessió desada al servidor.');}catch(e){if(e.code==='40001'){clock.pause();sessionConflict=true;$('statsRestore').hidden=false;message('Un altre dispositiu ha desat aquest rellotge. La còpia local es conserva: revisa-la abans de recuperar-la.',true);}else message('Rellotge conservat localment; desament compartit pendent: '+e.message,true);}finally{sessionBusy=false;drawClock();}}
  async function chunks(items){if(items.length)recordingTouched=true;for(const segment of items){if(segment.duration_ms<=0)continue;await store.enqueue({...segment,origin:clock.mode,validation:'recorded',player_id:null,assist_player_id:null});}drawReports();}
  async function pause(){const observed=clock.pause();drawClock();await chunks(observed);await saveSession();}
  function setView(next){view=next;draw();if(next!=='record'&&clock.running)pause().catch(e=>message(e.message,true));}
@@ -252,10 +254,10 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
    if(opened&&store.match===match){roster=players;names=teamNames;draw();return;}
    if(opened&&clock.running)await pause();opened=false;await live.stop();if(videoObject){URL.revokeObjectURL(videoObject);videoObject=null;}$('statsVideo').pause();$('statsVideo').removeAttribute('src');$('statsVideo').hidden=true;$('statsVideoFile').value='';
    roster=players;names=teamNames;title=matchTitle;sessionConflict=false;lastClick=null;pendingAction=null;playerId=null;side='home';evolution=null;pendingRecovery=null;recordingTouched=false;temporaryRows=[];temporaryRequest=null;temporaryExpiryShown=null;
-   try{await store.open(match,uid);const local=store.localClock(),remote=store.session;const recover=local&&(!remote||(local.serverRevision>=remote.revision&&Date.parse(local.savedAt)>Date.parse(remote.updated_at)));clock=new AnalysisClock(recover?local.state:remote?.state);if(!local&&!remote&&['video','live'].includes(initialMode))clock.mode=initialMode;opened=true;if(store.access.temporary_manage){const r=await db.rpc('match_temporary_list',{p_match:match});if(r.error)throw r.error;temporaryRows=r.data||[];}const recoverySegment=(recover?local.state:remote?.state)?.pendingPossession;if(recoverySegment&&!store.events.some(e=>e.id===recoverySegment.id)&&!store.pending.some(p=>p.event.id===recoverySegment.id))pendingRecovery=recoverySegment;
-    if(!local&&!remote&&initialVideo){try{clock.videoUrl=normalizeVideoUrl(initialVideo);}catch{}}
+   try{const session=await analytics.loadSession(match,{uid});clock=new AnalysisClock(session?.state);if(!session?.local&&!session?.remote&&['video','live'].includes(initialMode))clock.mode=initialMode;opened=true;if(store.access.temporary_manage){const r=await db.rpc('match_temporary_list',{p_match:match});if(r.error)throw r.error;temporaryRows=r.data||[];}const recoverySegment=session?.state?.pendingPossession;if(recoverySegment&&!store.events.some(e=>e.id===recoverySegment.id)&&!store.pending.some(p=>p.event.id===recoverySegment.id))pendingRecovery=recoverySegment;
+    if(!session?.local&&!session?.remote&&initialVideo){try{clock.videoUrl=normalizeVideoUrl(initialVideo);}catch{}}
     $('statsVideoUrl').value=clock.videoUrl;
-    message(store.access.read?(recover?'Sessió recuperada de la còpia local, amb el rellotge pausat.'+(pendingRecovery?' Hi ha un tram pendent: recupera’l explícitament abans de reprendre el registre.':''):'Estadístiques connectades. El rellotge d’anàlisi és independent de l’oficial.'):'No tens permisos d’anàlisi per a aquest partit. Els permisos oficials no donen accés avançat automàticament.',!store.access.read);
+    message(store.access.read?(session?.preferLocal?'Sessió recuperada de la còpia local, amb el rellotge pausat.'+(pendingRecovery?' Hi ha un tram pendent: recupera’l explícitament abans de reprendre el registre.':''):'Estadístiques connectades. El rellotge d’anàlisi és independent de l’oficial.'):'No tens permisos d’anàlisi per a aquest partit. Els permisos oficials no donen accés avançat automàticament.',!store.access.read);
     view=(writable()||(['video','live'].includes(initialMode)&&store.access.club_manager))?'record':'report';draw();if(store.access.read){await live.start({match,uid});}
    }catch(e){opened=true;store.access={read:false};draw();message('Estadístiques no disponibles: '+e.message+'. Cal instal·lar i verificar la migració del mòdul abans d’habilitar-lo.',true);}
   },

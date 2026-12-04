@@ -14,3 +14,23 @@ export function validateVideoBookmarkContract(bookmarks){
  }
  return bookmarks;
 }
+
+// Keep the analysis session, recovery copy and revision in the existing store.
+// The video UI and live analytics can both open this same match-scoped adapter.
+export class StatsStoreAnalyticsAdapter {
+ constructor(store){this.store=store;}
+
+ async loadSession(matchId,{uid=this.store.uid}={}){
+  await this.store.open(matchId,uid);
+  if(this.store.match!==matchId||this.store.uid!==uid||!this.store.access.read)return null;
+  const local=this.store.localClock(),remote=this.store.session;
+  const preferLocal=local&&(!remote||
+   (local.serverRevision>=remote.revision&&Date.parse(local.savedAt)>Date.parse(remote.updated_at)));
+  return {state:preferLocal?local.state:remote?.state,local,remote,preferLocal};
+ }
+
+ async saveVideoSessionState({clock}){
+  if(!this.store.match||!this.store.access.read)throw Object.assign(Error('Sessió d’anàlisi no autoritzada.'),{code:'42501'});
+  return this.store.saveSession(clock.snapshot());
+ }
+}
