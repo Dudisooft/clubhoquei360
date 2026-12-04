@@ -46,6 +46,8 @@ test('CSV checks scope, previews without writes, commits once and rejects stale 
  assert.deepEqual(teamPlan.map(row=>row.status),['new','new']);
  await load('manager','teams',ID.season,teams,teamPlan);
  await asOwner(db,'insert into club_memberships values ($1,$2,null,$3)',[ID.manager,ID.club,'general_coordinator']);
+ await asUser(db,'manager',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ await asUser(db,'manager','select public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,'general_coordinator']);
  assert.ok((await access('manager')).teams.some(team=>team.team_name==='Sense partits'&&team.operational));
  const clubs=[{nom:'Club CSV'}];
  await load('principal','clubs',null,clubs,await load('principal','clubs',null,clubs));
