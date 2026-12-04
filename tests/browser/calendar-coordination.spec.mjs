@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {weeklyCallupWorkbook} from '../../callup-xlsx.js';
 // Calendar-only fixtures; no Google identity or productive request is used.
-test('manual calendar review saves only an identified own-club observation',async({page})=>{
+for(const format of ['JSON','XLSX'])test('manual '+format+' calendar review saves only an identified own-club observation',async({page})=>{
  await page.route('**/coordination-fixture.html',r=>r.fulfill({contentType:'text/html',body:'<main id="root"></main><script type="module">'+
  "import {mountCoordinationCalendar} from './calendar-coordination.js';"+
  "const config={clubId:'club-fictici',seasonId:'season',documentId:'document-fictici',seasonStartYear:2026,calendarBlocks:[3,21],lastColumn:'T',teams:[{header:'Infantil FICTICI',teamId:'team'}],ownLabels:['IHC']};"+
@@ -12,7 +13,20 @@ test('manual calendar review saves only an identified own-club observation',asyn
  await page.getByText('Revisa el calendari de coordinació',{exact:true}).click();
  const pack={clubId:'club-fictici',seasonId:'season',documentId:'document-fictici',tab:{id:123,title:'5-6 Des',index:0},
   blocks:[{firstRow:3,rows:[[],['Partit'],['Hora']]},{firstRow:21,rows:[['','Infantil FICTICI'],['Partit','Rival FICTICI - IHC'],['Hora','Div 20,30h']]}]};
- await page.getByLabel('Importa només les files de calendari').setInputFiles({name:'calendar-only.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});
+ if(format==='XLSX'){
+  const rows=Array(24);
+  for(const block of pack.blocks)block.rows.forEach((row,index)=>{
+   if(row.length)rows[block.firstRow-1+index]=row;
+  });
+  const workbook=weeklyCallupWorkbook(rows,{sheetName:pack.tab.title});
+  await page.getByLabel('Full XLSX de calendari').setInputFiles({
+   name:'calendar.xlsx',mimeType:workbook.type,buffer:Buffer.from(await workbook.arrayBuffer())
+  });
+  await page.getByLabel('Pestanya del calendari XLSX').selectOption({label:'5-6 Des'});
+  await page.getByRole('button',{name:'Previsualitza el calendari XLSX'}).click();
+ }else{
+  await page.getByLabel('Importa només les files de calendari').setInputFiles({name:'calendar-only.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});
+ }
  await expect(page.getByRole('status')).toContainText('Font interna del club');
  await expect(page.locator('main')).toContainText('4/12/2026');
  expect(await page.evaluate(()=>window.commands)).toEqual([]);

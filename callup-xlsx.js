@@ -57,14 +57,14 @@ function zip(parts) {
  return new Blob([...files,...directory,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
-export function weeklyCallupWorkbook(rows) {
+export function weeklyCallupWorkbook(rows,{sheetName='Convocatòries'}={}) {
  const cells=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>
   '<c r="'+String.fromCharCode(65+j)+(i+1)+'"'+(i===0?' s="1"':'')+' t="inlineStr"><is><t xml:space="preserve">'+escape(value)+'</t></is></c>'
  ).join('')+'</row>').join('');
  return zip({
   '[Content_Types].xml':'<Types xmlns="'+ns+'/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
   '_rels/.rels':'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+office+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-  'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+office+'"><bookViews><workbookView/></bookViews><sheets><sheet name="Convocatòries" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+office+'"><bookViews><workbookView/></bookViews><sheets><sheet name="'+escape(sheetName)+'" sheetId="1" r:id="rId1"/></sheets></workbook>',
   'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+ns+'/package/2006/relationships"><Relationship Id="rId1" Type="'+office+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+office+'/styles" Target="styles.xml"/></Relationships>',
   'xl/styles.xml':'<styleSheet xmlns="'+sheet+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'+
    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF112F64"/><bgColor indexed="64"/></patternFill></fill></fills>'+
