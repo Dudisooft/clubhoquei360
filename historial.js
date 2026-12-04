@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,
 const fmt=v=>{let n=Math.max(0,Math.round(Number(v)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 const num=v=>Number.isFinite(Number(v))?Number(v):0;
 let paintHistoryClub=()=>{};
+let searchVisibleSportsRows=rows=>rows;
 let profileLink,catalogueCard,handleMatchCards,matchCards,newMatchCardState;
 let matchOwners=new Map();
 let isPlatformAdmin=false,clubList=[],selectedAdminClub=null;let matches=[],sources=[],members=[],states=[],players=[],allEvents=[],active=[],tab='club',selectedPlayer=null,comparePlayers=[],selectedMatch=null,selectedTeam=null,selectedCategory=null,clubTeams=[],clubEntries=[],clubRoster=[],clubPeople=[],selectedClubTeam=null,selectedFederationPerson=null,clubLoadError='';
@@ -22,7 +23,8 @@ const teamName=(m,side)=>{const f=source(m.id);return side==='home'?(f?.home_nam
 const score=(id,side)=>{let ev=events(id),f=source(id),official=f?.official_data;let goals=ev.filter(e=>e.team===side).reduce((n,e)=>n+(kind(e)==='gol'?1:kind(e)==='gol_resta'?-1:0),0);return ev.some(e=>kind(e)==='gol'||kind(e)==='gol_resta')?Math.max(0,goals):(official?.[side+'_score']??'—')};
 const count=(id,k,side)=>events(id).filter(e=>kind(e)===k&&(!side||e.team===side)).length;
 const playerEventCount=(id,p,k)=>events(id).filter(e=>kind(e)===k&&e.payload?.actor===p).length;
-const filterMatch=m=>catalog.accepts(m,selection())&&(!$('filter').value||[matchTitle(m),...(m._clubTeamIds||[]).map(id=>catalog.teams.find(t=>t.id===id)?.name||'')].join(' ').toLocaleLowerCase('ca').includes($('filter').value.toLocaleLowerCase('ca')));
+const filterMatch=m=>catalog.accepts(m,selection())&&searchVisibleSportsRows([m],$('filter').value,match=>
+ [matchTitle(match),...((match._clubTeamIds||[]).map(id=>catalog.teams.find(t=>t.id===id)?.name))]).length>0;
 const filtered=()=>matches.filter(m=>(m._officialOnly||hasHistoryMatch(m.id))&&filterMatch(m)).sort((a,b)=>new Date(b.starts_at||0)-new Date(a.starts_at||0));
 const btn=(label,action,id)=>'<button class="link" data-action="'+action+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
 const badge=(v,warning=false)=>'<span class="pill '+(warning?'warn':'good')+'">'+esc(v)+'</span>';
@@ -174,6 +176,7 @@ async function init(){
  const {excludedClubs, excludedMatches}=await import('./pilot-visibility.js');
  const {isIgualadaName}=await import('./pilot-igualada.js');
  ({applyWorkspaceSkin:paintHistoryClub}=await import('./workspace-skin.js'));
+ ({searchVisibleSportsRows}=await import('./sport-ui-integration.js'));
  const {data:{user}}=await db.auth.getUser();
  if(!user){$('status').textContent='Inicia sessió des del Centre de partit per consultar les dades privades.';return;}
  const [memberResponse,adminCheck,clubsResponse]=await Promise.all([

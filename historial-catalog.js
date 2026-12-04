@@ -52,7 +52,7 @@ function teamCompetitions(team){
  });
  return rows.length?section('Competicions de l’equip',dataTable(['Competició','Federació','Nom publicat'],rows)):'';
 }
-function visiblePeople(role='player'){const search=$('filter').value.toLocaleLowerCase('ca');return catalog.persons(selection(),role).filter(p=>!search||p.name.toLocaleLowerCase('ca').includes(search))}
+function visiblePeople(role='player'){return searchVisibleSportsRows(catalog.persons(selection(),role),$('filter').value,p=>[p.name])}
 async function loadClubCatalog(){
  const club=selectedAdminClub, request=++catalogueRequest;
  if(!club){catalog=new ClubCatalog();return false;}
@@ -91,7 +91,7 @@ function teamVerification(team){
  if(team.verification_status!=='pending')return 'Sense verificació registrada';
  return 'Pendent de verificació federativa directa';
 }
-function catalogueTeams(){const rows=catalog.teamsFor(selection()).filter(t=>!$('filter').value||[t.name,t.category].join(' ').toLocaleLowerCase('ca').includes($('filter').value.toLocaleLowerCase('ca')));return dataTable(['Categoria','Equip','Temporada','Plantilla','Staff','Verificació'],rows.map(t=>[btn(t.category,'clubcategory',t.category),teamLink(t),esc(seasonLabel(t.season_id)),catalog.persons({team:t.id},'player').length,catalog.persons({team:t.id},'staff').length,teamVerification(t)]))}
+function catalogueTeams(){const rows=searchVisibleSportsRows(catalog.teamsFor(selection()),$('filter').value,t=>[t.name,t.category]);return dataTable(['Categoria','Equip','Temporada','Plantilla','Staff','Verificació'],rows.map(t=>[btn(t.category,'clubcategory',t.category),teamLink(t),esc(seasonLabel(t.season_id)),catalog.persons({team:t.id},'player').length,catalog.persons({team:t.id},'staff').length,teamVerification(t)]))}
 function personTable(people){return dataTable(['Nom','Equips','Dorsals','Identitat'],people.map(p=>[personLink(p.name,p.key),[...new Set(p.rows.map(r=>catalog.entryTeam(r.entry_id)?.id))].map(ownTeamLink).join('<br>'),[...new Set(p.rows.map(r=>r.shirt_number).filter(Boolean))].map(esc).join(' / ')||'—',p.rows[0].player_id?'Identificador federatiu verificat':p.rows[0].external_person_id?'Codi federatiu':'Identitat per conciliar']))}
 function officialStats(person){const ids=new Set(person.rows.map(r=>r.player_id).filter(Boolean));const rows=catalog.stats.filter(s=>ids.has(s.player_id));return rows.length?dataTable(['Competició','PJ','Gols publicats','Assist.','Grogues','Blaves','Vermelles'],rows.map(s=>[esc(catalog.competitions.find(c=>c.id===s.competition_id)?.name),show(s.games),show(s.goals),show(s.assists),show(s.yellow_cards),show(s.blue_cards),show(s.red_cards)])):emptyStats}
 function renderPerson(key){const rows=catalog.roster.filter(r=>catalog.personKey(r)===key);if(!rows.length)return section('Fitxa no disponible','<p>No està autoritzada en el club seleccionat.</p>');const person={key,name:rows[0].display_name,role:rows[0].role,rows};
