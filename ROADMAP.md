@@ -1,5 +1,7 @@
 # Full de ruta
 
+L’acceptació funcional es planifica per club complet segons el [principi arquitectònic permanent](PROJECT_MASTER.md#principi-arquitectònic-permanent). La prioritat tècnica és el rol actiu i l’aïllament de totes les operacions. Després segueixen la integració estadística i les eines professionals comunes. Els partits i equips referenciats són casos de prova. L’abast inclou tota l’estructura acreditada de l’Igualada i la comprovació de replicabilitat amb el Manresa.
+
 1. **Revisar l’esquema esportiu del principal.** Instal·lat a partir de la còpia del 16/11 i les migracions posteriors, amb la revocació de la RPC antiga versionada. Acabar de contrastar les diferències amb la font actual en lectura i els controls de club, equip i partit. Mantenir l'entorn sense dades reals durant la prova.
 2. **Autorització.** Confirmar identitats i rol/àmbit de cada persona autoritzada. Alta local via mètode administratiu privat amb credencial nova. Verificar anònim, JWT antic, autenticat sense afiliació, club/equip aliè i permisos positius d'usuari autoritzat. Fer proves efímeres de permisos fora del pilot principal si calen identitats de prova.
 3. **Restauració abans de l'import.** Còpia xifrada del destí amb l’esquema inicial ja restaurada. Repetir després de les altes autoritzades o de qualsevol canvi d’esquema o permisos abans del primer import. Vegeu [BACKUP_RECOVERY](BACKUP_RECOVERY.md).
