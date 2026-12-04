@@ -66,6 +66,10 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  const results=document.createElement('div'),periodic=document.createElement('input');periodic.type='checkbox';
  const periodicLabel=document.createElement('label');periodicLabel.append(periodic,' Revisa periòdicament mentre aquesta pantalla sigui oberta');
  const manual=document.createElement('input');manual.type='file';manual.accept='application/json,.json';manual.setAttribute('aria-label','Importa només les files de calendari');
+ const xlsx=document.createElement('input');xlsx.type='file';xlsx.accept='.xlsx';xlsx.setAttribute('aria-label','Full XLSX de calendari');
+ const sheets=document.createElement('select');sheets.setAttribute('aria-label','Pestanya del calendari XLSX');
+ const xlsxReview=document.createElement('div');xlsxReview.hidden=true;
+ let workbook=null,xlsxVersion=0;
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>Promise.resolve().then(action).catch(e=>{if(active)status.textContent=e.message;});return b;};
  function currentConfig(){
   const next=JSON.parse(settings.value);
@@ -161,6 +165,34 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
   if(active)await refresh();
  });
  const verify=button('Actualitza el calendari del club',()=>refresh());
+ const previewXlsx=button('Previsualitza el calendari XLSX',async()=>{
+  const index=Number(sheets.value),sheet=workbook?.sheets?.[index];
+  if(!sheet)throw Error('Tria una pestanya del calendari.');
+  saveConfig();
+  const {readXlsxRange}=await import('./coordination-xlsx.js');
+  if(!active||workbook?.sheets?.[index]!==sheet)return;
+  const pack={clubId,seasonId:config.seasonId,documentId:config.documentId,
+   tab:{id:index,title:sheet.name,index},
+   blocks:config.calendarBlocks.map(firstRow=>({
+    firstRow,rows:readXlsxRange(sheet,firstRow,firstRow+2,config.lastColumn)
+   }))};
+  await refresh(manualSheetReader(pack,config));
+ });
+ xlsx.onchange=async()=>{
+  const version=++xlsxVersion,file=xlsx.files?.[0];
+  workbook=null;xlsxReview.hidden=true;sheets.replaceChildren();
+  if(!file)return;
+  try{
+   if(file.size>5*1024*1024)throw Error('El fitxer XLSX supera el límit de 5 MB.');
+   const {readBrowserXlsxFile}=await import('./coordination-xlsx.js');
+   const read=await readBrowserXlsxFile(await file.arrayBuffer());
+   if(!active||version!==xlsxVersion)return;
+   workbook=read;
+   sheets.replaceChildren(...read.sheets.map((sheet,index)=>new Option(sheet.name,index)));
+   xlsxReview.hidden=false;
+  }catch(error){if(active&&version===xlsxVersion)status.textContent=error.message;}
+ };
+ xlsxReview.append(sheets,previewXlsx);
  manual.onchange=async()=>{
   const file=manual.files?.[0];if(!file)return;
   try{if(file.size>50000)throw Error('Importació massa gran; només s’admeten les files de calendari');saveConfig();await refresh(manualSheetReader(JSON.parse(await file.text()),config));}
@@ -168,6 +200,6 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  };
  periodic.onchange=()=>schedule();
  const note=document.createElement('p');note.textContent='Només calendari. No adjuntis llistes de jugadors. La configuració es conserva en aquest navegador; el token Google només en memòria. No s’activa cap servei quan tanques aquesta pantalla.';
- details.append(summary,settings,client,connect,verify,periodicLabel,manual,status,results);root.append(details);
+ details.append(summary,settings,client,connect,verify,periodicLabel,manual,xlsx,xlsxReview,status,results);root.append(details);
  return ()=>{active=false;request++;clearTimeout(timer);token=null;snapshot=null;root.replaceChildren();root.hidden=true;};
 }
