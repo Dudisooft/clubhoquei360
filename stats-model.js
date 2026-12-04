@@ -56,6 +56,9 @@ export function aggregate(events,{side,playerId=null,coverage=[]}={}){
     // Goals and shots are separate observations. An official goal alone does not
     // manufacture a shot; no efficiency is shown for an inconsistent sample.
     effectiveness:percent(goals,shots),recoveries:count('recovery',['recovery']),losses:count('loss',['loss']),fouls:count('foul',['foul']),saves,
+    goalsConceded:count('goalkeeper',['goal_conceded']),keeperTargets:count('goalkeeper',['goalkeeper_target']),
+    reboundsConceded:count('goalkeeper',['goalkeeper_rebound']),secondInterventions:count('goalkeeper',['goalkeeper_second']),
+    keeperExitsComplete:count('goalkeeper',['goalkeeper_exit_complete']),keeperExitsFailed:count('goalkeeper',['goalkeeper_exit_failed']),
     possessionMs:observedMs?possessionMs:null,possessionPercent:observedMs?Math.round(possessionMs/observedMs*1000)/10:null,observedMs,
     participationMs:playerId?participation(rows.filter(e=>e.player_id===playerId)):null,actions:rows.length};
 }

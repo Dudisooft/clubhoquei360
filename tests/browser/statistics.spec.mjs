@@ -114,6 +114,10 @@ test('recorded video analysis resumes on a fresh device with team and player rep
  await page.locator('[data-stats-player="'+ID.player+'"]').click();
  await page.locator('[data-stats-action=recovery]').click();
  await expect.poll(async()=>(await snapshot(request)).events.length).toBe(2);
+  await page.locator('#statsCategory').selectOption('goalkeeper');
+  await page.locator('[data-stats-player="'+ID.goalie+'"]').click();
+  await page.locator('[data-stats-action=save_block]').click();
+  await expect.poll(async()=>(await snapshot(request)).events.length).toBe(3);
  await page.locator('#statsTime').fill('03:30');
  await page.locator('#statsAdjust').click();
  await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.ms).toBe(210000);
@@ -134,6 +138,13 @@ test('recorded video analysis resumes on a fresh device with team and player rep
   await resumed.locator('[data-stats-view=report]').click();
   await expect(resumed.locator('#statsTeamReport tr').filter({hasText:'Passades totals'})).toContainText('1');
   await expect(resumed.locator('#statsPlayerReport')).toContainText('Jugadora fictícia 3');
+  await expect(resumed.locator('#statsKeeperReport tr').filter({hasText:'Portera fictícia 1'}).locator('td').first()).toHaveText('1');
+  await resumed.locator('[data-stats-view=evolution]').click();
+  await resumed.locator('#statsLoadEvolution').click();
+  await expect(resumed.locator('#statsMessage')).toContainText('Comparatives carregades');
+  await resumed.locator('#statsEvolutionTeam').selectOption({index:1});
+  await expect(resumed.locator('#statsEvolutionReport')).toContainText('Temporada del partit actiu');
+  await expect(resumed.locator('#statsEvolutionReport tr').filter({hasText:'Equip complet'})).toContainText('1');
   const after=await snapshot(request);
   expect(after.events).toEqual(expect.arrayContaining([
    expect.objectContaining({origin:'video',player_id:null,action:'pass_complete'}),

@@ -5,6 +5,8 @@ import {StatsStoreAnalyticsAdapter} from './video-stats-integration.js';
 import {StatsLiveSync} from './stats-realtime.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const requiredPlayer=code=>['assist','player_in','player_out'].includes(code)||action(code)?.category==='goalkeeper';
+const keeperMetrics=[['saves','Aturades'],['goalsConceded','Gols encaixats'],['keeperTargets','Xuts a porteria registrats'],['reboundsConceded','Rebuigs concedits'],['secondInterventions','Segones intervencions'],['keeperExitsComplete','Sortides correctes'],['keeperExitsFailed','Sortides fallades']];
+const seasonMetrics=[['goals','Gols'],['assists','Assistències'],['shots','Xuts'],['passes','Passades'],['recoveries','Recuperacions'],['losses','Pèrdues'],...keeperMetrics];
 const value=v=>v===null||v===undefined?'No registrat':String(v);
 const percent=v=>v===null||v===undefined?'—':v+'%';
 const options=(items,current)=>items.map(([id,label])=>`<option value="${esc(id)}" ${id===current?'selected':''}>${esc(label)}</option>`).join('');
@@ -103,6 +105,18 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
   const ids=new Set([...roster.map(p=>p.id),...ev.flatMap(e=>[e.player_id,e.assist_player_id]).filter(Boolean)]);
   $('statsPlayerReport').innerHTML='<table class="stats-table"><thead><tr><th>Jugador</th><th>Participació</th><th>Gols</th><th>Assist.</th><th>Xuts</th><th>Passades</th><th>Recup.</th><th>Pèrdues</th><th>Faltes</th><th>Aturades</th></tr></thead><tbody>'+[...ids].map(id=>{const p=roster.find(p=>p.id===id),t=aggregate(ev,{side:p?.team,playerId:id});return '<tr><th>'+esc(playerLabel(id))+'</th><td>'+esc(t.participationMs===null?'No registrada':fmt(t.participationMs))+'</td>'+['goals','assists','shots','passes','recoveries','losses','fouls','saves'].map(k=>'<td>'+esc(value(t[k]))+'</td>').join('')+'</tr>';}).join('')+'</tbody></table>';
   $('statsCoveragePanel').hidden=!store.access.manage;$('statsCoverageList').textContent=store.coverage.map(c=>(names[c.side]||c.side)+' · '+(CATEGORIES[c.category]||c.category)+': '+(c.complete?'completa':'parcial')).join(' | ')||'Cap cobertura completa declarada.';
+  let keeperReport=$('statsKeeperReport');
+  if(!keeperReport){
+   keeperReport=document.createElement('div');keeperReport.id='statsKeeperReport';keeperReport.className='stats-table-wrap';
+   $('statsPlayerReport').after(keeperReport);
+  }
+  const keeperIds=new Set([...roster.filter(p=>p.position==='goalkeeper').map(p=>p.id),...ev.filter(e=>e.player_id&&action(e.action)?.category==='goalkeeper').map(e=>e.player_id)]);
+  const keepers=[...keeperIds].map(id=>[playerLabel(id),aggregate(ev,{playerId:id})]);
+  keeperReport.innerHTML='<h3>Porteria</h3>'+reportTable('Porter',keeperMetrics,keepers);
+ }
+ function reportTable(label,metrics,rows){
+  if(!rows.length)return '<p class="muted">Sense dades disponibles.</p>';
+  return '<table class="stats-table"><thead><tr><th>'+esc(label)+'</th>'+metrics.map(([,name])=>'<th>'+esc(name)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([name,totals])=>'<tr><th>'+esc(name)+'</th>'+metrics.map(([key])=>'<td>'+esc(value(totals[key]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  }
  function drawHistory(){
   const ev=[...currentEvents(),...($('statsShowVoided').checked?store.optimistic().filter(e=>e.validation==='void'):[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))||b.match_ms-a.match_ms);
@@ -227,11 +241,16 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  $('statsEditCancel').onclick=()=>$('statsEdit').close();$('statsEditSide').onchange=editPlayers;$('statsEditAction').onchange=()=>{$('statsEditDurationLabel').hidden=$('statsEditAction').value!=='possession';};
  $('statsEditForm').onsubmit=async e=>{e.preventDefault();try{const ms=parseTime($('statsEditTime').value);if(ms===null)throw Error('Temps no vàlid.');const code=$('statsEditAction').value;await revise(editing,{action:code,side:$('statsEditSide').value,player_id:$('statsEditPlayer').value||null,assist_player_id:code==='goal'?$('statsEditAssist').value||null:null,period:Number($('statsEditPeriod').value),match_ms:ms,duration_ms:code==='possession'?Math.round(Number($('statsEditDuration').value)*1000):null,note:$('statsEditNote').value});$('statsEdit').close();}catch(err){$('statsEditMessage').textContent=err.message;}};
  $('statsLoadEvolution').onclick=run(async()=>{
+  const context=store.context;
+  if(!context||!store.access.read)return;
   message('Carregant comparatives autoritzades…');
   const [contexts,matches,players,events,official,coverage,sources]=await Promise.all(['stats_matches','pilot_matches','pilot_players','stats_events','pilot_events','stats_coverage','federation_match_sources'].map(t=>store.all(t)));
-  const allowedMatches=new Set(contexts.map(c=>c.match_id));evolution={contexts,matches,players,events:events.filter(e=>allowedMatches.has(e.match_id)),official:official.filter(e=>allowedMatches.has(e.match_id)),coverage,sources};
-  const teams=[...new Set(contexts.flatMap(c=>[c.home_team_id,c.away_team_id]).filter(Boolean))];
-  $('statsEvolutionTeam').innerHTML=options([['','Selecciona equip'],...teams.map(id=>{const c=contexts.find(c=>[c.home_team_id,c.away_team_id].includes(id)),m=matches.find(m=>m.id===c.match_id);return [id,(c.home_team_id===id?m?.home_team:m?.away_team)||id];})],'');message('Comparatives carregades.');
+  if(store.context?.match_id!==context.match_id||!store.access.read)return;
+  const scoped=contexts.filter(c=>c.club_id===context.club_id&&c.season_id===context.season_id);
+  const allowedMatches=new Set(scoped.map(c=>c.match_id));
+  evolution={contexts:scoped,matches,players,events:events.filter(e=>allowedMatches.has(e.match_id)),official:official.filter(e=>allowedMatches.has(e.match_id)),coverage,sources};
+  const teams=[...new Set(scoped.flatMap(c=>[c.home_team_id,c.away_team_id]).filter(Boolean))];
+  $('statsEvolutionTeam').innerHTML=options([['','Selecciona equip'],...teams.map(id=>{const c=scoped.find(c=>[c.home_team_id,c.away_team_id].includes(id)),m=matches.find(m=>m.id===c.match_id);return [id,(c.home_team_id===id?m?.home_team:m?.away_team)||id];})],'');drawEvolution();message('Comparatives carregades.');
  });
  function drawEvolution(){
   if(!evolution)return;const team=$('statsEvolutionTeam').value,pkey=$('statsEvolutionPlayer').value;
@@ -239,7 +258,18 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
   const contexts=evolution.contexts.filter(c=>[c.home_team_id,c.away_team_id].includes(team));const ids=new Set(contexts.map(c=>c.match_id));
   const persons=evolution.players.filter(p=>{const c=contexts.find(c=>c.match_id===p.match_id);return c&&p.team===(c.home_team_id===team?'home':'away');});
   $('statsEvolutionPlayer').innerHTML=options([['','Equip complet'],...[...new Map(persons.map(p=>[playerKey(p),[playerKey(p),p.full_name]])).values()]],pkey);
-  $('statsEvolutionReport').innerHTML='<table class="stats-table"><thead><tr><th>Partit</th><th>Gols</th><th>Xuts</th><th>Passades</th><th>Recup.</th><th>Pèrdues</th></tr></thead><tbody>'+evolution.matches.filter(m=>ids.has(m.id)).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))).map(m=>{const c=contexts.find(c=>c.match_id===m.id),side=c.home_team_id===team?'home':'away',p=persons.find(p=>p.match_id===m.id&&playerKey(p)===pkey);const rows=effectiveEvents(evolution.events.filter(e=>e.match_id===m.id),evolution.official.filter(e=>e.match_id===m.id));const t=pkey&&!p?{}:aggregate(rows,{side,playerId:pkey?p?.id:null,coverage:evolution.coverage.filter(c=>c.match_id===m.id)});return '<tr><th>'+esc(m.title)+'</th>'+['goals','shots','passes','recoveries','losses'].map(k=>'<td>'+esc(value(t[k]))+'</td>').join('')+'</tr>';}).join('')+'</tbody></table>';
+  const rows=evolution.matches.filter(m=>ids.has(m.id)).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))).map(m=>{
+   const c=contexts.find(c=>c.match_id===m.id),side=c.home_team_id===team?'home':'away';
+   const player=persons.find(p=>p.match_id===m.id&&playerKey(p)===pkey);
+   const events=effectiveEvents(evolution.events.filter(e=>e.match_id===m.id),evolution.official.filter(e=>e.match_id===m.id));
+   const totals=pkey&&!player?{}:aggregate(events,{side,playerId:player?.id,coverage:evolution.coverage.filter(c=>c.match_id===m.id)});
+   return [m.title,totals];
+  });
+  const summary=Object.fromEntries(seasonMetrics.map(([key])=>{
+   const observed=rows.map(([,totals])=>totals[key]).filter(Number.isFinite);
+   return [key,observed.length?observed.reduce((sum,n)=>sum+n,0):null];
+  }));
+  $('statsEvolutionReport').innerHTML=(rows.length?'<h3>Temporada del partit actiu</h3><p class="muted">Totals de les observacions disponibles als partits autoritzats.</p>'+reportTable('Àmbit',seasonMetrics,[[pkey?'Jugador seleccionat':'Equip complet',summary]])+'<h3>Desglossament per partit</h3>':'')+reportTable('Partit',seasonMetrics,rows);
  }
  $('statsEvolutionTeam').onchange=()=>{$('statsEvolutionPlayer').value='';drawEvolution();};$('statsEvolutionPlayer').onchange=drawEvolution;
  const timer=setInterval(()=>{if(!opened||disposed)return;if(store.access.temporary&&Date.parse(store.access.temporary.expires_at)<=Date.now()&&temporaryExpiryShown!==store.access.temporary.id){temporaryExpiryShown=store.access.temporary.id;clock.running=false;clock.possession=null;draw();}clock.advance();drawClock();if(clock.running&&writable()){try{store.saveLocalClock(clock.snapshot());}catch(e){clock.running=false;message('No es pot recuperar el rellotge local: '+e.message,true);}if(Date.now()-lastSave>=5000){lastSave=Date.now();chunks(clock.flush()).then(saveSession).catch(e=>message(e.message,true));}}},200);
@@ -254,6 +284,9 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
    if(opened&&store.match===match){roster=players;names=teamNames;draw();return;}
    if(opened&&clock.running)await pause();opened=false;await live.stop();if(videoObject){URL.revokeObjectURL(videoObject);videoObject=null;}$('statsVideo').pause();$('statsVideo').removeAttribute('src');$('statsVideo').hidden=true;$('statsVideoFile').value='';
    roster=players;names=teamNames;title=matchTitle;sessionConflict=false;lastClick=null;pendingAction=null;playerId=null;side='home';evolution=null;pendingRecovery=null;recordingTouched=false;temporaryRows=[];temporaryRequest=null;temporaryExpiryShown=null;
+   $('statsEvolutionTeam').replaceChildren(new Option('Selecciona equip',''));
+   $('statsEvolutionPlayer').replaceChildren(new Option('Equip complet',''));
+   $('statsEvolutionReport').replaceChildren();
    try{const session=await analytics.loadSession(match,{uid});clock=new AnalysisClock(session?.state);if(!session?.local&&!session?.remote&&['video','live'].includes(initialMode))clock.mode=initialMode;opened=true;if(store.access.temporary_manage){const r=await db.rpc('match_temporary_list',{p_match:match});if(r.error)throw r.error;temporaryRows=r.data||[];}const recoverySegment=session?.state?.pendingPossession;if(recoverySegment&&!store.events.some(e=>e.id===recoverySegment.id)&&!store.pending.some(p=>p.event.id===recoverySegment.id))pendingRecovery=recoverySegment;
     if(!session?.local&&!session?.remote&&initialVideo){try{clock.videoUrl=normalizeVideoUrl(initialVideo);}catch{}}
     $('statsVideoUrl').value=clock.videoUrl;
