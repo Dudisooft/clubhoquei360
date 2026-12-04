@@ -1,3 +1,5 @@
+import {validateVideoBookmarkContract} from './video-stats-integration.js';
+
 /* Shared Supabase persistence. A local outbox is a recovery mechanism, never
  * evidence that a server write succeeded. UUID + mutation UUID survive retries. */
 export class StatsStore {
@@ -65,6 +67,7 @@ export class StatsStore {
   saveLocalClock(state){this.storage.setItem(this.key('clock'),JSON.stringify({state,serverRevision:this.session?.revision||0,savedAt:new Date().toISOString()}));}
   localClock(){try{return JSON.parse(this.storage.getItem(this.key('clock'))||'null');}catch{return null;}}
   async saveSession(state){
+    if(Object.hasOwn(state,'videoBookmarks'))validateVideoBookmarkContract(state.videoBookmarks);
     const generation=this.generation,match=this.match;this.saveLocalClock(state);
     const response=await this.db.rpc('stats_save_session',{p_match:match,p_expected:this.session?.revision||0,p_state:state});
     if(generation!==this.generation)return null;
