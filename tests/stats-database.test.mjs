@@ -3,6 +3,25 @@ import assert from 'node:assert/strict';
 import {createDatabase,ID,asUser,asOwner,event,write} from './helpers/stats-db.mjs';
 let db;test.before(async()=>db=await createDatabase());test.after(async()=>await db.close());
 const grant=(user,scope={})=>asUser(db,'principal','select * from public.stats_grant($1::jsonb)',[JSON.stringify({match_id:ID.match,user_id:ID[user],role:'operator',categories:['pass'],sides:['home'],player_ids:[],expires_at:'2099-01-01T00:00:00Z',...scope})]);
+test('active sporting role limits derived analysis access and preserves exact match grants',async t=>{
+ const isolated=await createDatabase();t.after(()=>isolated.close());
+ await asOwner(isolated,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'delegate')",
+  [ID.coach,ID.club,ID.team]);
+ const capabilities=async match=>(await asUser(isolated,'coach','select public.stats_access($1) data',[match])).rows[0].data;
+ const choose=role=>asUser(isolated,'coach','select public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,role]);
+ await asUser(isolated,'coach',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ assert.equal((await capabilities(ID.match)).read,false);
+ await choose('coach');
+ assert.equal((await capabilities(ID.match)).read,true);
+ await choose('delegate');
+ assert.equal((await capabilities(ID.match)).read,false);
+ await assert.rejects(write(isolated,'coach',event()),{code:'42501'});
+ await asOwner(isolated,`insert into public.stats_assignments(match_id,user_id,role,categories,sides,expires_at,granted_by)
+  values($1,$2,'operator',array['pass'],array['home'],now()+interval '1 hour',$3)`,[ID.match,ID.coach,ID.manager]);
+ assert.equal((await capabilities(ID.match)).read,true);
+ assert.equal((await capabilities(ID.otherMatch)).read,false);
+ await write(isolated,'coach',event());
+});
 test('database derives identity, actor and provenance; immutable audit records a real correction',async()=>{
  const e=event({operator_id:ID.alien,club_id:ID.otherTeam,player_id:ID.player});const before=JSON.stringify((await asOwner(db,'select * from pilot_events')).rows);
  const saved=(await write(db,'principal',e)).rows[0];assert.equal(saved.operator_id,ID.principal);assert.equal(saved.club_id,ID.club);assert.equal(saved.team_id,ID.team);
