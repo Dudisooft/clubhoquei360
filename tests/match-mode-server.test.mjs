@@ -4,6 +4,7 @@ const C={comp:'60000000-0000-4000-8000-000000000001',group:'60000000-0000-4000-8
 let db;test.before(async()=>{db=await createDatabase();await asOwner(db,'select 1');await db.exec(`create table public.platform_admins(user_id uuid primary key,enabled boolean,role text);insert into public.platform_admins values('${ID.secondary}',true,'platform_superadmin');create or replace function app_private.is_platform_superadmin() returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.platform_admins p where p.user_id=auth.uid() and p.enabled and p.role='platform_superadmin')$$`);});test.after(async()=>await db.close());
 const access=async(user,args={p_match:ID.match})=>(await asUser(db,user,'select public.match_mode_access($1,$2) a',[args.p_catalogue||null,args.p_match||null])).rows[0].a;
 const setAge=age=>asOwner(db,"update teams set age_group=$1,age_group_source='FICTITIOUS VERIFIED FIXTURE' where id=$2",[age,ID.team]);
+const chooseExternal=role=>asUser(db,'external','select public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,role]);
 for(const [label,age] of [['OK Lliga','senior'],['Tercera Catalana','senior'],['Female senior, unknown division','senior'],['Júnior Or','junior'],['Júnior other division','junior']])test(label+' has both modes from metadata, irrespective of division label',async()=>{await setAge(age);const a=await access('delegate');assert.equal(a.base,true);assert.equal(a.advanced,true);assert.equal(a.operational_read,true);});
 test('lower category blocks ordinary operator, club admin and section coordinator despite forged metadata',async()=>{
  await setAge('youth');for(const user of ['delegate','manager','coach'])assert.equal((await access(user)).advanced,false);
@@ -17,7 +18,11 @@ test('lower category blocks ordinary operator, club admin and section coordinato
 test('only enabled superadmin and club-wide general coordinator get the lower-category exception',async()=>{
  await setAge('youth');assert.equal((await access('secondary')).advanced,true);
  await asOwner(db,'update platform_admins set enabled=false');assert.equal((await access('secondary')).advanced,false);await asOwner(db,"update platform_admins set enabled=true,role='support'");assert.equal((await access('secondary')).advanced,false);await asOwner(db,"update platform_admins set role='platform_superadmin'");
- await asOwner(db,'insert into club_memberships values($1,$2,null,$3)',[ID.external,ID.club,'general_coordinator']);assert.equal((await access('external')).advanced,true);
+ await asOwner(db,'insert into club_memberships values($1,$2,null,$3)',[ID.external,ID.club,'general_coordinator']);
+ await asUser(db,'external',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ assert.equal((await access('external')).advanced,false);
+ await chooseExternal('general_coordinator');
+ assert.equal((await access('external')).advanced,true);
  assert.equal((await access('manager')).advanced,false);assert.equal((await access('alien')).advanced,false);
 });
 test('unknown age metadata fails closed for an ordinary user; consultation does not write',async()=>{
@@ -73,14 +78,21 @@ test('revoking the source grant removes derived match writes and preserves indep
   values(gen_random_uuid(),$1,$2,'goal','home',$3)`,
  [match,ID.external,JSON.stringify({kind:'gol',details:{origin:'basic'}})]);
  await directWrite(C.future);
+ await chooseExternal('coach');
+ await assert.rejects(directWrite(C.future),{code:'42501'});
+ await directWrite(ID.match);
+ await chooseExternal('general_coordinator');
  await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
   [ID.club,origin.id,'suspend','Pausa de prova']);
+ await assert.rejects(directWrite(C.future),{code:'42501'});
+ await chooseExternal('coach');
  assert.equal((await access('external',{p_match:C.future})).operational_read,true); // Coaching still allows consultation.
  assert.equal((await asUser(db,'external','select 1 from pilot_members where match_id=$1',[C.future])).rows.length,0);
  await assert.rejects(directWrite(C.future),{code:'42501'});
  await directWrite(ID.match);
  await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
   [ID.club,origin.id,'resume','Represa de prova']);
+ await chooseExternal('general_coordinator');
  await directWrite(C.future);
  await asUser(db,'manager','select public.manage_access_assignments($1,$2,$3,$4)',
   [ID.club,origin.id,'revoke','Baixa de prova']);
