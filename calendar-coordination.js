@@ -1,4 +1,5 @@
 import {planCalendarObservation} from './calendar-observation.js';
+import {coordinationReviewLinks} from './import-coordination-integration.js';
 import {loadMatchCatalogue} from './match-catalogue.js';
 import {calendarSources} from './calendar-coordination-defaults.js';
 import {calendarRows,readSheetCalendar,googleSheetsReader,manualSheetReader,planCalendarRefresh} from './calendar-source-reader.js';
@@ -110,9 +111,11 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
   }
   for(const observation of snapshot.observations){
    const fixture=fixtures.find(f=>f.id===observation.matchId&&f.teamId===observation.teamId);
+   const links=coordinationReviewLinks(clubId,fixture,observation);
+   if(!links)continue;
    const item=document.createElement('section'),label=document.createElement('p');
    label.textContent=fixture.home_team+' - '+fixture.away_team+' · '+(observation.values.starts_at?new Date(observation.values.starts_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):observation.values.status)+' · Font del club, no federativa · '+(observation.comparison?.state==='identity_incomplete'?'Identitat federativa incompleta: revisió manual':'Correspondència pendent de confirmació operativa');
-   const link=document.createElement('a');link.textContent='Revisa i confirma a la fitxa del partit';link.href='./partit-consulta.html?'+new URLSearchParams({club:clubId,catalogue:fixture.id});
+   const link=document.createElement('a');link.textContent='Revisa i confirma a la fitxa del partit';link.href=links.match;
    const save=button('Desa l’evidència revisada',async()=>{
     if(!active||Date.now()-snapshot.at>600000)throw Error('La lectura ha caducat. Torna a revisar el full abans de desar');
     save.disabled=true;
@@ -125,7 +128,14 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
      if(active)status.textContent='Evidència interna desada. Revisa la discrepància i confirma els valors operatius a la fitxa; no s’ha canviat automàticament la data.';
     }finally{if(active)save.disabled=false;}
    });
-   item.append(label,save,' ',link);results.append(item);
+   item.append(label,save,' ',link);
+   if(links.callup){
+    const callup=document.createElement('a');
+    callup.textContent='Revisa la convocatòria potencialment afectada';
+    callup.href=links.callup;
+    item.append(' · ',callup);
+   }
+   results.append(item);
   }
   if(!snapshot.observations.length&&!snapshot.issues.length)status.textContent+=' · Sense dades de calendari per incorporar; no es cancel·la cap partit.';
  }
