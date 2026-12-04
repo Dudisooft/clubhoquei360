@@ -36,6 +36,16 @@ test('sports notes preserve authorship and require a current scoped coach or coo
    await assert.rejects(read(role),{code:'42501'});
    await assert.rejects(add(role),{code:'42501'});
   }
+  await asOwner(db,"insert into public.club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'delegate')",
+   [ID.secondary,ID.club,ID.team]);
+  await asUser(db,'secondary',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+  const choose=role=>asUser(db,'secondary','select public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,role]);
+  await assert.rejects(read('secondary'),{code:'42501'});
+  await choose('delegate');
+  await assert.rejects(read('secondary'),{code:'42501'});
+  await assert.rejects(add('secondary'),{code:'42501'});
+  await choose('general_coordinator');
+  assert.equal((await read('secondary')).rows.length,1);
   await assert.rejects(read('coach',[ID.club,ID.otherTeam,ID.player]),{code:'42501'});
   await assert.rejects(add('coach','Text amb identificador repetit'),{code:'22023'});
   const {rows:[privileges]}=await asOwner(db,`select
