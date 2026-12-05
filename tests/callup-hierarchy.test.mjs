@@ -107,7 +107,9 @@ test('reinforcement requests are justified, eligible, private, and independent o
  const roster=await rpc(db,'coach','public.read_callup_team_roster($1)',[ID.team]);
  assert.deepEqual(new Set(roster.map(p=>p.id)),new Set([callupIds.starter,callupIds.reserve]));
  await assert.rejects(rpc(db,'coach','public.read_callup_team_roster($1)',[ID.otherTeam]),{code:'42501'});
- await assert.rejects(rpc(db,'delegate','public.read_callup_team_roster($1)',[ID.team]),{code:'42501'});
+ const delegateRoster=await rpc(db,'delegate','public.read_callup_team_roster($1)',[ID.team]);
+ assert.deepEqual(delegateRoster,roster);
+ await assert.rejects(rpc(db,'delegate','public.read_callup_team_roster($1)',[ID.otherTeam]),{code:'42501'});
  await assert.rejects(request('coach',reinforcement,'   '),{code:'22023'});
  await assert.rejects(request('coach',ineligible,'Manca una jugadora de pista.'),{code:'22023'});
  await assert.rejects(request('external',reinforcement,'Manca una jugadora de pista.'),{code:'42501'});
