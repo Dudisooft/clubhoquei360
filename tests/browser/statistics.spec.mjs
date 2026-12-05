@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {ID} from '../helpers/stats-db.mjs';
 import path from 'node:path';
+import {readFile} from 'node:fs/promises';
 const endpoint='https://oevprbchlhyglhvopnvy.supabase.co';
 function session(user){const id=ID[user],token=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:id,aud:'authenticated',role:'authenticated',exp:4070908800})).toString('base64url')+'.local-test-only';return {access_token:token,refresh_token:'local-fixture',expires_in:3600,expires_at:4070908800,token_type:'bearer',user:{id,email:user+'@example.test',app_metadata:{},user_metadata:{},aud:'authenticated',role:'authenticated'}};}
 async function setup(context,user='principal',connection={}){
@@ -163,6 +164,13 @@ test('recorded video analysis resumes on a fresh device with team and player rep
   await resumed.locator('#statsEvolutionTeam').selectOption({index:1});
   await expect(resumed.locator('#statsEvolutionReport')).toContainText('Temporada del partit actiu');
   await expect(resumed.locator('#statsEvolutionReport tr').filter({hasText:'Equip complet'})).toContainText('1');
+  await resumed.locator('#statsEvolutionPlayer').selectOption({label:'Portera fictícia 1'});
+  const [seasonFile]=await Promise.all([resumed.waitForEvent('download'),resumed.locator('#statsExportSeason').click()]);
+  const seasonCsv=await readFile(await seasonFile.path(),'utf8');
+  expect(seasonCsv).toContain('"Àmbit";"Portera fictícia 1"');
+  expect(seasonCsv).toContain('"No registrat"');
+  expect(seasonCsv).toContain('"0"');
+  expect(seasonCsv).not.toContain('Jugadora fictícia 3');
   const after=await snapshot(request);
   expect(after.events).toEqual(expect.arrayContaining([
    expect.objectContaining({origin:'video',player_id:null,action:'pass_failed',revision:2}),
