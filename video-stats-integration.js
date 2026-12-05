@@ -34,6 +34,10 @@ export class StatsStoreAnalyticsAdapter {
   return this.store.saveSession(clock.snapshot());
  }
 
+ recordEvent(event,expectedRevision=0){
+  return this.store.enqueue(event,expectedRevision);
+ }
+
  async prepareLocalRecovery(){
   const generation=this.store.generation;
   await this.store.refresh();
