@@ -13,7 +13,20 @@ export function profileHref({club, team, person} = {}) {
 
 export function profileLink(name, target, crest) {
   const logo = safeCrest(crest) ?? (['./igualada-crest.png', './manresa-crest.png'].includes(crest) ? crest : null);
-  const contents = (logo ? '<img src="' + escapeHtml(logo) + '" alt="" loading="lazy">' : '') + '<span>' + escapeHtml(name) + '</span>';
+  return entityLine(name,target,logo ? '<img src="' + escapeHtml(logo) + '" alt="" loading="lazy">' : '');
+}
+
+export function playerProfileLink(name,target,dorsal){
+  return entityLine(name,target,profileShirt(dorsal));
+}
+
+export function profileShirt(dorsal){
+  const shirt=String(dorsal??'').trim();
+  return shirt?'<span class="profile-shirt" aria-hidden="true" title="Dorsal '+escapeHtml(shirt)+'">'+escapeHtml(shirt)+'</span>':'';
+}
+
+function entityLine(name,target,icon){
+  const contents=icon+'<span>'+escapeHtml(name)+'</span>';
   return target ? '<a class="profile-link" href="' + escapeHtml(profileHref(target)) + '">' + contents + '</a>' :
     '<span class="profile-link">' + contents + '</span>';
 }

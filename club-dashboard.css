@@ -113,7 +113,15 @@ tbody tr:last-child > * { border-bottom: 0; }
 #workspaceStatus:empty, #officialDifferences:empty { display: none; }
 #pastControl { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 6px; cursor: pointer; }
 #showPast, .roster-option input { width: 19px; height: 19px; min-height: 0; }
-.roster-option { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.roster-option { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.roster-option:has(input:checked) { background: color-mix(in srgb,var(--brand) 10%,transparent); }
+.roster-option input { cursor: pointer; margin-inline: .5rem; flex: none; }
+.roster-option .profile-link { font-weight: 700; }
+#weekControls, #weeklyReinforcements { border-inline-start: 4px solid var(--brand); }
+@media (min-width: 1000px) {
+ #weekControls .actions { justify-content: flex-start; }
+ #downloadCallupWeek { margin-inline-start: auto; }
+}
 .roster-option:last-child { border-bottom: 0; }
 .roster-option small { display: block; }
 fieldset { margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }

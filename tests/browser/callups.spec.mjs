@@ -6,7 +6,7 @@ const fixture={
  starts_at:'2030-01-14T10:30:00Z',kind:'match',can_edit:true
 };
 const candidates=[
- {id:'p1',full_name:'Portera fictícia',dorsal:'1',position:'goalkeeper',reinforcement:false},
+ {id:'p1',full_name:'Portera fictícia',dorsal:'1',position:'goalkeeper',reinforcement:false,catalogue_player_id:'player-p1'},
  {id:'p2',full_name:'Reforç fictici',dorsal:'7',position:'field',reinforcement:true,origin_team_id:'other',origin_team:'Equip d’origen fictici'}
 ];
 test('mobile coordinator selects, reviews, acknowledges an overlap and republishes with visible history',async({page})=>{
@@ -49,6 +49,9 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await expect(page.locator('#toggleNavigation')).toBeFocused();
  await page.getByRole('link',{name:'Preparar convocatòria'}).click();
  await expect(page.locator('#editor')).toBeVisible();
+ const playerLine=page.locator('.roster-option').filter({hasText:'Portera fictícia'}).first();
+ await expect(playerLine.getByRole('link',{name:'Portera fictícia'}).locator('.profile-shirt')).toHaveText('1');
+ await expect(playerLine).not.toContainText('#1');
  const search=page.getByRole('searchbox',{name:'Cerca a la plantilla i els reforços'});
  await search.fill('reforc');
  await expect(page.getByRole('checkbox',{name:/Reforç fictici/})).toBeVisible();

@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClubHoquei360 · Convocatòries</title>
+<link rel="stylesheet" href="./club-theme.css">
+<script src="./dashboard-theme.js"></script>
 </head>
 <body>
-<p><a href="./dashboard.html?vista=convocatories">Obre les convocatòries del club</a></p>
+<main style="max-width:640px;margin:2rem auto;padding:1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:12px">
+<p><a href="./dashboard.html?vista=convocatories" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700">Obre les convocatòries del club</a></p>
+</main>
 <script>
 const old=new URLSearchParams(location.search);
 const current=new URLSearchParams({vista:'convocatories'});

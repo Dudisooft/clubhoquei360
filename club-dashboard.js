@@ -1,7 +1,7 @@
 import {mountCallupDocuments} from './callup-documents.js';
 import {mountCoordinationCalendar} from './calendar-coordination.js';
 import {CALENDAR_LABELS} from './calendar-reliability.js';
-import {profileHref,profileLink} from './profile-links.js';
+import {playerProfileLink,profileHref,profileLink} from './profile-links.js';
 import {catalogueCard,handleMatchCardScope,handleMatchCards,matchCards,newMatchCardState} from './match-cards.js';
 import {loadMatchCatalogue} from './match-catalogue.js';
 import {navigationRows} from './match-navigation.js';
@@ -13,6 +13,7 @@ import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
 import {calendarChangeText,groupCalendarNotices} from './match-calendar-changes.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
+import {categoryHierarchyRank,formatTeamLabel} from './sport-category-display.js';
 import {callupSaveError,compareCallup} from './callup-review.js';
 import {excludedClubs, excludedMatches, excludePilotClub} from './pilot-visibility.js';
 import {applyWorkspaceSkin} from './workspace-skin.js';
@@ -29,6 +30,10 @@ const date=value=>value?new Date(value).toLocaleString('ca-ES',{dateStyle:'mediu
 const title=f=>f.home_team+' – '+f.away_team;
 const status=f=>f.pending_amendment?'Modificació pendent d’aprovació':f.published?(f.modified?'Publicada · modificada':'Publicada'):f.revision?'Esborrany':f.can_edit?'Pendent de preparar':'Pendent de publicació';
 const description=p=>[p.dorsal==null?'Sense dorsal':'#'+p.dorsal,p.full_name,p.position==='goalkeeper'?'Porteria':'Jugador/a de pista',p.reinforcement?p.origin_team:null].filter(Boolean).join(' · ');
+const callupPlayerLine=(p,club=detail?.fixture?.club_id)=>playerProfileLink(p.full_name,
+ p.catalogue_player_id?{club,person:'player:'+p.catalogue_player_id}:null,p.dorsal);
+const callupPlayerDetails=p=>'<small>'+esc([p.position==='goalkeeper'?'Porteria':'Jugador/a de pista',
+ p.reinforcement?p.origin_team:null].filter(Boolean).join(' · '))+'</small>';
 let detailRequest=0;
 let fixtures=[],detail=null,selection=new Set(),sessionVersion=0,working=false,acknowledged=[];
 let access=null;
@@ -239,7 +244,7 @@ function fixtureCard(f,showTeam=false){
   ${f.round?'<p>Jornada '+esc(String(f.round).replace(/^JORNADA\s*/i,''))+'</p>':''}
   ${f.receipt_state?'<p>'+(f.receipt_state==='read'?'Llegida pel delegat':'Pendent de lectura')+'</p>':''}
   ${showTeam&&f.published_players?.length?'<details><summary>Convocats ('+f.published_players.length+')</summary>'+
-   playerList(f.published_players)+staffList(f.published_staff)+'</details>':''}
+   playerList(f.published_players,f.club_id)+staffList(f.published_staff)+'</details>':''}
   <a class="action" href="${esc(link(f))}">${f.can_edit?'Preparar convocatòria':f.can_request_reinforcement?'Plantilla i reforços':'Consultar convocatòria'} <span aria-hidden="true">→</span></a>
  </article>`;
 }
@@ -369,7 +374,7 @@ $('teamRoster').ontoggle=async()=>{
    db.rpc('read_own_players_called_elsewhere',{p_team:team},{get:true})
   ]);
   if(version===sessionVersion&&team===$('teamPicker').value&&panel.open){
-   content.innerHTML=players.length?playerList(players):'<p>Encara no hi ha jugadors a la plantilla.</p>';
+   content.innerHTML=players.length?playerList(players,teams.get(team)?.club_id):'<p>Encara no hi ha jugadors a la plantilla.</p>';
    if(Array.isArray(otherCallups.data)&&otherCallups.data.length){
     const heading=document.createElement('h3');
     heading.textContent='Jugadors propis convocats per altres equips';
@@ -460,7 +465,7 @@ function updateSelection(){
  if($('reviewPublication'))$('reviewPublication').disabled=!selection.size||working||!!previewRole();
  const selected=detail.candidates.filter(p=>selection.has(p.id));
  const available=detail.candidates.filter(p=>!selection.has(p.id));
- $('selectionSummary').innerHTML=selected.map(p=>'<li>'+esc(description(p))+
+ $('selectionSummary').innerHTML=selected.map(p=>'<li>'+callupPlayerLine(p)+callupPlayerDetails(p)+
   ' <button type="button" data-remove="'+esc(p.id)+'" aria-label="'+esc('Retira '+p.full_name)+'">Retira</button></li>').join('');
  $('replacePlayer').hidden=!selected.length||!available.length;
  for(const [id,players] of [['outgoingPlayer',selected],['incomingPlayer',available]]){
@@ -480,8 +485,8 @@ function officialDifferences(players){
  if(differentShirts.length)messages.push('Dorsal diferent: '+differentShirts.map(p=>p.full_name).join(', ')+'.');
  return messages.join(' ')||'La selecció coincideix amb l’acta en les identitats i dorsals comparables.';
 }
-function playerList(players){
- return players.length?'<ul>'+players.map(p=>'<li>'+profileLink(description(p),p.catalogue_player_id?{club:detail?.fixture?.club_id,person:'player:'+p.catalogue_player_id}:null)+'</li>').join('')+'</ul>':'<p>Cap jugador seleccionat.</p>';
+function playerList(players,club){
+ return players.length?'<ul>'+players.map(p=>'<li>'+callupPlayerLine(p,club)+callupPlayerDetails(p)+'</li>').join('')+'</ul>':'<p>Cap jugador seleccionat.</p>';
 }
 function staffList(staff){
  const lines=[['Entrenadors',staff?.coaches],['Delegats',staff?.delegates]]
@@ -501,9 +506,9 @@ function selectedStaff(){
 }
 function group(label,players){
  return '<fieldset data-callup-group><legend>'+esc(label)+'</legend>'+players.map(p=>`
- <label class="roster-option"><input type="checkbox" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
- <span><strong>${esc(p.dorsal==null?'—':'#'+p.dorsal)} · ${esc(p.full_name)}</strong>
- <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'} · <span data-callup-choice>${selection.has(p.id)?'Convocat':'No convocat'}</span></small></span></label>`).join('')+'</fieldset>';
+ <div class="roster-option"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
+ <div>${callupPlayerLine(p)}
+ <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'} · <span data-callup-choice>${selection.has(p.id)?'Convocat':'No convocat'}</span></small></div></div>`).join('')+'</fieldset>';
 }
 function renderDetail(){
  const {fixture:f,candidates,history:versions}=detail;
@@ -623,7 +628,7 @@ function review(conflicts){
  acknowledged=conflicts;
  $('publicationMatch').textContent=title(detail.fixture)+' · '+selection.size+' seleccionats';
  const players=detail.candidates.filter(p=>selection.has(p.id));
- $('publicationPlayers').innerHTML=players.map(p=>'<li>'+profileLink(description(p),p.catalogue_player_id?{club:detail?.fixture?.club_id,person:'player:'+p.catalogue_player_id}:null)+'</li>').join('');
+ $('publicationPlayers').innerHTML=players.map(p=>'<li>'+callupPlayerLine(p)+callupPlayerDetails(p)+'</li>').join('');
  $('publicationStaff').innerHTML=staffList(selectedStaff());
  $('publicationStaff').hidden=!$('publicationStaff').hasChildNodes();
  $('publicationOfficial').textContent=Array.isArray(detail.official_lineup)?officialDifferences(players):'';
@@ -698,10 +703,11 @@ async function save(publish){
 
 function renderTeamPicker(preferred){
  const club=$('clubPicker').value;
- const visible=[...teams.values()].filter(t=>club&&t.club_id===club);
+ const visible=[...teams.values()].filter(t=>club&&t.club_id===club).sort((a,b)=>
+  categoryHierarchyRank(a.category)-categoryHierarchyRank(b.category)||
+  a.team_name.localeCompare(b.team_name,'ca',{numeric:true,sensitivity:'base'}));
  $('teamPicker').replaceChildren(...(visible.length?[new Option('Tots els equips del club','')]:[]),...visible.map(t=>{
-  const category=t.category&&!t.team_name.toLocaleLowerCase('ca').includes(t.category.toLocaleLowerCase('ca'))?t.category:'';
-  return new Option([$('clubControl').hidden?t.club_name:'',t.team_name,category,t.season_name].filter(Boolean).join(' · '),t.id);
+  return new Option([$('clubControl').hidden?t.club_name:'',formatTeamLabel({category:t.category,name:t.team_name}),t.season_name].filter(Boolean).join(' · '),t.id);
  }));
  const role=selectedRole();
  const teamStaffOnly=role?['coach','delegate'].includes(role):

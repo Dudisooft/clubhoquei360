@@ -29,6 +29,7 @@ test('search by acta selects the linked team and fixture without opening it',asy
  try{
   await setup(page);
   await page.goto('/clubhoquei360/partit.html');
+  await page.getByText('Cerca per número d’acta',{exact:true}).click();
   await page.locator('#reportCode').fill('152043');
   await page.locator('#findReport').click();
   await expect(page.locator('#team')).toHaveValue('t');

@@ -59,6 +59,14 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  try{const saved=JSON.parse(storage.getItem(key)||'null');if(saved?.clubId===clubId)config=saved;}catch{/* malformed local settings are not authority */}
  root.hidden=false;root.replaceChildren();
  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Revisa el calendari de coordinació';
+ const intakeSection=document.createElement('section');intakeSection.className='coord-intake';
+ const intakeTitle=document.createElement('h3');intakeTitle.textContent='Què vols incorporar?';
+ const intakeLead=document.createElement('p');intakeLead.textContent='Incorpora horaris o canvis des del full del club (Excel XLSX o fitxer de calendari) per detectar diferències respecte al calendari oficial abans de confirmar-les.';
+ const summarySection=document.createElement('section');summarySection.className='coord-summary';summarySection.setAttribute('aria-live','polite');
+ const summaryTitle=document.createElement('h4');summaryTitle.textContent='Resum de coordinació';
+ const summaryStats=document.createElement('p');summaryStats.className='coord-summary-stats';
+ const techConfig=document.createElement('details');techConfig.className='coord-tech-config';
+ const techSummary=document.createElement('summary');techSummary.textContent='Configuració tècnica de fonts i connexions';
  const settings=document.createElement('textarea');settings.setAttribute('aria-label','Configuració del calendari de coordinació');settings.rows=5;
  settings.value=JSON.stringify(config||{clubId,seasonId:'',documentId:'',seasonStartYear:2026,calendarBlocks:[3],lastColumn:'T',teams:[],ownLabels:[],aliases:[]},null,2);
  const client=document.createElement('input');client.setAttribute('aria-label','Client ID OAuth de Google');client.placeholder='Client ID OAuth de Google (públic)';client.value=config?.googleClientId||'';
@@ -66,11 +74,21 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  const results=document.createElement('div'),periodic=document.createElement('input');periodic.type='checkbox';
  const periodicLabel=document.createElement('label');periodicLabel.append(periodic,' Revisa periòdicament mentre aquesta pantalla sigui oberta');
  const manual=document.createElement('input');manual.type='file';manual.accept='application/json,.json';manual.setAttribute('aria-label','Importa només les files de calendari');
+ const manualLabel=document.createElement('label');manualLabel.append('Fitxer de files de calendari (JSON) ',manual);
  const xlsx=document.createElement('input');xlsx.type='file';xlsx.accept='.xlsx';xlsx.setAttribute('aria-label','Full XLSX de calendari');
+ const xlsxLabel=document.createElement('label');xlsxLabel.append('Full de calendari del club (Excel XLSX) ',xlsx);
  const sheets=document.createElement('select');sheets.setAttribute('aria-label','Pestanya del calendari XLSX');
  const xlsxReview=document.createElement('div');xlsxReview.hidden=true;
  let workbook=null,xlsxVersion=0;
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>Promise.resolve().then(action).catch(e=>{if(active)status.textContent=e.message;});return b;};
+ function updateSummary(){
+  const matchesCount=fixtures.length;
+  const changesCount=snapshot?snapshot.observations.length:0;
+  const conflictsCount=snapshot?snapshot.observations.filter(o=>o.comparison?.state==='review_required'||o.comparison?.state==='identity_incomplete').length:0;
+  const pendingCount=snapshot?snapshot.issues.length:0;
+  summaryStats.textContent=`Partits: ${matchesCount} · Canvis: ${changesCount} · Conflictes: ${conflictsCount} · Accions pendents: ${pendingCount}`;
+ }
+ updateSummary();
  function currentConfig(){
   const next=JSON.parse(settings.value);
   if(next.clubId!==clubId||!next.seasonId||!/^[A-Za-z0-9_-]{10,150}$/.test(next.documentId)||!Array.isArray(next.teams))throw Error('Revisa el club, temporada, document i equips de la configuració');
@@ -86,6 +104,7 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
   const allowed=new Set(catalogue.teams.filter(t=>t.club_id===clubId&&t.season_id===config.seasonId).map(t=>t.id));
   if(config.teams.some(t=>!allowed.has(t.teamId)))throw Error('La configuració conté equips no disponibles del club i temporada seleccionats');
   fixtures=coordinationFixtures(catalogue,config);
+  updateSummary();
  }
  function schedule(){
   clearTimeout(timer);
@@ -94,6 +113,7 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  function render(){
   if(!active||!snapshot)return;
   results.replaceChildren();
+  updateSummary();
   status.textContent='Font interna del club · '+(snapshot.tab?.title||'Pestanya pendent de revisió')+' · Revisat '+new Date(snapshot.at).toLocaleString('ca-ES')+
    (compare?'':' · Comparació automàtica pendent; revisa les correspondències abans de desar.');
   for(const issue of snapshot.issues){
@@ -149,7 +169,7 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
   const transport=reader||googleSheetsReader({allowedDocumentId:config.documentId,getAccessToken:async()=>Date.now()<expires?token:null});
   let data;
   try{data=await readSheetCalendar({config,reader:transport,fixtures,previousTabs:snapshot?.tabs||[],compare});}
-  catch(error){snapshot=null;for(const b of results.querySelectorAll('button'))b.disabled=true;throw error;}
+  catch(error){snapshot=null;updateSummary();for(const b of results.querySelectorAll('button'))b.disabled=true;throw error;}
   if(!active||mine!==request)return;
   snapshot={...data,at:Date.now(),tabs:[...(snapshot?.tabs||[]),...(data.newTabs||[]).map(t=>t.id)]};
   render();if(!reader)schedule();
@@ -200,6 +220,9 @@ export function mountCoordinationCalendar(root,{db,clubId,storage=localStorage,c
  };
  periodic.onchange=()=>schedule();
  const note=document.createElement('p');note.textContent='Només calendari. No adjuntis llistes de jugadors. La configuració es conserva en aquest navegador; el token Google només en memòria. No s’activa cap servei quan tanques aquesta pantalla.';
- details.append(summary,settings,client,connect,verify,periodicLabel,manual,xlsx,xlsxReview,status,results);root.append(details);
+ intakeSection.append(intakeTitle,intakeLead,xlsxLabel,xlsxReview,manualLabel,verify,periodicLabel);
+ summarySection.append(summaryTitle,summaryStats);
+ techConfig.append(techSummary,settings,client,connect,note);
+ details.append(summary,intakeSection,summarySection,status,results,techConfig);root.append(details);
  return ()=>{active=false;request++;clearTimeout(timer);token=null;snapshot=null;root.replaceChildren();root.hidden=true;};
 }
