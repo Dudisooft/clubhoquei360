@@ -14,13 +14,18 @@ export class StatsStore {
     this.match=match;this.uid=uid;this.pending=JSON.parse(this.storage.getItem(this.key())||'[]');this.events=[];this.official=[];this.coverage=[];this.assignments=[];this.context=null;this.session=null;this.access={read:false,manage:false};
     await this.refresh();
     if(generation!==this.generation)return;
-    if(this.access.read){
-      const r=await this.db.from('stats_sessions').select('*').eq('match_id',match).eq('user_id',uid).maybeSingle();
-      if(generation!==this.generation)return;
-      if(r.error)throw r.error;
-      if(this.access.read)this.session=r.data;
-    }
+    if(this.access.read)await this.refreshSession();
+    if(generation!==this.generation)return;
     this.onChange();
+  }
+  async refreshSession(){
+    const {generation,match,uid}=this;
+    if(!this.access.read)return false;
+    const result=await this.db.from('stats_sessions').select('*').eq('match_id',match).eq('user_id',uid).maybeSingle();
+    if(generation!==this.generation||!this.access.read)return false;
+    if(result.error)throw result.error;
+    this.session=result.data;
+    return true;
   }
   async refresh(){
     const generation=this.generation,match=this.match;

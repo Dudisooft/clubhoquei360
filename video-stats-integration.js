@@ -33,4 +33,12 @@ export class StatsStoreAnalyticsAdapter {
   if(!this.store.match||!this.store.access.read)throw Object.assign(Error('Sessió d’anàlisi no autoritzada.'),{code:'42501'});
   return this.store.saveSession(clock.snapshot());
  }
+
+ async prepareLocalRecovery(){
+  const generation=this.store.generation;
+  await this.store.refresh();
+  if(this.store.generation!==generation||!await this.store.refreshSession())return null;
+  const local=this.store.localClock();
+  return {state:local?.state||this.store.session?.state,pendingPossession:local?.state?.pendingPossession};
+ }
 }
