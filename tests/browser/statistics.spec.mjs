@@ -131,6 +131,11 @@ test('recorded video analysis resumes on a fresh device with team and player rep
   await page.locator('[data-stats-player="'+ID.goalie+'"]').click();
   await page.locator('[data-stats-action=save_block]').click();
   await expect.poll(async()=>(await snapshot(request)).events.length).toBe(3);
+ const videoPass=(await snapshot(request)).events.find(event=>event.action==='pass_complete');
+ await page.locator('[data-stats-edit="'+videoPass.id+'"]').click();
+ await page.locator('#statsEditAction').selectOption('pass_failed');
+ await page.locator('#statsEditForm button[type=submit]').click();
+ await expect.poll(async()=>(await snapshot(request)).events.find(event=>event.id===videoPass.id)?.revision).toBe(2);
  await page.locator('#statsTime').fill('03:30');
  await page.locator('#statsAdjust').click();
  await expect.poll(async()=>(await snapshot(request)).sessions[0]?.state.ms).toBe(210000);
@@ -160,7 +165,7 @@ test('recorded video analysis resumes on a fresh device with team and player rep
   await expect(resumed.locator('#statsEvolutionReport tr').filter({hasText:'Equip complet'})).toContainText('1');
   const after=await snapshot(request);
   expect(after.events).toEqual(expect.arrayContaining([
-   expect.objectContaining({origin:'video',player_id:null,action:'pass_complete'}),
+   expect.objectContaining({origin:'video',player_id:null,action:'pass_failed',revision:2}),
    expect.objectContaining({origin:'video',player_id:ID.player,action:'recovery'})
   ]));
   expect(after.official).toEqual(before.official);

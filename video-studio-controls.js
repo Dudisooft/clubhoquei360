@@ -1,3 +1,5 @@
+import {fmt} from './stats-model.js';
+
 // Playback controls adapted from Antigravity's Video Studio. Media time is
 // independent of the match analysis clock and stays on this device.
 export function mountVideoPlaybackControls(container, video) {
@@ -20,4 +22,23 @@ export function mountVideoPlaybackControls(container, video) {
     video.playbackRate = Number(speed.value);
   });
   video.addEventListener('emptied', () => { container.hidden = true; });
+}
+
+export function renderVideoBookmarks(list, bookmarks, {canEdit, jumpTo, removeAt}) {
+  const document = list.ownerDocument;
+  list.replaceChildren(...bookmarks.map(({period,ms},index) => {
+    const item = document.createElement('li');
+    const label = 'P'+period+' · '+fmt(ms)+(ms%1000?','+String(ms%1000).padStart(3,'0'):'');
+    const jump = document.createElement('button');
+    const remove = document.createElement('button');
+    jump.type = remove.type = 'button';
+    jump.textContent = label;
+    remove.textContent = 'Retira el marcador';
+    remove.setAttribute('aria-label','Retira el marcador '+label);
+    jump.disabled = remove.disabled = !canEdit;
+    jump.onclick = () => jumpTo(period,ms);
+    remove.onclick = () => removeAt(index);
+    item.append(jump,' ',remove);
+    return item;
+  }));
 }

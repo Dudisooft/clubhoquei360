@@ -1,4 +1,4 @@
-import {mountVideoPlaybackControls} from './video-studio-controls.js';
+import {mountVideoPlaybackControls,renderVideoBookmarks} from './video-studio-controls.js';
 import {ACTIONS,CATEGORIES,action,fmt,parseTime,effectiveEvents,aggregate,eventCsv,csv} from './stats-model.js';
 import {AnalysisClock} from './stats-clock.js';
 import {StatsStore} from './stats-store.js?v=temporary1';
@@ -154,7 +154,7 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
  function openEdit(e){
   editing=e;$('statsEditSide').value=e.side;editPlayers();$('statsEditPlayer').value=e.player_id||'';$('statsEditAssist').value=e.assist_player_id||'';$('statsEditAction').value=e.action;$('statsEditPeriod').value=String(e.period);$('statsEditTime').value=fmt(e.match_ms);$('statsEditDuration').value=e.duration_ms?e.duration_ms/1000:'';$('statsEditDurationLabel').hidden=e.action!=='possession';$('statsEditNote').value=e.note||'';$('statsEditMessage').textContent='';$('statsEdit').showModal();
  }
- async function revise(e,changes){const copy={...editableCopy(e),...changes};delete copy.mutation_id;await analytics.recordEvent(copy,e.readonly?0:e.revision);if(store.pending.some(p=>p.event.id===copy.id&&p.blocked))throw Error(store.error||'Correcció pendent de revisar.');}
+ async function revise(e,changes){await analytics.correctEvent(editableCopy(e),changes,e.readonly?0:e.revision);}
  root.addEventListener('click',run(async e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.statsView){setView(b.dataset.statsView);return;}
@@ -190,31 +190,22 @@ export function mountStats({db,getOfficialClock=()=>({ms:0,period:1}),onProfile=
   const canEdit=writable()&&!sessionConflict&&!pendingRecovery;
   $('statsBookmarkAdd').disabled=!canEdit||clock.videoBookmarks.length>=32;
   $('statsBookmarkCount').textContent=clock.videoBookmarks.length+' de 32 marcadors';
-  $('statsBookmarkList').replaceChildren(...clock.videoBookmarks.map(({period,ms},index)=>{
-   const item=document.createElement('li');
-   const label='P'+period+' · '+fmt(ms)+(ms%1000?','+String(ms%1000).padStart(3,'0'):'');
-   const jump=document.createElement('button'),remove=document.createElement('button');
-   jump.type=remove.type='button';
-   jump.textContent=label;
-   remove.textContent='Retira el marcador';
-   remove.setAttribute('aria-label','Retira el marcador '+label);
-   jump.disabled=remove.disabled=!canEdit;
-   jump.onclick=run(async()=>{
+  renderVideoBookmarks($('statsBookmarkList'),clock.videoBookmarks,{
+   canEdit,
+   jumpTo:run(async(period,ms)=>{
     if(!writable()||sessionBusy||sessionConflict||pendingRecovery)return;
     await chunks(clock.pause());
     clock.adjust(ms,period);
     await saveSession();
     draw();
-   });
-   remove.onclick=run(async()=>{
+   }),
+   removeAt:run(async index=>{
     if(!writable()||sessionBusy||sessionConflict||pendingRecovery)return;
     clock.videoBookmarks=clock.videoBookmarks.filter((_,i)=>i!==index);
     await saveSession();
     draw();
-   });
-   item.append(jump,' ',remove);
-   return item;
-  }));
+   })
+  });
  }
  $('statsBookmarkAdd').onclick=run(async()=>{
   if(!writable()||sessionBusy||sessionConflict||pendingRecovery||clock.videoBookmarks.length>=32)return;

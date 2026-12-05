@@ -38,6 +38,15 @@ export class StatsStoreAnalyticsAdapter {
   return this.store.enqueue(event,expectedRevision);
  }
 
+ async correctEvent(event,patch,expectedRevision){
+  const updated={...event,...patch};
+  delete updated.mutation_id;
+  await this.recordEvent(updated,expectedRevision);
+  if(this.store.pending.some(item=>item.event.id===updated.id&&item.blocked)){
+   throw Error(this.store.error||'Correcció pendent de revisar.');
+  }
+ }
+
  async prepareLocalRecovery(){
   const generation=this.store.generation;
   await this.store.refresh();
