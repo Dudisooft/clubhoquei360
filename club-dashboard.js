@@ -186,8 +186,17 @@ function showGuide(){
  const enabled=$('toggleGuide').getAttribute('aria-pressed')==='true';
  $('guide').hidden=!enabled;
  if(!enabled)return;
+ const role=serverRole||(allowedRoles.length===1?allowedRoles[0]:null);
+ const firstUse={
+  platform_superadmin:'Tria el club que vols gestionar i revisa la configuració disponible.',
+  admin:'Consulta la configuració del club i les assignacions d’accés.',
+  general_coordinator:'Revisa els avisos del calendari i les propostes de convocatòria.',
+  section_coordinator:'Revisa les propostes i els reforços dels equips de la teva secció.',
+  coach:'Obre un partit del teu equip per preparar la proposta o demanar reforços.',
+  delegate:'Obre un partit del teu equip per consultar la convocatòria publicada.'
+ };
  $('guide').textContent=!$('teamPicker').options.length?'Tria un club amb equips disponibles o revisa’n la configuració.'
-  :!detail?(weekly?'Tria una setmana i obre la convocatòria del partit.':'Tria un equip a la capçalera i obre la convocatòria del partit.')
+  :!detail?(firstUse[role]||(weekly?'Tria una setmana i obre la convocatòria del partit.':'Tria un equip a la capçalera i obre la convocatòria del partit.'))
   :!detail.can_edit?(detail.can_request_reinforcement?'Consulta la plantilla i justifica els reforços que necessites.':'Consulta els convocats i confirma la recepció.')
   :!selection.size?'Pas 2. Marca els jugadors de la plantilla i els reforços que vols convocar.'
   :detail.can_publish?'Revisa el resum abans d’aprovar i publicar.':'Desa la proposta perquè la coordinació general la revisi.';
@@ -734,7 +743,7 @@ function updateWorkspaceContext(){
  $('tasksLink').hidden=callupPage||$('overview').hidden;
  if(!isIgualadaPilot)return;
  const igualadaSelected=Boolean(clubName&&isIgualadaName(clubName));
- showPilotInventory(igualadaSelected&&access?.global_admin===true&&!callupPage);
+ showPilotInventory(igualadaSelected&&access?.global_admin===true&&!callupPage,clubName);
  showPilotCalendar(igualadaSelected&&callupPage&&!detail);
  $('callupLink').hidden=false;
 }

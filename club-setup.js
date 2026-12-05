@@ -7,6 +7,7 @@ const statuses={new:'Nova',repeated:'Repetida al fitxer',existing:'Ja existeix',
 let scopes={},prepared=null,generation=0;
 let directoryGeneration=0;
 let invitationTeams=[];
+let setupSeasons=[];
 let globalAdmin=false;
 const roleLabels={admin:'Administració',general_coordinator:'Coordinació general',
  section_coordinator:'Coordinació de secció',coach:'Entrenador/a',delegate:'Delegat/da',registrar:'Registre de partits'};
@@ -60,12 +61,14 @@ function updateScope(preferred){
 export function configureSetup(access){
  const clubs=access?.clubs||[];
  invitationTeams=access?.teams||[];
+ setupSeasons=access?.seasons||[];
  globalAdmin=Boolean(access?.global_admin);
  clearDirectory();
  $('historicalMatchGrants').hidden=!globalAdmin;
  $('loadInvitationDrafts').hidden=!clubs.length||!['localhost','127.0.0.1'].includes(location.hostname);
  $('clubAccessDirectory').hidden=!clubs.length;
  $('accessDirectoryClub').replaceChildren(...clubs.map(club=>new Option(club.name,club.id)));
+ showSetupProgress();
  scopes={
   clubs:access?.global_admin?[{id:'',label:'Plataforma'}]:[],
   seasons:clubs.map(c=>({id:c.id,label:c.name})),
@@ -82,6 +85,15 @@ export function configureSetup(access){
  updateScope();
 }
 
+function showSetupProgress(){
+ const club=$('accessDirectoryClub').value,summary=$('clubSetupProgress');
+ summary.hidden=!club;
+ const seasons=new Set(setupSeasons.filter(season=>season.club_id===club).map(season=>season.id)).size;
+ const teams=new Set(invitationTeams.filter(team=>team.club_id===club).map(team=>team.id)).size;
+ summary.textContent=club?(seasons?seasons+' temporades disponibles':'Cap temporada disponible')+
+  ' · '+(teams?teams+' equips configurats':'Cap equip configurat'):'';
+}
+
 export function openSetup(team,kind='roster'){
  if(!scopes[kind]?.length)return;
  $('csvKind').value=kind;
@@ -92,7 +104,7 @@ export function openSetup(team,kind='roster'){
 }
 
 $('csvKind').onchange=()=>updateScope();
-$('accessDirectoryClub').onchange=clearDirectory;
+$('accessDirectoryClub').onchange=()=>{clearDirectory();showSetupProgress();};
 const assignmentForm=$('accessAssignmentCreate');
 const assignmentFields=assignmentForm.elements;
 function updateAssignmentTeam(){

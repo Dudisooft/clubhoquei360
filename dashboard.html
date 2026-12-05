@@ -91,18 +91,18 @@
     <section id="pilotOverview" hidden aria-labelledby="pilotTitle">
      <div class="club-hero">
       <div>
-       <h2 id="pilotTitle">Igualada Hoquei Club</h2>
+       <h2 id="pilotTitle">Inventari federatiu</h2>
        <p>Temporada 2026/27 · Inventari federatiu i accés a les convocatòries.</p>
        <a id="pilotCallups" href="./dashboard.html?vista=convocatories" class="action primary">Obre les convocatòries</a>
       </div>
-      <img src="./igualada-crest.png" alt="" width="140" height="140">
+      <img id="pilotInventoryCrest" alt="" width="140" height="140">
      </div>
      <section id="pilotInventory" class="panel inventory" aria-labelledby="inventoryTitle">
       <div class="section-heading">
        <div><h2 id="inventoryTitle">Inscripcions federatives</h2><p id="inventorySummary" role="status">Carregant l’inventari…</p></div>
        <label>Cerca a l’inventari <input id="inventorySearch" type="search" placeholder="Competició o codi" disabled></label>
       </div>
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Inscripcions federatives de l’Igualada">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Inscripcions federatives">
        <table>
         <thead><tr><th scope="col">Competició</th><th scope="col">Equip</th><th scope="col">Federació</th><th scope="col">Codi competició</th><th scope="col">Codi equip</th></tr></thead>
         <tbody id="inventoryRows"></tbody>
@@ -115,7 +115,7 @@
       <div><h2 id="calendarTitle">Calendari federatiu de referència</h2><p id="calendarStatus" role="status">Carregant el calendari…</p></div>
       <label>Competició <select id="calendarCompetition" disabled></select></label>
      </div>
-     <div class="table-scroll" tabindex="0" role="region" aria-label="Calendari RFEP de l’Igualada">
+     <div class="table-scroll" tabindex="0" role="region" aria-label="Calendari RFEP">
       <table>
        <thead><tr><th scope="col">Data i hora</th><th scope="col">Partit</th><th scope="col">Jornada</th><th scope="col">Pavelló</th></tr></thead>
        <tbody id="calendarRows"></tbody>
@@ -126,6 +126,7 @@
     <section id="detail" hidden></section>
     <details id="clubSetup" class="panel" hidden>
      <summary>Configuració del club i importació CSV</summary>
+     <p id="clubSetupProgress" role="status" hidden></p>
      <section id="historicalMatchGrants" hidden aria-labelledby="historicalMatchGrantsTitle">
       <h2 id="historicalMatchGrantsTitle">Permisos històrics de partit</h2>
       <button id="loadHistoricalMatchGrants" type="button">Consulta els permisos de partit</button>

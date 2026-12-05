@@ -79,7 +79,14 @@ const href=id=>operativeMatchHref(id,mode,fixture);
    panel.hidden=false;
   }));
  }
- $('fixtureDetails').textContent=(f.federation_start_at?new Date(f.federation_start_at).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Data pendent')+(mode?' · Mode '+(mode==='base'?'Base':'Avançat'):'')+(f.venue?' · '+f.venue:'')+' · '+(f.home_score!=null&&f.away_score!=null?'Resultat publicat '+f.home_score+'–'+f.away_score:Date.parse(f.federation_start_at)>Date.now()?'Partit futur':'Sense resultat publicat / estat en curs no acreditat');
+ const startsAt=Date.parse(f.federation_start_at);
+ const score=[f.home_score,f.away_score].every(value=>Number.isFinite(value)&&value>=0);
+ $('fixtureDetails').textContent=[
+  Number.isFinite(startsAt)?new Date(startsAt).toLocaleString('ca-ES',{timeZone:'Europe/Madrid'}):'Horari pendent',
+  mode?'Mode '+(mode==='base'?'Base':'Avançat'):'',
+  f.venue?.trim()||'Pavelló pendent de confirmació',
+  score?'Resultat publicat '+f.home_score+'–'+f.away_score:startsAt>Date.now()?'Partit futur':'Sense resultat publicat / estat en curs no acreditat'
+ ].filter(Boolean).join(' · ');
  if(calendarState?.manual)$('fixtureDetails').textContent+=' · Correcció provisional del club';
  void db.rpc('match_whatsapp_teams',{p_fixture:catalogue}).then(({data,error})=>{
   const teams=error?[]:(data||[]).filter(team=>team.club_id===club?.club_id);

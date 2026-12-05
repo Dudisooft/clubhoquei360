@@ -2,7 +2,6 @@ import {profileHref} from './profile-links.js';
 import {applyClubSkin,clubDemos} from './club-skins.js';
 
 const root = document.documentElement;
-const key = 'ch360-workspace-skin';
 const hex = value => /^#[0-9a-f]{6}$/i.test(value ?? '');
 const normalize = name => String(name ?? '').normalize('NFD')
  .replace(/\p{Diacritic}/gu,'').trim().toLowerCase();
@@ -45,17 +44,7 @@ export function applyWorkspaceSkin(name, metadata = {}) {
  };
  applyClubSkin(root.style, skin);
  renderIdentity(name, skin);
- try {
-  if (name) sessionStorage.setItem(key,JSON.stringify({name,metadata:{
-   club_id:skin.clubId, primary_color:skin.primary, header_color:skin.secondary, club_crest:skin.crest
-  }}));
-  else sessionStorage.removeItem(key);
- } catch {}
  return skin;
 }
 
-if (!document.getElementById('clubName')) {
- let saved;
- try { saved = JSON.parse(sessionStorage.getItem(key)); } catch {}
- applyWorkspaceSkin(saved?.name || (root.dataset.pilot === 'igualada' ? 'Igualada Hoquei Club' : ''), saved?.metadata);
-}
+if (!document.getElementById('clubName')) applyWorkspaceSkin('');

@@ -28,9 +28,13 @@ async function loadSource(name) {
 }
 
 let inventoryRequest;
-export function showPilotInventory(show) {
+export function showPilotInventory(show,clubName) {
  $('pilotOverview').hidden = !show;
- if (!show || inventoryRequest) return;
+ if (!show) return;
+ $('pilotTitle').textContent=clubName;
+ const crest=$('pilotInventoryCrest');
+ if(!crest.hasAttribute('src'))crest.src='./igualada-crest.png';
+ if (inventoryRequest) return;
  const search = $('inventorySearch');
  inventoryRequest = loadSource('inventory').then(({entries, verifiedAt}) => {
   const render = () => {
