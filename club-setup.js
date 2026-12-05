@@ -68,7 +68,6 @@ export function configureSetup(access){
  $('loadInvitationDrafts').hidden=!clubs.length||!['localhost','127.0.0.1'].includes(location.hostname);
  $('clubAccessDirectory').hidden=!clubs.length;
  $('accessDirectoryClub').replaceChildren(...clubs.map(club=>new Option(club.name,club.id)));
- showSetupProgress();
  scopes={
   clubs:access?.global_admin?[{id:'',label:'Plataforma'}]:[],
   seasons:clubs.map(c=>({id:c.id,label:c.name})),
@@ -79,6 +78,7 @@ export function configureSetup(access){
  };
  const kinds=Object.keys(scopes).filter(kind=>scopes[kind].length);
  $('clubSetup').hidden=!kinds.length;
+ showSetupProgress();
  $('setupNav').hidden=!kinds.length;
  $('csvKind').replaceChildren(...kinds.map(kind=>new Option(labels[kind],kind)));
  $('csvFile').value='';
@@ -92,7 +92,33 @@ function showSetupProgress(){
  const teams=new Set(invitationTeams.filter(team=>team.club_id===club).map(team=>team.id)).size;
  summary.textContent=club?(seasons?seasons+' temporades disponibles':'Cap temporada disponible')+
   ' · '+(teams?teams+' equips configurats':'Cap equip configurat'):'';
+ void showSetupEvidence();
 }
+
+let evidenceRequest=0;
+async function showSetupEvidence(){
+ const request=++evidenceRequest,club=$('accessDirectoryClub').value;
+ const evidence=$('clubSetupEvidence'),setup=$('clubSetup');
+ evidence.hidden=!club||setup.hidden||!setup.open;
+ evidence.textContent='';
+ if(evidence.hidden)return;
+ evidence.textContent='Consultant dades acreditades de configuració…';
+ try{
+  const {data,error}=await db.rpc('read_club_setup_progress',{p_club:club},{get:true});
+  if(request!==evidenceRequest||setup.hidden||!setup.open)return;
+  if(error||!data)throw error||Error('Sense dades');
+  const metrics=[['venues','registre de pavelló verificat','registres de pavelló verificats'],
+   ['staff_assignments','responsabilitat esportiva vigent','responsabilitats esportives vigents'],
+   ['access_assignments','assignació d’accés vigent','assignacions d’accés vigents'],
+   ['catalogue_fixtures','partit al catàleg federatiu','partits al catàleg federatiu'],
+   ['verified_reports','acta federativa verificada','actes federatives verificades']];
+  if(!metrics.every(([key])=>Number.isSafeInteger(data[key])&&data[key]>=0))throw Error('Resposta incompleta');
+  evidence.textContent=metrics.map(([key,singular,plural])=>data[key]+' '+(data[key]===1?singular:plural)).join(' · ');
+ }catch{
+  if(request===evidenceRequest)evidence.textContent='Les dades acreditades de configuració no estan disponibles per a aquest àmbit.';
+ }
+}
+$('clubSetup').addEventListener('toggle',showSetupEvidence);
 
 export function openSetup(team,kind='roster'){
  if(!scopes[kind]?.length)return;
@@ -175,6 +201,7 @@ async function manageAccessAssignments(args={},operation='manage_access_assignme
    return item;
   }));
   status.textContent=data.length?'Assignacions: '+data.length:'Cap assignació administrable.';
+  if(args.p_action||operation==='create_existing_club_access_assignment')void showSetupEvidence();
  }catch(error){
   if(version===directoryGeneration)status.textContent=error.message||'No s’han pogut gestionar les assignacions.';
  }finally{
@@ -325,6 +352,7 @@ async function manageSportStaff(action,args={}){
   }));
   if(action==='create')$('sportStaffCreate').reset();
   status.textContent=data.length?'Persones: '+data.length:'El club encara no té tècnics al registre.';
+  if(action!=='list')void showSetupEvidence();
  }catch{
   if(version===directoryGeneration)status.textContent='No s’ha pogut completar l’acció esportiva.';
  }finally{

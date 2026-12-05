@@ -152,6 +152,9 @@ test('club administrator can submit a new assignment with a reason and a team fr
   async rpc(name,args){
    if(name==='club_setup_access')return {data:{clubs:[club],teams}};
    if(name==='workspace_roles')return {data:['admin']};
+   if(name==='read_club_setup_progress')return args.p_club===club.id
+    ?{data:{venues:1,staff_assignments:2,access_assignments:3,catalogue_fixtures:4,verified_reports:0}}
+    :{error:{code:'42501'}};
    if(name==='manage_access_assignments')return {data:[row]};
    if(name==='create_existing_club_access_assignment'){
     await fetch('/new-assignment-test',{method:'POST',body:JSON.stringify(args)});
@@ -162,6 +165,8 @@ test('club administrator can submit a new assignment with a reason and a team fr
  };`}));
  await page.goto('/clubhoquei360/dashboard.html');
  await page.locator('#setupNav').click();
+ await expect(page.locator('#clubSetupEvidence')).toContainText('1 registre de pavelló verificat');
+ await expect(page.locator('#clubSetupEvidence')).toContainText('0 actes federatives verificades');
  await page.locator('#loadAccessAssignments').click();
  const form=page.locator('#accessAssignmentCreate');
  await form.getByLabel('Compte').selectOption({label:'Compte 10000000'});

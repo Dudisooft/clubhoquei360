@@ -3,6 +3,34 @@ import assert from 'node:assert/strict';
 import {parseClubCsv} from '../club-csv.js';
 import {asOwner,asUser,createDatabase,ID} from './helpers/stats-db.mjs';
 
+test('setup progress aggregates accredited data with the active administration role only',async t=>{
+ const db=await createDatabase();
+ t.after(()=>db.close());
+ const foreign=crypto.randomUUID();
+ await asOwner(db,"insert into clubs(id,name) values($1,'Club fictici rival')",[foreign]);
+ await asOwner(db,"insert into club_memberships(user_id,club_id,team_id,role) values($1,$2,$3,'coach')",[ID.manager,ID.club,ID.team]);
+ await asOwner(db,`insert into app_private.club_venues(club_id,federation,host_key,name,maps_url,status,verified_by)
+  values($1,'FECAPA','test','Pavelló fictici','https://maps.google.com/?q=test','verified',$2)`,[ID.club,ID.manager]);
+ const competition=crypto.randomUUID(),group=crypto.randomUUID();
+ await asOwner(db,"insert into federation_competitions(id,club_id,season_id,federation,external_competition_id) values($1,$2,$3,'FECAPA','fictici')",[competition,ID.club,ID.season]);
+ await asOwner(db,'insert into federation_groups(id,competition_id) values($1,$2)',[group,competition]);
+ await asOwner(db,`insert into federation_matches(id,group_id,home_team,away_team,raw_data)
+  values(gen_random_uuid(),$1,'Equip fictici','Rival fictici','{"report_status":"verified"}')`,[group]);
+ await asUser(db,'manager',"select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:crypto.randomUUID()})]);
+ const role=role=>asUser(db,'manager','select public.set_callup_publication_role($1,$2,$3)',[ID.club,ID.team,role]);
+ const progress=club=>asUser(db,'manager','select public.read_club_setup_progress($1) data',[club]);
+ await role('coach');
+ await assert.rejects(progress(ID.club),{code:'42501'});
+ await role('admin');
+ const result=(await progress(ID.club)).rows[0].data;
+ assert.equal(result.venues,1);
+ assert.equal(result.staff_assignments,0);
+ assert.ok(result.access_assignments>0);
+ assert.equal(result.catalogue_fixtures,1);
+ assert.equal(result.verified_reports,1);
+ await assert.rejects(progress(foreign),{code:'42501'});
+});
+
 test('CSV accepts quoted delimiters, BOM and CRLF and rejects malformed files',()=>{
  assert.deepEqual(parseClubCsv('\uFEFFnom;dorsal;posicio\r\n"Cognom; Nom";;porteria\r\n','roster'),
   [{nom:'Cognom; Nom',dorsal:'',posicio:'porteria'}]);
