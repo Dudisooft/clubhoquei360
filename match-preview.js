@@ -1,6 +1,6 @@
 import {mountMatchWhatsApp} from './match-whatsapp.js';
 import {applyWorkspaceSkin} from './workspace-skin.js';
-import {profileLink} from './profile-links.js';
+import {profileHref,profileLink} from './profile-links.js';
 import {mountOfficialPreview} from './official-source-preview.js';
 import {db} from './app-client.js';
 import {operativeMatchHref} from './match-navigation.js';
@@ -22,6 +22,10 @@ const href=id=>operativeMatchHref(id,mode,fixture);
  if(owner.error)throw owner.error;
  const club=owner.data?.federation_competitions;
  if(params.get('club')&&club?.club_id!==params.get('club'))throw Error('El partit no correspon al club actiu.');
+ if(club?.club_id){
+  $('matchClubHistory').href=profileHref({club:club.club_id});
+  $('matchClubHistory').hidden=false;
+ }
  let calendarState=null;
  const calendarRoot=document.createElement('section');
  calendarRoot.className='panel';
@@ -96,7 +100,7 @@ const href=id=>operativeMatchHref(id,mode,fixture);
   $('activationNote').textContent='Obrir la fitxa no inicia el partit ni el cronòmetre.';
   return;
  }
- if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('openExisting').textContent='Obre el Mode '+(mode==='base'?'Base':'Avançat');$('openExisting').href=href(access.operational);$('openExisting').hidden=false;}
+ if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('openExisting').textContent=(access.finalized?'Consulta el registre · Mode ':'Obre el context existent · Mode ')+(mode==='base'?'Base':'Avançat');$('openExisting').href=href(access.operational);$('openExisting').hidden=false;}
  if(access['activate_'+mode]){if(access.finalized){$('activateMatch').textContent='Inicia una anàlisi separada del partit finalitzat';$('activationNote').textContent='Acció explícita: prepara un context separat per preservar l’acta finalitzada.';}else if(access.operational&&access.operational_read&&(mode!=='advanced'||access.advanced_context_ready!==false)){$('activateMatch').hidden=true;return;}else if(access.operational&&mode==='advanced'&&access.advanced_context_ready===false){$('activateMatch').textContent='Prepara el context del Mode Avançat';$('activationNote').textContent='Completa explícitament el context existent; les convocatòries i incidències es conserven.';}else {
   $('activateMatch').textContent='Prepara el partit · Mode '+(mode==='base'?'Base':'Avançat');
   $('activationNote').textContent='Obre un registre de preparació compartit. El partit i el cronòmetre continuen aturats.';

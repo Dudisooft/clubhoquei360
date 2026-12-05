@@ -113,7 +113,7 @@ function showCalendarNotices(rows,club,team){
   const changed=notices.filter(notice=>byId.has(notice.match_id||notice.id));
   const heading=document.createElement('h2');
   heading.textContent='Avisos del calendari';
-  const list=document.createElement('ul');
+  const groups=new Map();
   for(const notice of changed){
    const row=byId.get(notice.match_id||notice.id);
    const fixture=document.createElement('a');
@@ -127,9 +127,16 @@ function showCalendarNotices(rows,club,team){
     diff.textContent=calendarChangeText(change.previous)+' → '+calendarChangeText(change.current);
     item.append(diff);
    }
-   list.append(item);
+   const label=notice.review_required?'Convocatòries per revisar':'Canvis de calendari';
+   if(!groups.has(label))groups.set(label,document.createElement('ul'));
+   groups.get(label).append(item);
   }
-  target.append(heading,list);
+  target.append(heading);
+  for(const [label,list] of groups){
+   const groupHeading=document.createElement('h3');
+   groupHeading.textContent=label+' ('+list.children.length+')';
+   target.append(groupHeading,list);
+  }
   target.hidden=!changed.length;
   renderWorkspaceCalendar();
  })().catch(showError);
