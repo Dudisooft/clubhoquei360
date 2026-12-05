@@ -10,6 +10,16 @@ export function calendarChangeText(value){
   value?.venue,status[value?.status]||value?.status].filter(Boolean).join(' · ')||'Pendent de confirmació';
 }
 
+export function groupCalendarNotices(notices){
+ const groups=new Map();
+ for(const notice of notices){
+  const label=notice.review_required?'Convocatòries per revisar':'Canvis de calendari';
+  if(!groups.has(label))groups.set(label,[]);
+  groups.get(label).push(notice);
+ }
+ return groups;
+}
+
 function child(parent,tag,text){
  const element=document.createElement(tag);
  if(text)element.textContent=text;

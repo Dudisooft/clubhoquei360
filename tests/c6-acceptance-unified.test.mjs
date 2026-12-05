@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseHTML } from 'linkedom';
+import {callupSaveError} from '../callup-review.js';
+import {groupCalendarNotices} from '../match-calendar-changes.js';
+import {operativeMatchHref} from '../match-navigation.js';
+import {modeAllowed} from '../match-mode-access.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,9 +41,6 @@ const sportUiIntegration = await importOptionalModule('sport-ui-integration.js')
 const videoStatsIntegration = await importOptionalModule('video-stats-integration.js');
 const importCoordIntegration = await importOptionalModule('import-coordination-integration.js');
 const sportUiKit = await importOptionalModule('sport-ui-kit.js');
-const uxFlowHelpers = await importOptionalModule('ux-flow-helpers.js');
-const coordWeekHelpers = await importOptionalModule('coordination-week-helpers.js');
-const matchdayFlowHelpers = await importOptionalModule('matchday-flow-helpers.js');
 
 function createMockRoot() {
   const { document } = parseHTML('<details hidden><summary>Hub</summary><div id="root"></div></details>');
@@ -305,63 +306,27 @@ test('C6-U4 · Pont de revisió manual en importació i coordinació (import-coo
   );
 });
 
-test('C6-U5 · Fluxos de rols i feedback sense argot tècnic (ux-flow-helpers, si integrat)', {
-  skip: !uxFlowHelpers ? 'ux-flow-helpers.js encara no integrat en aquest worktree' : false,
-}, () => {
-  const { buildContextualQuickActions, formatOperationalFeedback } = uxFlowHelpers;
-
-  const roles = [
-    'platform_superadmin',
-    'admin',
-    'general_coordinator',
-    'section_coordinator',
-    'coach',
-    'delegate',
-  ];
-
-  for (const role of roles) {
-    const actions = buildContextualQuickActions({
-      role,
-      scope: {
-        global_admin: role === 'platform_superadmin',
-        clubId: 'club-a',
-        teamId: 'team-1',
-        matchId: 'match-1',
-        canManageClub: role === 'admin',
-      },
-      activeClubId: 'club-a',
-      activeTeamId: 'team-1',
-      activeMatchId: 'match-1',
-    });
-    assert.ok(actions.length > 0 && actions.length <= 4, `Accions vàlides per a ${role}`);
-    if (role !== 'platform_superadmin') {
-      assert.equal(actions.some((a) => a.id === 'global-club-selector'), false);
-    }
-    if (role === 'delegate') {
-      assert.equal(actions[0].id, 'whatsapp-external');
-      assert.equal(actions[0].external, true);
-    }
+test('C6-U5 · L’acció depèn de l’autorització i explica la denegació o el conflicte', () => {
+  for (const role of ['platform_superadmin','admin','general_coordinator','section_coordinator','coach','delegate']) {
+    assert.equal(modeAllowed({role,read:false,base:true},'base'),false);
+    assert.equal(modeAllowed({role,read:true,base:true,advanced:false},'base'),true);
+    assert.equal(modeAllowed({role,read:true,base:true,advanced:false},'advanced'),false);
   }
-
-  const conflictMsg = formatOperationalFeedback({ code: '40001' });
-  assert.equal(conflictMsg.tone, 'warning');
-  assert.doesNotMatch(conflictMsg.message, /40001/);
-
-  const netMsg = formatOperationalFeedback({ kind: 'network_error', context: { entityLabel: '<b>Partits</b>' } });
-  assert.equal(netMsg.tone, 'error');
+  assert.match(callupSaveError({code:'42501'}),/rol actiu/);
+  assert.match(callupSaveError({code:'40001'}),/versió actual/);
+  assert.match(callupSaveError({}),/convocatòria/);
 });
 
-test('C6-U6 · Helpers de setmana de coordinació i jornada (si integrats)', {
-  skip: !coordWeekHelpers || !matchdayFlowHelpers
-    ? 'coordination-week-helpers.js o matchday-flow-helpers.js encara no integrats en aquest worktree'
-    : false,
-}, () => {
-  const { buildMatchdayPhaseSummary } = matchdayFlowHelpers;
-  const summary = buildMatchdayPhaseSummary({
-    fixture: { id: 'm-55' },
-    modeAccess: { base: true, advanced: true },
-  });
-  assert.ok(summary);
+test('C6-U6 · Avisos agrupats i accions de partit segons l’estat acreditat', () => {
+  const ordinary={match_id:'a'},review={match_id:'b',review_required:true};
+  assert.deepEqual([...groupCalendarNotices([ordinary,review])],[
+    ['Canvis de calendari',[ordinary]],['Convocatòries per revisar',[review]]
+  ]);
+  assert.equal(operativeMatchHref('m','advanced',{federation_start_at:'2020-01-01'}),'./avancat.html?match=m');
+  const played={federation_start_at:'2020-01-01',home_score:2,away_score:1,
+    raw_data:{report_status:'verified',report_data:{official_status:'FINALIZADO'}}};
+  assert.equal(operativeMatchHref('m','advanced',played),'./avancat.html?match=m&analysis=video&view=stats');
+  assert.equal(operativeMatchHref('m','base',played),'./base.html?match=m');
 });
 
 test('C6-U7 · Integritat HTML de la candidata, absència de missatgeria interna i portal de famílies', () => {

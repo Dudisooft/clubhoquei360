@@ -10,10 +10,10 @@ import {safeCrest} from './basic-roster.js';
 import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
 import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
-import {calendarChangeText} from './match-calendar-changes.js';
+import {calendarChangeText,groupCalendarNotices} from './match-calendar-changes.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
-import {compareCallup} from './callup-review.js';
+import {callupSaveError,compareCallup} from './callup-review.js';
 import {excludedClubs, excludedMatches, excludePilotClub} from './pilot-visibility.js';
 import {applyWorkspaceSkin} from './workspace-skin.js';
 import {isIgualadaPilot, isIgualadaName, showPilotInventory, showPilotCalendar} from './pilot-igualada.js';
@@ -113,8 +113,7 @@ function showCalendarNotices(rows,club,team){
   const changed=notices.filter(notice=>byId.has(notice.match_id||notice.id));
   const heading=document.createElement('h2');
   heading.textContent='Avisos del calendari';
-  const groups=new Map();
-  for(const notice of changed){
+  const renderNotice=notice=>{
    const row=byId.get(notice.match_id||notice.id);
    const fixture=document.createElement('a');
    fixture.href='./partit-consulta.html?'+new URLSearchParams({club,catalogue:row.id});
@@ -127,14 +126,14 @@ function showCalendarNotices(rows,club,team){
     diff.textContent=calendarChangeText(change.previous)+' → '+calendarChangeText(change.current);
     item.append(diff);
    }
-   const label=notice.review_required?'Convocatòries per revisar':'Canvis de calendari';
-   if(!groups.has(label))groups.set(label,document.createElement('ul'));
-   groups.get(label).append(item);
-  }
+   return item;
+  };
   target.append(heading);
-  for(const [label,list] of groups){
+  for(const [label,group] of groupCalendarNotices(changed)){
    const groupHeading=document.createElement('h3');
-   groupHeading.textContent=label+' ('+list.children.length+')';
+   groupHeading.textContent=label+' ('+group.length+')';
+   const list=document.createElement('ul');
+   list.append(...group.map(renderNotice));
    target.append(groupHeading,list);
   }
   target.hidden=!changed.length;
@@ -641,13 +640,7 @@ async function save(publish){
   await loadDetail(f.fixture_id,f.team_id,version);
   if(version===sessionVersion)$('workspaceStatus').textContent=publish?'Convocatòria aprovada i publicada.':detail.can_publish?'Esborrany desat.':'Proposta desada.';
  }catch(error){
-  if(version===sessionVersion){
-   const feedback={
-    '42501':'El servidor no autoritza aquesta acció amb el rol actiu.',
-    '40001':'La convocatòria ha canviat. Torna-la a obrir i revisa la versió actual abans de desar.'
-   };
-   $('workspaceStatus').textContent=feedback[error.code]||error.message||'No s’ha pogut desar la convocatòria.';
-  }
+  if(version===sessionVersion)$('workspaceStatus').textContent=callupSaveError(error);
  }finally{
   working=false;
   if(version===sessionVersion&&$('editor')){

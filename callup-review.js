@@ -1,4 +1,10 @@
 // Link only stable federation IDs. Names and shirt numbers are display data.
+export function callupSaveError(error){
+ if(error.code==='42501')return 'El servidor no autoritza aquesta acció amb el rol actiu.';
+ if(error.code==='40001')return 'La convocatòria ha canviat. Torna-la a obrir i revisa la versió actual abans de desar.';
+ return error.message||'No s’ha pogut desar la convocatòria.';
+}
+
 export function compareCallup(official,players){
  const internalIds=new Set(players.map(p=>p.catalogue_player_id).filter(Boolean));
  const officialIds=new Set(official.map(p=>p.catalogue_player_id).filter(Boolean));
