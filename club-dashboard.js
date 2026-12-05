@@ -506,7 +506,7 @@ function selectedStaff(){
 }
 function group(label,players){
  return '<fieldset data-callup-group><legend>'+esc(label)+'</legend>'+players.map(p=>`
- <div class="roster-option"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
+ <div class="roster-option" data-player-name="${esc(p.full_name)}"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
  <div>${callupPlayerLine(p)}
  <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'} · <span data-callup-choice>${selection.has(p.id)?'Convocat':'No convocat'}</span></small></div></div>`).join('')+'</fieldset>';
 }
@@ -577,7 +577,7 @@ function renderDetail(){
   for(const group of $('editor').querySelectorAll('[data-callup-group]')){
    let visible=false;
    for(const option of group.querySelectorAll('.roster-option')){
-    option.hidden=!normalize(option.querySelector('strong').textContent).includes(query);
+    option.hidden=!normalize(option.dataset.playerName).includes(query);
     visible ||= !option.hidden;
    }
    group.hidden=!visible;
