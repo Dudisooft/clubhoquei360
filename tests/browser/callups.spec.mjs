@@ -261,6 +261,10 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{global_admin:true,clubs:${JSON.stringify(clubs)},teams:${JSON.stringify(teams)}}};
    if(name==='read_club_callup_week')return {data:args.p_monday==='${week}'?matches.filter(f=>f.club_id===args.p_club):[]};
+   if(name==='review_callup_reinforcements'){
+    if(args.p_decision||args.p_team==='team-c')throw Error('Petició de resum fora d’àmbit');
+    return {data:args.p_fixture==='match-0'?[{decision:null,conflict:true},{decision:'supported',conflict:false}]:[]};
+   }
    if(name==='read_club_callup_detail')return {data:{fixture:matches[0],can_edit:true,can_publish:true,candidates,staff_supported:true,
     callup:{revision:1,published:true,players:candidates,staff:matches[0].published_staff},history:[],overlaps:[]}};
    return {data:matches};
@@ -270,6 +274,8 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  await expect(page.locator('#fixtures')).toContainText('Equip A');
  await expect(page.locator('#fixtures')).toContainText('Equip B');
  await expect(page.locator('#fixtures')).not.toContainText('Equip C');
+ await expect(page.locator('#weeklyReinforcements')).toContainText('Peticions: 2 · Pendents: 1 · Conflictes: 1');
+ await expect(page.locator('#weeklyReinforcements')).not.toContainText('Equip C');
  await page.getByText('Convocats (2)',{exact:true}).click();
  await expect(page.getByText('Tècnica fictícia',{exact:false})).toBeVisible();
  await page.getByRole('link',{name:'Preparar convocatòria'}).first().click();
@@ -278,4 +284,5 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  await expect(page.locator('#weeklyView')).toHaveAttribute('aria-pressed','true');
  await page.locator('#nextWeek').click();
  await expect(page.locator('#fixtures')).toContainText('Cap partit disponible');
+ await expect(page.locator('#weeklyReinforcements')).toBeHidden();
 });

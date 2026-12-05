@@ -254,6 +254,39 @@ function renderWeek(matches){
    <div class="cards">${pendingTime.map(f=>fixtureCard(f,true)).join('')}</div></details>`:'');
 }
 
+async function loadWeeklyReinforcements(visible,request){
+ const panel=$('weeklyReinforcements'),status=$('weeklyReinforcementStatus'),list=$('weeklyReinforcementRows');
+ const candidates=visible.filter(f=>f.can_edit===true);
+ panel.hidden=!candidates.length;
+ list.replaceChildren();
+ if(!candidates.length)return;
+ status.textContent='Consultant peticions i conflictes…';
+ let unavailable=0;
+ for(let offset=0;offset<candidates.length;offset+=6){
+  if(request!==weekRequest)return;
+  const results=await Promise.allSettled(candidates.slice(offset,offset+6).map(async fixture=>{
+   const {data,error}=await db.rpc('review_callup_reinforcements',{p_fixture:fixture.fixture_id,p_team:fixture.team_id});
+   if(error||!Array.isArray(data))throw error||Error('Resposta no disponible');
+   return {fixture,requests:data};
+  }));
+  if(request!==weekRequest)return;
+  for(const result of results){
+   if(result.status==='rejected'){unavailable++;continue;}
+   const {fixture,requests}=result.value;
+   if(!requests.length)continue;
+   const item=document.createElement('li'),action=document.createElement('a');
+   const pending=requests.filter(row=>row.decision==null).length;
+   const conflicts=requests.filter(row=>row.conflict===true).length;
+   action.href=link(fixture);
+   action.textContent=title(fixture);
+   item.append(action,` · Peticions: ${requests.length} · Pendents: ${pending} · Conflictes: ${conflicts}`);
+   list.append(item);
+  }
+ }
+ status.textContent=unavailable?`Consulta parcial. Partits sense resposta autoritzada: ${unavailable}.`
+  :list.childElementCount?'Conflictes segons les comprovacions del servidor.':'Cap petició de reforç als partits consultats.';
+}
+
 async function loadWeek(scoped,club){
  const request=++weekRequest;
  const pickedWeek=monday;
@@ -268,8 +301,10 @@ async function loadWeek(scoped,club){
   return;
  }
  const visible=scopeCallupFixtures(data,teams,club,$('teamPicker').value);
+ const inWeek=groupWeek(visible,pickedWeek).flatMap(day=>day.matches);
  renderWeek(scopeCallupFixtures([...data,...scoped.filter(f=>!f.starts_at)],teams,club,$('teamPicker').value));
- const rows=weeklyCallupRows(groupWeek(visible,pickedWeek).flatMap(day=>day.matches));
+ void loadWeeklyReinforcements(inWeek,request);
+ const rows=weeklyCallupRows(inWeek);
  const download=$('downloadCallupWeek');
  download.disabled=rows.length<2;
  download.onclick=()=>{
@@ -355,6 +390,7 @@ function renderList(){
  showTeamRoster($('teamPicker').value);
  void showFederationSync();
  weekRequest++;
+ $('weeklyReinforcements').hidden=true;
  $('downloadCallupWeek').disabled=true;
  $('downloadCallupWeek').onclick=null;
  const club=$('clubPicker').value;
