@@ -44,6 +44,9 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await expect(page.locator('#toggleNavigation')).toHaveAttribute('aria-expanded','false');
  await page.locator('#toggleNavigation').click();
  await expect(page.locator('#toggleNavigation')).toHaveAttribute('aria-expanded','true');
+ await page.locator('#navLinks a:visible').first().press('Escape');
+ await expect(page.locator('#toggleNavigation')).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('#toggleNavigation')).toBeFocused();
  await page.getByRole('link',{name:'Preparar convocatòria'}).click();
  await expect(page.locator('#editor')).toBeVisible();
  const search=page.getByRole('searchbox',{name:'Cerca a la plantilla i els reforços'});

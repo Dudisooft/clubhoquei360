@@ -168,6 +168,12 @@ function setNavigation(collapsed){
 }
 setNavigation(matchMedia('(max-width: 720px)').matches);
 $('toggleNavigation').onclick=()=>setNavigation(!$('layout').classList.contains('collapsed'));
+$('sideNav').onkeydown=event=>{
+ if(event.key!=='Escape'||$('layout').classList.contains('collapsed'))return;
+ event.preventDefault();
+ setNavigation(true);
+ $('toggleNavigation').focus();
+};
 $(callupPage?'callupLink':'homeLink').setAttribute('aria-current','page');
 
 function showGuide(){

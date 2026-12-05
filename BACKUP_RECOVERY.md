@@ -1,5 +1,11 @@
 # Còpies i recuperació
 
+## Assaig del pilot del 5 de desembre de 2026
+
+El paquet privat WSL `/root/.local/state/clubhoquei360-ihc-main/backup-20261205.v9uMZr` conté el dump complet de la base principal i les definicions de rols sense contrasenyes, xifrats amb GPG AES-256 durant l’exportació. La clau de recuperació es conserva a `backup-keys`, fora del paquet i al mateix dispositiu.
+
+La restauració es va executar en un contenidor PostgreSQL de la mateixa imatge, sense xarxa i amb les dades en memòria temporal. El rebut `restore-proof.txt` acredita la restauració transaccional, les sumes de verificació, la comparació d’esquema, propietaris, ACL i RLS, i els comptatges seleccionats d’equips, partits federatius, comptes i estadístiques. L’única diferència de representació del DDL era l’agrupació de parèntesis d’una comprovació de PDF. El contenidor temporal es va retirar després de l’assaig. La prova cobreix PostgreSQL i els rols. La recuperació completa del servei Auth també requereix la configuració privada del pilot.
+
 | Evidència | Ubicació | Validació |
 |---|---|---|
 | Git protegit | `../git-protection-2026-11-09T10-15-44-439Z-69aa2364-18f5-4634-ab57-2f86864d6ca5/` | Bundle, refs, manifest SHA-256, pendents i repositori de restauració presents. L'informe del 10/11 va validar 46 artefactes. Cobertura de canvis posteriors pendent. |
