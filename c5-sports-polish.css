@@ -1,0 +1,39 @@
+/* Adaptat dels lliuraments C5 df2a36a i 1714a73. Carregat després dels components. */
+.sc-team-view .sc-table,
+.sc-player-view .sc-table,
+.mh-table,
+#statsRoot .stats-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.mh-layer-banner.is-official {
+  border-inline-start: 4px solid var(--positive, currentColor);
+}
+
+.mh-layer-banner.is-internal {
+  border-inline-start: 4px dashed var(--caution, currentColor);
+}
+
+.sc-table-wrap,
+.mh-table-wrap,
+#statsRoot .stats-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+:is(.sc-action-btn, .sc-chip-btn, .mh-team-btn, .mh-entity-btn, #navLinks a, #toggleNavigation):focus-visible {
+  outline: 3px solid var(--focus, currentColor);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1024px) {
+  :is(.sc-action-btn, .sc-chip-btn, .mh-team-btn, .mh-entity-btn, #statsRoot .stats-tabs button, #toggleNavigation) {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 699px) {
+  #sideNav #navLinks a {
+    min-height: 44px;
+  }
+}

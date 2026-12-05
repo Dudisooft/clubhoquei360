@@ -609,6 +609,7 @@ async function save(publish){
  const f=detail.fixture;
  if(f.club_id!==$('clubPicker').value){working=false;return;}
  $('editor').inert=true;
+ $('editor').setAttribute('aria-busy','true');
  $('workspaceStatus').textContent='Desant…';
  try{
   const staff=selectedStaff();
@@ -627,11 +628,18 @@ async function save(publish){
   await loadDetail(f.fixture_id,f.team_id,version);
   if(version===sessionVersion)$('workspaceStatus').textContent=publish?'Convocatòria aprovada i publicada.':detail.can_publish?'Esborrany desat.':'Proposta desada.';
  }catch(error){
-  if(version===sessionVersion)$('workspaceStatus').textContent=error.message||'No s’ha pogut desar la convocatòria.';
+  if(version===sessionVersion){
+   const feedback={
+    '42501':'El servidor no autoritza aquesta acció amb el rol actiu.',
+    '40001':'La convocatòria ha canviat. Torna-la a obrir i revisa la versió actual abans de desar.'
+   };
+   $('workspaceStatus').textContent=feedback[error.code]||error.message||'No s’ha pogut desar la convocatòria.';
+  }
  }finally{
   working=false;
   if(version===sessionVersion&&$('editor')){
    $('editor').inert=false;
+   $('editor').removeAttribute('aria-busy');
    updateSelection();
   }
  }
