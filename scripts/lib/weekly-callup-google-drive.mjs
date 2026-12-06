@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 const origin='https://www.googleapis.com';
 const folderMime='application/vnd.google-apps.folder';
 const workbookMime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const fileFields='id,name,version,mimeType,parents,trashed,appProperties,capabilities(canEdit,canAddChildren)';
+const fileFields='id,name,version,mimeType,parents,trashed,sha256Checksum,appProperties,capabilities(canEdit,canAddChildren)';
 const driveId=value=>{
  if(typeof value!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(value))throw Error('Identificador de Drive no vàlid.');
  return value;
@@ -37,7 +37,7 @@ export function googleWeeklyDrive({accessToken,fetcher=fetch}){
    if(data.nextPageToken||data.incompleteSearch)throw Error('Drive no ha pogut comprovar la unicitat de l’exportació.');
    return (data.files||[]).map(file=>{
     if(file.mimeType!==workbookMime||!file.parents?.includes(folder))throw Error('El fitxer de la setmana no correspon a la destinació.');
-    return {id:driveId(file.id),version:file.version,checksum:file.appProperties?.ch360_checksum};
+    return {id:driveId(file.id),version:file.version,checksum:file.sha256Checksum};
    });
   },
   async reserveFileId(){
