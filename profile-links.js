@@ -1,3 +1,4 @@
+import {renderJersey} from './club-jersey-kit.js';
 import {safeCrest} from './basic-roster.js';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -16,15 +17,13 @@ export function profileLink(name, target, crest) {
   return entityLine(name,target,logo ? '<img src="' + escapeHtml(logo) + '" alt="" loading="lazy">' : '');
 }
 
-export function playerProfileLink(name,target,dorsal){
-  return entityLine(name,target,profileShirt(dorsal));
+export function playerProfileLink(name,target,dorsal,kit){
+  return entityLine(name,target,profileShirt(dorsal,kit));
 }
 
-export function profileShirt(dorsal){
-  const shirt=String(dorsal??'').trim();
-  return shirt?'<span class="profile-shirt" aria-hidden="true" title="Dorsal '+escapeHtml(shirt)+'">'+escapeHtml(shirt)+'</span>':'';
+export function profileShirt(dorsal,kit){
+  return renderJersey(dorsal,kit);
 }
-
 function entityLine(name,target,icon){
   const contents=icon+'<span>'+escapeHtml(name)+'</span>';
   return target ? '<a class="profile-link" href="' + escapeHtml(profileHref(target)) + '">' + contents + '</a>' :

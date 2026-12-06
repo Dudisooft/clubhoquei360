@@ -4,9 +4,13 @@
 .match-card-side,.profile-link{display:flex;align-items:center;gap:.55rem;min-width:0}
 .match-card-side{justify-content:space-between}.profile-link{width:fit-content;max-width:100%;overflow-wrap:anywhere;color:inherit}
 .profile-link img{inline-size:1.75rem;block-size:1.75rem;object-fit:contain;flex:none}
-.profile-shirt{display:grid;place-items:center;inline-size:1.9rem;block-size:1.65rem;flex:none;padding-top:.12rem;
- background:var(--brand,#344054);color:var(--brand-ink,#fff);font-weight:750;font-size:.73rem;font-variant-numeric:tabular-nums;
- clip-path:polygon(25% 0,38% 0,50% 15%,62% 0,75% 0,100% 24%,87% 45%,76% 38%,76% 100%,24% 100%,24% 38%,13% 45%,0 24%)}
+.profile-shirt{display:block;inline-size:2.5rem;block-size:2.35rem;flex:none}
+.jersey-body{fill:var(--jersey-primary,var(--brand,#344054))}
+.jersey-accent{fill:var(--jersey-secondary,var(--club-header,#475467))}
+.jersey-collar{stroke:var(--jersey-collar,#b9c4d2)}
+.profile-shirt text{font-family:"Arial Narrow",Impact,system-ui,sans-serif;font-weight:900;fill:var(--jersey-ink,var(--brand-ink,#fff));paint-order:stroke fill;stroke:var(--jersey-primary,var(--brand,#344054));stroke-width:2.8}
+.profile-shirt--second{--jersey-primary:var(--club-away-base,#f8fafc);--jersey-secondary:var(--brand,#344054);--jersey-ink:var(--club-away-ink,#101828)}
+.profile-shirt--goalkeeper{--jersey-primary:var(--club-goalkeeper-base,#101828);--jersey-ink:var(--club-goalkeeper-ink,#fff)}
 .match-card-side strong{font-variant-numeric:tabular-nums}
 .match-card-filters{display:flex;flex-wrap:wrap;gap:.4rem}
 .match-card-scope{display:flex;flex-wrap:wrap;gap:.5rem;max-width:34rem}

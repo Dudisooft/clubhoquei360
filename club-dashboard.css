@@ -156,3 +156,7 @@ summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
  .club-hero { grid-template-columns: minmax(0, 1fr) 64px; gap: 12px; }
  .club-hero img { padding: 4px; border-radius: 10px; align-self: start; }
 }
+
+@media (min-width: 76rem) {
+ .cards.weekly-fixtures { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

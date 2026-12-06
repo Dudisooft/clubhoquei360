@@ -31,7 +31,7 @@ const title=f=>f.home_team+' – '+f.away_team;
 const status=f=>f.pending_amendment?'Modificació pendent d’aprovació':f.published?(f.modified?'Publicada · modificada':'Publicada'):f.revision?'Esborrany':f.can_edit?'Pendent de preparar':'Pendent de publicació';
 const description=p=>[p.dorsal==null?'Sense dorsal':'#'+p.dorsal,p.full_name,p.position==='goalkeeper'?'Porteria':'Jugador/a de pista',p.reinforcement?p.origin_team:null].filter(Boolean).join(' · ');
 const callupPlayerLine=(p,club=detail?.fixture?.club_id)=>playerProfileLink(p.full_name,
- p.catalogue_player_id?{club,person:'player:'+p.catalogue_player_id}:null,p.dorsal);
+ p.catalogue_player_id?{club,person:'player:'+p.catalogue_player_id}:null,p.dorsal,p.position==='goalkeeper'?'goalkeeper':'first');
 const callupPlayerDetails=p=>'<small>'+esc([p.position==='goalkeeper'?'Porteria':'Jugador/a de pista',
  p.reinforcement?p.origin_team:null].filter(Boolean).join(' · '))+'</small>';
 let detailRequest=0;
@@ -253,7 +253,7 @@ function renderWeek(matches){
  const days=groupWeek(matches,monday);
  const pendingTime=matches.filter(f=>!f.starts_at);
  $('fixtures').innerHTML=(days.length?days.map(day=>`<section><h2>${esc(day.label)}</h2>
-  <div class="cards">${day.matches.map(f=>fixtureCard(f,true)).join('')}</div></section>`).join('')
+  <div class="cards weekly-fixtures">${day.matches.map(f=>fixtureCard(f,true)).join('')}</div></section>`).join('')
   :'<p>Cap partit disponible en aquesta setmana.</p>')+
   (pendingTime.length?`<details class="panel"><summary>Horaris pendents (${pendingTime.length})</summary>
    <div class="cards">${pendingTime.map(f=>fixtureCard(f,true)).join('')}</div></details>`:'');

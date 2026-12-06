@@ -68,14 +68,15 @@ function renderStatusBadge(status) {
   return `<span class="su-status-badge is-${escapeHtml(meta.tone)}" data-status="${escapeHtml(key)}">${escapeHtml(meta.label)}</span>`;
 }
 
-function renderEntityTrigger(kind, id, label, {className = 'sc-link-btn', ariaLabel = '', dorsal = null} = {}) {
+function renderEntityTrigger(kind, id, label, {className = 'sc-link-btn', ariaLabel = '', dorsal = null, kit = 'first'} = {}) {
   if (!isPresent(label)) return renderMissing();
-  const contents=profileShirt(dorsal)+'<span>'+escapeHtml(String(label))+'</span>';
+  const isPlayer=kind==='player';
+  const contents=(isPlayer?profileShirt(dorsal,kit):'')+'<span>'+escapeHtml(String(label))+'</span>';
   if (isPresent(id)) {
     const aria = ariaLabel ? ` aria-label="${escapeHtml(ariaLabel)}"` : '';
-    return `<button type="button" class="${escapeHtml(className)}${dorsal!=null?' profile-link':''}" data-sc-open="${escapeHtml(kind)}" data-sc-id="${escapeHtml(String(id))}"${aria}>${contents}</button>`;
+    return `<button type="button" class="${escapeHtml(className)}${isPlayer?' profile-link':''}" data-sc-open="${escapeHtml(kind)}" data-sc-id="${escapeHtml(String(id))}"${aria}>${contents}</button>`;
   }
-  return `<span${dorsal!=null?' class="profile-link"':''}>${contents}</span>`;
+  return `<span${isPlayer?' class="profile-link"':''}>${contents}</span>`;
 }
 
 function renderAccreditedMatchCell(match) {
@@ -259,7 +260,7 @@ export function renderTeamProfileView(model = {}) {
             ${roster.map(p => `<tr>
               <td>
                 <div class="sc-cell-primary">
-                  ${renderEntityTrigger('player', p.id, p.fullName, {className: 'sc-inline-btn',dorsal:p.dorsal})}
+                  ${renderEntityTrigger('player', p.id, p.fullName, {className: 'sc-inline-btn',dorsal:p.dorsal,kit:p.position==='goalkeeper'?'goalkeeper':'first'})}
                   ${p.otherTeams.length ? `<span class="sc-cell-sub">Multi-equip: ${escapeHtml(p.otherTeams.join(', '))}</span>` : ''}
                 </div>
               </td>
@@ -1119,7 +1120,7 @@ export function renderMatchDetailView(match = {}, {accreditedPlayers = [], staff
           </thead>
           <tbody>
             ${accreditedPlayers.map(p => `<tr>
-              <td>${renderEntityTrigger('player', p.id, p.fullName, {className: 'sc-inline-btn',dorsal:p.dorsal})}</td>
+              <td>${renderEntityTrigger('player', p.id, p.fullName, {className: 'sc-inline-btn',dorsal:p.dorsal,kit:p.position==='goalkeeper'?'goalkeeper':'first'})}</td>
               <td>${isPresent(p.positionLabel) ? escapeHtml(p.positionLabel) : renderMissing()}</td>
               <td>${renderNumberCell(p.minutes)}</td>
               <td>${renderNumberCell(p.goals)}</td>
