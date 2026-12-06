@@ -1,3 +1,4 @@
+import {mountWeeklyDrive} from './weekly-callup-drive-ui.js';
 import {mountCallupDocuments} from './callup-documents.js';
 import {mountCoordinationCalendar} from './calendar-coordination.js';
 import {CALENDAR_LABELS} from './calendar-reliability.js';
@@ -311,6 +312,10 @@ async function loadWeek(scoped,club){
  renderWeek(scopeCallupFixtures([...data,...scoped.filter(f=>!f.starts_at)],teams,club,$('teamPicker').value));
  void loadWeeklyReinforcements(inWeek,request);
  const published=inWeek.filter(f=>f.published!==false&&f.published_players?.length);
+ const seasons=[...new Set(published.map(f=>f.season_id).filter(Boolean))];
+ if(isIgualadaPilot&&seasons.length===1&&published.some(f=>f.can_edit)&&!$('teamPicker').value){
+  mountWeeklyDrive($('weeklyDriveExport'),{db,club,season:seasons[0],week:pickedWeek});
+ }
  const download=$('downloadCallupWeek');
  download.disabled=!published.length;
  download.onclick=async()=>{
@@ -417,6 +422,7 @@ function renderList(){
  $('weeklyReinforcements').hidden=true;
  $('downloadCallupWeek').disabled=true;
  $('downloadCallupWeek').onclick=null;
+ $('weeklyDriveExport').replaceChildren();
  const club=$('clubPicker').value;
  const selected=scopeCallupFixtures(fixtures,teams,club,$('teamPicker').value).map(visibleFixture);
  const visible=selected.filter(f=>!f.past||callupPage&&$('showPast').checked);
