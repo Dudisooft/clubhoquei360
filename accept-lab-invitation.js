@@ -5,7 +5,7 @@ const token=params.get('token'),emailToken=params.get('emailToken');
 history.replaceState(null,'',location.pathname);
 const form=document.getElementById('acceptLab');
 const status=document.getElementById('labStatus');
-if(location.origin==='http://127.0.0.1:56382'&&/^[a-f0-9]{64}$/.test(token||'')&&emailToken){
+if(['http://127.0.0.1:56382','http://127.0.0.1:46382'].includes(location.origin)&&/^[a-f0-9]{64}$/.test(token||'')&&emailToken){
  form.hidden=false;
  status.textContent='';
  let verifiedAccount=null;

@@ -7,6 +7,7 @@ const prefix = mainPilot ? 'ch360_ihc_main' : 'ch360_3a3';
 export const projectId = mainPilot ? 'clubhoquei360-ihc-main' : LOCAL_PROJECT;
 export const apiPort = mainPilot ? 56327 : 56321;
 export const siteUrl = 'http://127.0.0.1:' + (mainPilot ? 56382 : 56380);
+export const desktopPilotOrigin = 'http://127.0.0.1:46382';
 export const authName = prefix + '_auth', restName = prefix + '_rest';
 const apiUrl = mainPilot ? 'http://127.0.0.1:56327' : LOCAL_API;
 const dbUrl = mainPilot ? 'postgresql://127.0.0.1/postgres' : LOCAL_DB;

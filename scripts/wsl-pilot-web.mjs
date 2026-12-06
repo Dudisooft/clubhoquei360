@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import {execFileSync} from 'node:child_process';
-import { root, secrets, work, mainPilot } from './staging-runtime.mjs';
+import { root, secrets, work, mainPilot, desktopPilotOrigin } from './staging-runtime.mjs';
 
 const webPort = mainPilot ? 56382 : Number(process.env.CH360_PILOT_WEB_PORT ?? 56380);
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'docs/ihc-inventory-2026-27.json'), 'utf8'));
@@ -39,7 +39,7 @@ for (const name of ['igualada-crest.png', 'manresa-crest.png']) {
 }
 files.set('/vendor/supabase.js', fs.readFileSync(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
 const authRoutes = new Set(['POST /auth/v1/token', 'GET /auth/v1/user', 'POST /auth/v1/logout',
-  ...(mainPilot?['POST /auth/v1/verify','PUT /auth/v1/user','POST /pilot/invitations']:[])]);
+  ...(mainPilot?['GET /auth/v1/health','GET /.well-known/ch360-staging','POST /auth/v1/verify','PUT /auth/v1/user','POST /pilot/invitations']:[])]);
 const contentTypes = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
 let revision;
 if(mainPilot){
@@ -102,3 +102,5 @@ function serve(req, res) {
 }
 
 http.createServer(serve).listen(webPort, '127.0.0.1');
+
+if (mainPilot) http.createServer(serve).listen(Number(new URL(desktopPilotOrigin).port), '127.0.0.1');
