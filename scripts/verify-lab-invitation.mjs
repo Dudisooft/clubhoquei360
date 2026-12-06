@@ -2,7 +2,7 @@ import {createHmac,randomBytes} from 'node:crypto';
 import {readFile,unlink} from 'node:fs/promises';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {docker,authName,network,secrets,sql,siteUrl,work,mainPilot} from './staging-runtime.mjs';
+import {docker,authName,network,secrets,sql,desktopPilotOrigin,work,mainPilot} from './staging-runtime.mjs';
 assert.equal(mainPilot,true);
 const suffix=randomBytes(5).toString('hex');
 const adminEmail='it-admin-'+suffix+'@example.invalid',email='it-member-'+suffix+'@example.invalid';
@@ -26,7 +26,7 @@ async function check(promise,status,label){
  assert.equal(response.status,status,label);
  return response.headers.get('content-type')?.includes('application/json')?response.json():null;
 }
-const pilot=(path,method,body,token)=>request(siteUrl,path,method,body,token);
+const pilot=(path,method,body,token)=>request(desktopPilotOrigin,path,method,body,token);
 const rpc=(name,body,token)=>pilot('/rest/v1/rpc/'+name,'POST',body,token);
 const sign=(address,pass)=>pilot('/auth/v1/token?grant_type=password','POST',{email:address,password:pass});
 try{
@@ -42,7 +42,7 @@ try{
   await check(pilot('/pilot/invitations','POST',{id,accessUntil},adminToken),204,'Lab email generated');
   const link=new URL((await readFile(join(work,'lab-mailbox',id+'.txt'),'utf8')).trim());
   const params=new URLSearchParams(link.hash.slice(1));
-  assert.equal(link.origin,siteUrl);
+  assert.equal(link.origin,desktopPilotOrigin);
   await check(pilot(link.pathname),200,'Local acceptance page');
   const token=params.get('token'),emailToken=params.get('emailToken');
   await check(rpc('accept_lab_invitation',{p_token:token},adminToken),403,'Wrong verified account denied');

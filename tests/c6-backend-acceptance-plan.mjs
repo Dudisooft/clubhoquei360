@@ -4,9 +4,9 @@ import test from 'node:test';
 // Read-only part of the Antigravity C6 acceptance plan. The exact pilot
 // origin prevents a linked or production configuration from being used.
 const configured = process.env.CH360_PILOT_URL?.replace(/\/$/, '');
-const pilot = 'http://127.0.0.1:56382';
+const pilot = configured;
 const skip = !configured && 'Requereix CH360_PILOT_URL';
-if (configured && configured !== pilot) throw Error('Aquesta prova requereix el pilot 56382 en loopback.');
+if (configured && !['http://127.0.0.1:56382','http://127.0.0.1:46382'].includes(configured)) throw Error('Aquesta prova requereix el pilot principal en loopback.');
 
 async function request(path) {
   return fetch(pilot + path, {redirect:'error', signal:AbortSignal.timeout(10000)});
