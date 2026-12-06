@@ -10,6 +10,7 @@ import {safeCrest} from './basic-roster.js';
 import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
 import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
+import {clubWeeklyCallupLayout} from './callup-xlsx-template.js';
 import {calendarChangeText,groupCalendarNotices} from './match-calendar-changes.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
@@ -329,8 +330,10 @@ async function loadWeek(scoped,club){
   }finally{
    if(request===weekRequest&&weekly&&!detail&&!previewRole())download.disabled=false;
   }
-  const rows=weeklyCallupRows(published.map(f=>({...f,venue:f.venue||matches.get(f.fixture_id)})));
-  const url=URL.createObjectURL(weeklyCallupWorkbook(rows));
+  const fixtures=published.map(f=>({...f,venue:f.venue||matches.get(f.fixture_id)}));
+  const teamIds=[...teams].filter(([id,team])=>team.club_id===club&&(!$('teamPicker').value||$('teamPicker').value===id)).map(([id])=>id);
+  const layout=clubWeeklyCallupLayout(club,pickedWeek,fixtures,teamIds);
+  const url=URL.createObjectURL(weeklyCallupWorkbook(layout?.rows||weeklyCallupRows(fixtures),layout||{}));
   const link=document.createElement('a');
   link.href=url;
   link.download='convocatories-'+pickedWeek+'.xlsx';

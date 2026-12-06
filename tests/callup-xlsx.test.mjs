@@ -36,3 +36,27 @@ test('weekly export sorts equivalent-timezone formats chronologically and escape
  assert.deepEqual(rows.slice(1).map(row=>row[4]),['Primer _x000D_','Més tard','Hora pendent']);
  assert.match(await weeklyCallupWorkbook(rows).text(),/Primer _x005F_x000D_/);
 });
+
+test('IHC template preserves the weekly blocks, published revisions and club boundaries',async()=>{
+ const {clubWeeklyCallupLayout}=await import('../callup-xlsx-template.js');
+ const {calendarSources}=await import('../calendar-coordination-defaults.js');
+ const {clubId,teams}=calendarSources[0];
+ const base={club_id:clubId,team_id:teams[17].teamId,published:true,home_team:'Local fictici',away_team:'Visitant fictici',
+  starts_at:'2026-12-04T19:30Z',venue:'Pista fictícia',published_players:[{full_name:'Reforç fictici',dorsal:'08',reinforcement:true,origin_team:'Equip exemple'}]};
+ const {rows,...opts}=clubWeeklyCallupLayout(clubId,'2026-11-30',[
+  base,{...base,starts_at:'2026-12-06T09:00Z',venue:'Pista segona'},
+  {...base,club_id:'foreign',venue:'Pista privada'},
+  {...base,published:false,venue:'Esborrany amagat'}
+ ],teams.map(t=>t.teamId));
+ assert.equal(rows[2][1],'Okplata');
+ assert.equal(rows[20][1],'Infantil D');
+ assert.equal(rows[21][1],'Local fictici – Visitant fictici');
+ assert.match(rows[22][1],/20:30/);
+ assert.equal(rows[23][1],'#08 Reforç fictici (reforç · Equip exemple)');
+ assert.equal(rows[35][1],'Pista fictícia');
+ const xml=await weeklyCallupWorkbook(rows,opts).text();
+ assert.match(xml,/Pista segona/);
+ assert.match(xml,/showGridLines="0"/);
+ assert.doesNotMatch(xml,/Pista privada|Esborrany amagat/);
+ assert.equal(clubWeeklyCallupLayout('foreign','2026-11-30',[],[]),null);
+});
