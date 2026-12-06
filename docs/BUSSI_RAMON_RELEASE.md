@@ -126,7 +126,7 @@ continua pendent de decisió i no s’ha modificat.
   intent d’obertura de WhatsApp interceptat i denegació amb la sessió revocada.
   El coordinador activa el context i el delegat rep una autorització
   específica del partit durant l’assaig. El rol de delegat sol no activa
-  el registre. S’ha verificat el desament del provisional als dos clubs.
+  el registre. Als dos clubs, s’han seleccionat els dos convocats al Mode Base, desat el provisional i comprovat que es recupera en recarregar.
 - El club de prova secundari modela un club independent. El contrast amb
   l’àmbit real de l’Igualada i del Manresa correspon a les proves GoTrue
   del gateway, amb comptes ficticis i sense escriure cap partit real.
