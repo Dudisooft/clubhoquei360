@@ -309,11 +309,27 @@ async function loadWeek(scoped,club){
  const inWeek=groupWeek(visible,pickedWeek).flatMap(day=>day.matches);
  renderWeek(scopeCallupFixtures([...data,...scoped.filter(f=>!f.starts_at)],teams,club,$('teamPicker').value));
  void loadWeeklyReinforcements(inWeek,request);
- const rows=weeklyCallupRows(inWeek);
+ const published=inWeek.filter(f=>f.published!==false&&f.published_players?.length);
  const download=$('downloadCallupWeek');
- download.disabled=rows.length<2;
- download.onclick=()=>{
+ download.disabled=!published.length;
+ download.onclick=async()=>{
   if(request!==weekRequest||!weekly||detail||previewRole()||download.disabled)return;
+  download.disabled=true;
+  const matches=new Map();
+  try{
+   for(const fixture of published){
+    if(fixture.venue||matches.has(fixture.fixture_id))continue;
+    const {data,error}=await db.rpc('read_calendar_reliability',{p_match:fixture.fixture_id},{get:true});
+    if(request!==weekRequest||!weekly||detail||previewRole())return;
+    if(!error&&data?.supported&&!data.operational_blocked&&!data.review_required&&
+       Date.parse(data.effective?.starts_at)===Date.parse(fixture.starts_at)){
+     matches.set(fixture.fixture_id,data.effective.venue);
+    }
+   }
+  }finally{
+   if(request===weekRequest&&weekly&&!detail&&!previewRole())download.disabled=false;
+  }
+  const rows=weeklyCallupRows(published.map(f=>({...f,venue:f.venue||matches.get(f.fixture_id)})));
   const url=URL.createObjectURL(weeklyCallupWorkbook(rows));
   const link=document.createElement('a');
   link.href=url;

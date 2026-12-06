@@ -269,6 +269,7 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{global_admin:true,clubs:${JSON.stringify(clubs)},teams:${JSON.stringify(teams)}}};
    if(name==='read_club_callup_week')return {data:args.p_monday==='${week}'?matches.filter(f=>f.club_id===args.p_club):[]};
+   if(name==='read_calendar_reliability')return {data:{supported:true,effective:{starts_at:matches[0].starts_at,venue:'Pavelló fictici acreditat'}}};
    if(name==='review_callup_reinforcements'){
     if(args.p_decision||args.p_team==='team-c')throw Error('Petició de resum fora d’àmbit');
     return {data:args.p_fixture==='match-0'?[{decision:null,conflict:true},{decision:'supported',conflict:false}]:[]};
@@ -284,6 +285,12 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  await expect(page.locator('#fixtures')).not.toContainText('Equip C');
  await expect(page.locator('#weeklyReinforcements')).toContainText('Peticions: 2 · Pendents: 1 · Conflictes: 1');
  await expect(page.locator('#weeklyReinforcements')).not.toContainText('Equip C');
+ const downloadEvent=page.waitForEvent('download');
+ await page.locator('#downloadCallupWeek').click();
+ const download=await downloadEvent;
+ const chunks=[];
+ for await(const chunk of await download.createReadStream())chunks.push(chunk);
+ expect(Buffer.concat(chunks).toString('utf8')).toContain('Pavelló fictici acreditat');
  await page.getByText('Convocats (2)',{exact:true}).click();
  await expect(page.getByText('Tècnica fictícia',{exact:false})).toBeVisible();
  await page.getByRole('link',{name:'Preparar convocatòria'}).first().click();
