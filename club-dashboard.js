@@ -482,6 +482,7 @@ function updateSelection(){
  const selected=detail.candidates.filter(p=>selection.has(p.id));
  const available=detail.candidates.filter(p=>!selection.has(p.id));
  const dorsalConflicts=selectedDorsalConflicts(selected);
+ if(detail.dorsals&&dorsalConflicts.length&&$('reviewPublication'))$('reviewPublication').disabled=true;
  $('dorsalWarning').hidden=!dorsalConflicts.length;
  $('dorsalWarning').textContent=dorsalConflicts.map(([dorsal,players])=>
   'Dorsal repetit '+dorsal+' · '+players.map(p=>p.full_name).join(', ')).join(' | ');
@@ -567,6 +568,14 @@ function renderDetail(){
   <p id="dorsalWarning" class="warning" role="status" hidden></p>
   ${missing.length?'<p class="warning">Jugadors de l’última versió que han deixat de ser elegibles: '+esc(missing.map(p=>p.full_name).join(', '))+'.</p>':''}
   ${candidates.length?'<label>Cerca a la plantilla i els reforços <input type="search" id="callupPlayerSearch"></label><p id="callupSearchEmpty" hidden>Cap jugador amb aquesta cerca.</p>':''}
+  ${detail.dorsals?.editable&&canPublish&&candidates.length?`<details id="callupDorsalEditor">
+   <summary>Edita els dorsals</summary>
+   <label>Jugador/a <select id="dorsalPlayer">${candidates.map(p=>`<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('')}</select></label>
+   <label>Àmbit <select id="dorsalScope"><option value="match">Aquest partit</option><option value="team">Aquest equip</option><option value="habitual">Habitual al club</option></select></label>
+   <label>Dorsal <input id="dorsalValue" type="text" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3"></label>
+   <p>Deixa el camp buit per retirar el dorsal d’aquest àmbit.</p>
+   <button id="saveDorsal" type="button">Desa el dorsal</button><p id="dorsalStatus" role="status"></p>
+  </details>`:''}
   <h3>Plantilla</h3>${original}
   <h3>Reforços elegibles</h3>${groups.size?[...groups.values()].map(players=>group(players[0].origin_team,players)).join(''):'<p>Cap reforç elegible.</p>'}
   ${Array.isArray(detail.official_lineup)?'<details><summary>Acta federativa de l’equip</summary><ul>'+
@@ -634,8 +643,44 @@ function renderDetail(){
   $('saveDraft').disabled=!!previewRole();
   $('saveDraft').onclick=()=>save(false);
  }
+ if($('callupDorsalEditor'))bindDorsalEditor(f);
  if(canPublish)$('reviewPublication').onclick=()=>review(detail.overlaps.filter(id=>selection.has(id)));
  updateSelection();
+}
+function bindDorsalEditor(fixture){
+ const player=$('dorsalPlayer'),scope=$('dorsalScope'),value=$('dorsalValue'),button=$('saveDorsal'),status=$('dorsalStatus');
+ const context=detail;
+ const sync=()=>{ value.value=context.dorsals.players[player.value]?.[scope.value]??''; };
+ player.onchange=scope.onchange=sync;
+ sync();
+ button.onclick=async()=>{
+  if(working||detail!==context||previewRole()||!value.reportValidity())return;
+  const id=player.value,kind=scope.value;
+  button.disabled=player.disabled=scope.disabled=value.disabled=true;
+  const editor=$('editor');
+  editor.inert=true;
+  try{
+   const next=await rpc('set_callup_dorsal',{
+    p_fixture:fixture.fixture_id,p_team:fixture.team_id,p_player:id,p_scope:kind,p_dorsal:value.value,
+    p_revision:context.dorsals.players[id]?.[kind+'_revision']??0
+   });
+   if(detail!==context||!editor.isConnected)return;
+   context.dorsals.players[id]=next;
+   const candidate=context.candidates.find(p=>p.id===id);
+   candidate.dorsal=next.dorsal;
+   const row=[...editor.querySelectorAll('.roster-option')].find(item=>item.querySelector('input').value===id);
+   const line=row?.querySelector('.profile-link');
+   if(line)line.outerHTML=callupPlayerLine(candidate);
+   status.textContent='Dorsal desat.';
+   sync();
+   updateSelection();
+  }catch(error){
+   if(editor.isConnected)status.textContent=callupSaveError(error);
+  }finally{
+   editor.inert=false;
+   button.disabled=player.disabled=scope.disabled=value.disabled=false;
+  }
+ };
 }
 function setSelection(ids){
  selection=new Set(ids);
@@ -679,6 +724,17 @@ async function loadDetail(fixtureId,teamId,version){
  if(version!==sessionVersion||request!==detailRequest||$('clubPicker').value!==club)return;
  if(incoming?.fixture?.club_id!==club||incoming.fixture.team_id!==teamId)
   throw Error('La convocatòria no correspon al club actiu i l’equip seleccionat.');
+ if(incoming.can_publish===true&&!previewRole()){
+  const dorsalResponse=await db.rpc('callup_dorsal_workspace',args,{get:true});
+  if(version!==sessionVersion||request!==detailRequest||$('clubPicker').value!==club)return;
+  if(!dorsalResponse.error&&dorsalResponse.data?.players&&dorsalResponse.data.editable){
+   incoming.dorsals=dorsalResponse.data;
+   for(const candidate of incoming.candidates){
+    const value=incoming.dorsals.players[candidate.id];
+    if(value)candidate.dorsal=value.dorsal;
+   }
+  }
+ }
  detail=incoming;
  selection=new Set(((detail.amendment||detail.callup)?.players||[]).filter(p=>detail.candidates.some(c=>c.id===p.id)).map(p=>p.id));
  brand({...teams.get(teamId),...incoming.fixture});

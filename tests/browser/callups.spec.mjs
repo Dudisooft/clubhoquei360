@@ -26,6 +26,8 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
   from(table){return {select(){return this;},order:async()=>({data:table==='clubs'?[club]:table==='teams'?[{id:fixture.team_id,club_id:club.id,name:fixture.team_name}]:[]})};},
   async rpc(name,args){
    if(name==='workspace_roles')return {data:['section_coordinator']};
+   if(name==='callup_dorsal_workspace')return {data:{editable:true,players:{p1:{dorsal:'1'},p2:{dorsal:'7'}}}};
+   if(name==='set_callup_dorsal')return {data:{dorsal:args.p_dorsal,match:args.p_dorsal,match_revision:1}};
    if(name==='read_callup_team_roster'||name==='match_calendar_notices')return {data:[]};
  if(name==='read_callup_workflow'||name==='read_callup_week_workflow')return {error:{code:'PGRST202'}};
    if(name==='club_setup_access')return {data:{teams:[]}};
@@ -53,6 +55,11 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await expect(playerLine.getByRole('link',{name:'Portera fictícia'}).locator('.profile-shirt')).toHaveText('1');
  await expect(playerLine).not.toContainText('#1');
  const search=page.getByRole('searchbox',{name:'Cerca a la plantilla i els reforços'});
+ await page.getByText('Edita els dorsals',{exact:true}).click();
+ await page.locator('#dorsalValue').fill('12');
+ await page.getByRole('button',{name:'Desa el dorsal'}).click();
+ await expect(page.locator('#dorsalStatus')).toHaveText('Dorsal desat.');
+ await expect(playerLine.locator('.profile-shirt')).toHaveText('12');
  await search.fill('reforc');
  await expect(page.getByRole('checkbox',{name:/Reforç fictici/})).toBeVisible();
  await expect(page.locator('.roster-option').filter({hasText:'Portera fictícia'})).toBeHidden();
