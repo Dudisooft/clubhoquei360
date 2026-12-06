@@ -551,6 +551,7 @@ function renderDetail(){
  <p><a href="${esc('./dashboard.html?'+new URLSearchParams({vista:'convocatories',equip:f.team_id,...(weekly?{setmana:monday}:{})}))}">← Torna a les convocatòries</a></p>
  <article><h2>${esc(title(f))}</h2><p>${esc(f.team_name)} · ${esc(date(f.starts_at))}</p>
  <span class="badge">${status({...callup,pending_amendment:canEdit&&!!detail.amendment,can_edit:canEdit,modified:versions.length>1})}</span>
+ ${f.kind==='catalogue'?'<p><a href="'+esc('./partit-consulta.html?'+new URLSearchParams({club:f.club_id,catalogue:f.fixture_id}))+'">Consulta la programació i els avisos del partit</a></p>':''}
  ${previewRole()||!canEdit&&!callup?.published?'':baseLink(f)?'<p><a class="action" href="'+esc(baseLink(f))+'">🏑 Obre el Mode Base</a></p>':'<p>El Mode Base necessita un context operatiu per a aquest partit.</p>'}
  ${callup?.published?'<h3>Convocatòria publicada</h3>'+playerList(callup.players)+staffList(callup.staff):''}</article>
  ${detail.can_edit&&typeof detail.can_publish!=='boolean'?'<p>La preparació necessita l’actualització dels permisos al servidor.</p>':''}

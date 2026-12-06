@@ -40,6 +40,11 @@ export function renderCalendarChanges(root,state,onSave,onReview,onConfirm){
  if(!state){root.hidden=true;return;}
  root.hidden=false;
  child(root,'h3','Canvis del calendari');
+ const schedules=child(root,'dl');
+ child(schedules,'dt','Programació federativa');
+ child(schedules,'dd',calendarChangeText(state.official));
+ child(schedules,'dt','Programació operativa del club');
+ child(schedules,'dd',calendarChangeText(state.effective));
  const last=Date.parse(state.official_at);
  child(root,'p',Number.isFinite(last)?
   'Última sincronització oficial · '+displayDate.format(last)+(state.official_source?' · '+state.official_source:''):
