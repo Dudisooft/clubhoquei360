@@ -19,3 +19,15 @@ export function compareCallup(official,players){
  });
  return {uncertain,onlyOfficial,onlyInternal,differentShirts};
 }
+
+export function selectedDorsalConflicts(players){
+ const byDorsal=new Map();
+ for(const player of players){
+  const dorsal=String(player.dorsal??'').trim();
+  if(!dorsal)continue;
+  const key=/^\d+$/.test(dorsal)?dorsal.replace(/^0+(?=\d)/,''):dorsal.toUpperCase();
+  if(!byDorsal.has(key))byDorsal.set(key,[]);
+  byDorsal.get(key).push(player);
+ }
+ return [...byDorsal].filter(([,entries])=>entries.length>1);
+}

@@ -14,7 +14,7 @@ import {calendarChangeText,groupCalendarNotices} from './match-calendar-changes.
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
 import {categoryHierarchyRank,formatTeamLabel} from './sport-category-display.js';
-import {callupSaveError,compareCallup} from './callup-review.js';
+import {callupSaveError,compareCallup,selectedDorsalConflicts} from './callup-review.js';
 import {excludedClubs, excludedMatches, excludePilotClub} from './pilot-visibility.js';
 import {applyWorkspaceSkin} from './workspace-skin.js';
 import {isIgualadaPilot, isIgualadaName, showPilotInventory, showPilotCalendar} from './pilot-igualada.js';
@@ -465,6 +465,10 @@ function updateSelection(){
  if($('reviewPublication'))$('reviewPublication').disabled=!selection.size||working||!!previewRole();
  const selected=detail.candidates.filter(p=>selection.has(p.id));
  const available=detail.candidates.filter(p=>!selection.has(p.id));
+ const dorsalConflicts=selectedDorsalConflicts(selected);
+ $('dorsalWarning').hidden=!dorsalConflicts.length;
+ $('dorsalWarning').textContent=dorsalConflicts.map(([dorsal,players])=>
+  'Dorsal repetit '+dorsal+' · '+players.map(p=>p.full_name).join(', ')).join(' | ');
  $('selectionSummary').innerHTML=selected.map(p=>'<li>'+callupPlayerLine(p)+callupPlayerDetails(p)+
   ' <button type="button" data-remove="'+esc(p.id)+'" aria-label="'+esc('Retira '+p.full_name)+'">Retira</button></li>').join('');
  $('replacePlayer').hidden=!selected.length||!available.length;
@@ -544,6 +548,7 @@ function renderDetail(){
    <button type="button" id="applyReplacement">Substitueix</button>
   </fieldset>
   <p id="overlapWarning" class="warning" role="status" hidden></p>
+  <p id="dorsalWarning" class="warning" role="status" hidden></p>
   ${missing.length?'<p class="warning">Jugadors de l’última versió que han deixat de ser elegibles: '+esc(missing.map(p=>p.full_name).join(', '))+'.</p>':''}
   ${candidates.length?'<label>Cerca a la plantilla i els reforços <input type="search" id="callupPlayerSearch"></label><p id="callupSearchEmpty" hidden>Cap jugador amb aquesta cerca.</p>':''}
   <h3>Plantilla</h3>${original}
