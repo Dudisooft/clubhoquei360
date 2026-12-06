@@ -53,8 +53,8 @@ export function renderCalendarChanges(root,state,onSave,onReview,onConfirm){
  if(state.review_required)child(root,'p','Convocatòria pendent de revisió. Comprova l’hora de trobada i els solapaments.');
  for(const review of state.reviews||[]){
   const row=child(root,'p',[review.team_name,review.overlap_count?review.overlap_count+' possibles solapaments':''].filter(Boolean).join(' · '));
-  if(review.can_acknowledge&&onReview){
-   const button=child(row,'button','Marca la revisió del canvi');
+  if((review.can_acknowledge||review.can_acknowledge_receipt)&&onReview){
+   const button=child(row,'button',review.can_acknowledge_receipt?'Confirma que has llegit l’avís':'Marca la revisió del canvi');
    button.type='button';
    button.onclick=async()=>{
     button.disabled=true;

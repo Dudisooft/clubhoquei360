@@ -46,7 +46,7 @@ const href=id=>operativeMatchHref(id,mode,fixture);
     if(error)throw error;
     location.reload();
    },async review=>{
-    const {error}=await db.rpc('match_calendar_acknowledge',{p_match:catalogue,p_team:review.team_id,p_revision:review.revision});
+    const {error}=await db.rpc(review.can_acknowledge_receipt?'match_calendar_delegate_receipt':'match_calendar_acknowledge',{p_match:catalogue,p_team:review.team_id,p_revision:review.revision});
     if(error)throw error;
     location.reload();
    },async reason=>{
