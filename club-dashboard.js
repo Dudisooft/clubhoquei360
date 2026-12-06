@@ -753,11 +753,15 @@ async function save(publish){
  $('workspaceStatus').textContent='Desant…';
  try{
   const staff=selectedStaff();
-  const saved=await rpc(staff?'save_club_callup_with_staff':'save_club_callup',{
+  const args={
    p_fixture:f.fixture_id,p_team:f.team_id,p_revision:(detail.amendment||detail.callup)?.revision||0,
-   p_players:[...selection],p_publish:publish,p_acknowledged:publish?acknowledged:[],
-   ...(staff?{p_staff:staff}:{})
-  });
+   p_players:[...selection],p_acknowledged:publish?acknowledged:[]
+  };
+  const saved=publish&&detail.dorsals
+   ?await rpc('publish_callup_dorsal_snapshot',{...args,p_staff:staff,p_dorsals:Object.fromEntries(
+    detail.candidates.filter(p=>selection.has(p.id)).map(p=>[p.id,p.dorsal==null?null:String(p.dorsal)]))})
+   :await rpc(staff?'save_club_callup_with_staff':'save_club_callup',{...args,p_publish:publish,
+    ...(staff?{p_staff:staff}:{})});
   if(version!==sessionVersion||request!==detailRequest||detail?.fixture?.club_id!==f.club_id)return;
   if(saved.requires_confirmation){
    detail.overlaps=[...new Set([...detail.overlaps,...saved.overlaps])];

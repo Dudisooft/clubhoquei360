@@ -35,8 +35,8 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
    if(name==='read_club_callups'){
     return {data:args.p_fixture?{fixture,callup,history,candidates,overlaps:['p2'],can_edit:true,can_publish:true}:[fixture]};
    }
-   callup={revision:(callup?.revision||0)+1,published:args.p_publish,players:candidates.filter(p=>args.p_players.includes(p.id))};
-   if(args.p_publish)history=[{...callup,published_at:new Date().toISOString()},...history];
+   callup={revision:(callup?.revision||0)+1,published:args.p_publish||name==='publish_callup_dorsal_snapshot',players:candidates.filter(p=>args.p_players.includes(p.id))};
+   if(callup.published)history=[{...callup,published_at:new Date().toISOString()},...history];
    return {data:{revision:callup.revision}};
   }
  };`}));
