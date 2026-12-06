@@ -4,7 +4,7 @@ import {weeklyCallupRows,weeklyCallupWorkbook} from '../callup-xlsx.js';
 
 test('weekly workbook groups published participants and writes names as literal text',async()=>{
  const fixtures=[
-  {team_name:'B',home_team:'B',away_team:'Rival',competition_name:'Lliga A',round:'Jornada 6',published_players:[
+  {team_name:'B',home_team:'B',away_team:'Rival',competition_name:'Lliga A',round:'Jornada 6',venue:'Pavelló fictici',published_players:[
    {full_name:'=Prova & nom',dorsal:'07',reinforcement:true,origin_team:'A'}
   ]},
   {team_name:'A',published_players:[{full_name:'Nom de prova'}]},
@@ -13,7 +13,7 @@ test('weekly workbook groups published participants and writes names as literal 
  ];
  const rows=weeklyCallupRows(fixtures);
  assert.deepEqual(rows.slice(1).map(row=>row[0]),['A','B']);
- assert.deepEqual(rows.at(-1).slice(4),['=Prova & nom','07','A','Lliga A','Jornada 6']);
+ assert.deepEqual(rows.at(-1).slice(4),['=Prova & nom','07','A','Lliga A','Jornada 6','Pavelló fictici']);
  const workbook=weeklyCallupWorkbook(rows);
  const bytes=new DataView(await workbook.arrayBuffer());
  assert.equal(bytes.getUint32(0,true),0x04034b50);
@@ -21,7 +21,7 @@ test('weekly workbook groups published participants and writes names as literal 
  const contents=await workbook.text();
  assert.match(contents,/<c r="E3" t="inlineStr"><is><t xml:space="preserve">=Prova &amp; nom<\/t>/);
  assert.match(contents,/<pane ySplit="1" topLeftCell="A2".*state="frozen"/);
- assert.match(contents,/<autoFilter ref="A1:I3"/);
+ assert.match(contents,/<autoFilter ref="A1:J3"/);
  assert.match(contents,/<c r="A1" s="1"/);
  assert.doesNotMatch(contents,/Nom privat|<f>/);
 });

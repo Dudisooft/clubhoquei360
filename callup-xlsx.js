@@ -6,7 +6,7 @@ const xml = body => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + 
 const escape = value => String(value ?? '').toWellFormed().replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'')
  .replace(/_x[\da-f]{4}_/gi,match=>'_x005F_'+match.slice(1))
  .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const columns = ['Equip','Data i hora (Madrid)','Local','Visitant','Jugador/a','Dorsal','Reforç de','Competició','Jornada'];
+const columns = ['Equip','Data i hora (Madrid)','Local','Visitant','Jugador/a','Dorsal','Reforç de','Competició','Jornada','Pista'];
 const formatDate = new Intl.DateTimeFormat('ca-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Madrid'});
 const startOrder = fixture => Number.isFinite(Date.parse(fixture.starts_at)) ? Date.parse(fixture.starts_at) : Number.MAX_SAFE_INTEGER;
 
@@ -19,7 +19,7 @@ export function weeklyCallupRows(fixtures) {
   const match=[fixture.team_name,Number.isFinite(at)?formatDate.format(at):'',fixture.home_team,fixture.away_team];
   if(fixture.published===false||!fixture.published_players?.length)return [];
   return fixture.published_players.map(player=>[...match,player.full_name,player.dorsal,
-   player.reinforcement ? player.origin_team : '',fixture.competition_name,fixture.round]);
+   player.reinforcement ? player.origin_team : '',fixture.competition_name,fixture.round,fixture.venue]);
  })];
 }
 
@@ -72,6 +72,6 @@ export function weeklyCallupWorkbook(rows,{sheetName='Convocatòries'}={}) {
    '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'+
    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
   'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+sheet+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>'+
-   '<cols><col min="1" max="5" width="26" customWidth="1"/><col min="6" max="6" width="10" customWidth="1"/><col min="7" max="8" width="26" customWidth="1"/><col min="9" max="9" width="16" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A1:I'+rows.length+'"/></worksheet>'
+   '<cols><col min="1" max="5" width="26" customWidth="1"/><col min="6" max="6" width="10" customWidth="1"/><col min="7" max="8" width="26" customWidth="1"/><col min="9" max="9" width="16" customWidth="1"/><col min="10" max="10" width="28" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A1:J'+rows.length+'"/></worksheet>'
  });
 }
