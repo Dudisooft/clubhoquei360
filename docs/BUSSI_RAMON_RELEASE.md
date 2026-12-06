@@ -2,10 +2,10 @@
 
 ## Preparació de producció
 
-La base d’acceptació local és `61c2e3a`. Les tres migracions del bloc són
+La base d’acceptació local és `61c2e3a`. Les quatre migracions del bloc són
 `20261206005731_callup_dorsal_overrides.sql`,
-`20261206010355_confirm_callup_dorsal_snapshot.sql` i
-`20261206010543_delegate_calendar_receipts.sql`, en aquest ordre.
+`20261206010355_confirm_callup_dorsal_snapshot.sql`,
+`20261206010543_delegate_calendar_receipts.sql` i `20261206013035_authorize_weekly_drive_export.sql`, en aquest ordre.
 
 1. Abans d’autoritzar l’aplicació, compara les signatures i les definicions productives amb
    les assajades. Les substitucions de les funcions existents comproven el text esperat.
@@ -14,7 +14,7 @@ La base d’acceptació local és `61c2e3a`. Les tres migracions del bloc són
    Desa en privat les definicions exactes anteriors de
    `app_private.save_club_callup_with_staff(uuid,uuid,integer,uuid[],boolean,uuid[],jsonb)`
    i `app_private.match_calendar_state(uuid)`, inclosos els permisos i la propietat.
-3. En una còpia restaurada, aplica les tres migracions en una transacció i verifica
+3. En una còpia restaurada, aplica les quatre migracions en una transacció i verifica
    la publicació amb rols ordinaris dels dos clubs, les denegacions, els dorsals
    publicats i la independència entre la lectura del delegat i la revisió de coordinació.
 4. Després de l’autorització final, aplica la mateixa seqüència sobre producció,
@@ -114,10 +114,25 @@ Verificar una sessió oberta i conservar l’auditoria. Si cal revertir-la,
 retirar la restricció des del mateix panell amb un motiu documentat. El registre
 continua pendent de decisió i no s’ha modificat.
 
+## Proves consolidades
+
+- En una restauració xifrada local, s’han aplicat les quatre migracions, comprovat
+  RLS i l’absència d’execució anònima, restaurat les dues funcions originals
+  i revocat les entrades noves. Les empremtes de les funcions i els comptatges
+  d’equips, partits i accions estadístiques coincideixen amb els previs.
+- Recorregut autenticat GoTrue al navegador amb dos clubs i comptes ficticis:
+  selecció (inclòs un reforç al primer club), dorsals, canvi de setmana,
+  publicació, descàrrega XLSX, reentrada, recepció i lectura dels avisos,
+  intent d’obertura de WhatsApp interceptat i denegació amb la sessió revocada.
+  El coordinador activa el context i el delegat rep una autorització
+  específica del partit durant l’assaig. El rol de delegat sol no activa
+  el registre. S’ha verificat el desament del provisional als dos clubs.
+- El club de prova secundari modela un club independent. El contrast amb
+  l’àmbit real de l’Igualada i del Manresa correspon a les proves GoTrue
+  del gateway, amb comptes ficticis i sense escriure cap partit real.
+
 ## Criteris pendents
 
-- Recorregut únic de navegador amb GoTrue i comptes ficticis per als dos perfils,
-  incloses la preparació de partit i la persistència després de tornar a iniciar sessió.
 - Validació del nou Excel amb coordinació sobre una setmana representativa.
 - Autorització OAuth i selecció de carpeta real, custòdia de producció i assaig
   de la substitució amb les condicions aplicades pel servei real.

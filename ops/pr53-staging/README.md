@@ -33,3 +33,19 @@ Per finalitzar, atureu els processos Node i únicament els contenidors amb etiqu
 ## Producció
 
 Aquestes eines **no tenen mode Cloud ni exportació productiva**. No feu servir el seu baseline, comptes ni claus en producció. El procediment Cloud existent continua a [RUNBOOK del checkpoint de preparació](https://github.com/Dudisooft/clubhoquei360/blob/40573bc541548d8bd19b5551cdc0a8b51bf2ffa1/ops/cloud-backup/RUNBOOK.md). Una prova fictícia satisfactòria no acredita una còpia productiva recuperable. Cal destinació duradora privada, doble custòdia autoritzada, credencial SQL/TLS legítima, cobertura Auth/Storage/configuració i autorització específica abans d'exportar dades reals.
+
+## Recorregut Bussi–Ramon amb l’esquema local de la candidata
+
+En un assaig nou i buit, inicia el runtime i executa
+`bash ops/pr53-staging/seed-candidate-schema.sh` abans de `prepare.mjs`.
+El script copia exclusivament l’esquema de les aplicacions del pilot local
+marcat cap a la base PR53 fictícia. Les files de l’aplicació i Auth provenen
+dels fixtures i de GoTrue local. Arrenca el web i el gateway de PR53.
+
+Des de WSL, executa `node ops/pr53-staging/seed-bussi-ramon.mjs` per afegir
+un partit nou per club. Des de Windows, executa
+`node ops/pr53-staging/bussi-ramon-browser.mjs` amb `CHROMIUM_PATH` apuntant
+a Chrome. L’script impedeix peticions externes, inclosa la navegació final
+de WhatsApp. Els permisos específics de partit que activen el Mode Base només
+s’afegeixen als dos partits ficticis d’aquest assaig. Els fitxers privats de
+l’assaig són a `work/pr53-staging`, ignorat per Git.

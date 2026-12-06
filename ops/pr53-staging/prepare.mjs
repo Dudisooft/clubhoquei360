@@ -32,18 +32,18 @@ if(!fs.existsSync(fixtureFile)){
  const uid=()=>crypto.randomUUID(),club=uid(),other=uid(),season=uid(),foreignSeason=uid();
  const q=s=>"'"+String(s).replaceAll("'","''")+"'",j=s=>q(JSON.stringify(s))+'::jsonb';
  const teams=['FEM15','Infantil D','FEM11','Altre club'].map((name,i)=>({id:uid(),name:name+' FICTICI',club_id:i===3?other:club,season_id:i===3?foreignSeason:season,comp:uid(),group:uid(),entry:uid(),rivalEntry:uid(),future:uid(),past:uid(),player:uid(),rival:uid()}));
- const statements=[`insert into clubs(id,name) values('${club}','Club A FICTICI'),('${other}','Club B FICTICI');insert into seasons(id,club_id,label) values('${season}','${club}','2026/27'),('${foreignSeason}','${other}','2026/27');`];
- statements.push(`insert into club_memberships values('${accounts.coordinator.id}','${club}',null,'general_coordinator');insert into platform_admins values('${accounts.root.id}','platform_superadmin',true);`);
+ const statements=[`insert into clubs(id,name) values('${club}','Club A FICTICI'),('${other}','Club B FICTICI');insert into seasons(id,club_id,label,starts_on,ends_on) values('${season}','${club}','2026/27','2026-07-01','2027-06-30'),('${foreignSeason}','${other}','2026/27','2026-07-01','2027-06-30');`];
+ statements.push(`insert into club_memberships(user_id,club_id,team_id,role) values('${accounts.coordinator.id}','${club}',null,'general_coordinator');insert into platform_admins(user_id,role,enabled) values('${accounts.root.id}','platform_superadmin',true);`);
  for(const [i,t] of teams.entries()){
   statements.push(`insert into teams(id,club_id,season_id,name,category) values('${t.id}','${t.club_id}','${t.season_id}',${q(t.name)},${q(t.name)});
-   insert into federation_competitions(id,club_id,season_id,federation,external_competition_id) values('${t.comp}','${t.club_id}','${t.season_id}','FECAPA','LOCAL-COMP-${i}');
-   insert into federation_groups values('${t.group}','${t.comp}');
-   insert into federation_team_entries(id,club_team_id,competition_id,external_team_id) values('${t.entry}','${t.id}','${t.comp}','LOCAL-${i}'),('${t.rivalEntry}',null,'${t.comp}','RIVAL-${i}');`);
-  for(const [match,days,status] of [[t.future,1,'pending'],[t.past,-1,'verified']])statements.push(`insert into federation_matches(id,group_id,home_team,away_team,federation_start_at,raw_data) values('${match}','${t.group}',${q(t.name)},'Rival FICTICI',date_trunc('day',now())+interval '${days} day 10 hours',${j({home_team_id:'LOCAL-'+i,away_team_id:'RIVAL-'+i,report_status:status,round:'8',venue:'Pavelló FICTICI',maps_url:'https://maps.app.goo.gl/fixture-only',maps_verified:true})});insert into federation_match_teams values('${match}','${t.entry}','home'),('${match}','${t.rivalEntry}','away');`);
-  statements.push(`insert into federation_players values('${t.player}','FECAPA','${10001+i}',${q('Jugador FICTICI '+i)}),('${t.rival}','FECAPA','${20001+i}',${q('Rival FICTICI '+i)});
+   insert into federation_competitions(id,club_id,season_id,federation,external_competition_id,name) values('${t.comp}','${t.club_id}','${t.season_id}','FECAPA','LOCAL-COMP-${i}','Competició FICTÍCIA');
+   insert into federation_groups(id,competition_id,external_group_id,name) values('${t.group}','${t.comp}','LOCAL','Grup FICTICI');
+   insert into federation_team_entries(id,club_team_id,competition_id,external_team_id,display_name) values('${t.entry}','${t.id}','${t.comp}','LOCAL-${i}','Equip FICTICI'),('${t.rivalEntry}',null,'${t.comp}','RIVAL-${i}','Rival FICTICI');`);
+  for(const [match,days,status] of [[t.future,1,'pending'],[t.past,-1,'verified']])statements.push(`insert into federation_matches(id,group_id,external_match_id,home_team,away_team,federation_start_at,raw_data) values('${match}','${t.group}','${match}',${q(t.name)},'Rival FICTICI',date_trunc('day',now())+interval '${days} day 10 hours',${j({home_team_id:'LOCAL-'+i,away_team_id:'RIVAL-'+i,report_status:status,round:'8',venue:'Pavelló FICTICI',maps_url:'https://maps.app.goo.gl/fixture-only',maps_verified:true})});insert into federation_match_teams values('${match}','${t.entry}','home'),('${match}','${t.rivalEntry}','away');`);
+  statements.push(`insert into federation_players(id,federation,external_player_id,display_name) values('${t.player}','FECAPA','${10001+i}',${q('Jugador FICTICI '+i)}),('${t.rival}','FECAPA','${20001+i}',${q('Rival FICTICI '+i)});
    insert into federation_match_lineups(match_id,side,player_id,display_name,shirt_number,is_goalkeeper) values('${t.past}','home','${t.player}',${q('Jugador FICTICI '+i)},'1',true),('${t.past}','away','${t.rival}',${q('Rival FICTICI '+i)},'7',false);`);
  }
- statements.push(`insert into club_memberships values('${accounts.coach.id}','${club}','${teams[0].id}','coach'),('${accounts.delegate.id}','${club}','${teams[0].id}','delegate'),('${accounts.otherclub.id}','${other}','${teams[3].id}','delegate');`);
+ statements.push(`insert into club_memberships(user_id,club_id,team_id,role) values('${accounts.coach.id}','${club}','${teams[0].id}','coach'),('${accounts.delegate.id}','${club}','${teams[0].id}','delegate'),('${accounts.otherclub.id}','${other}','${teams[3].id}','delegate');`);
  sql('begin;'+statements.join('\n')+'commit;');
  fs.writeFileSync(fixtureFile,JSON.stringify({club,other,season,teams},null,2),{mode:0o600});
 }

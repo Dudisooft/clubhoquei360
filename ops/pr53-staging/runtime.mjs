@@ -1,10 +1,11 @@
+import {fileURLToPath} from 'node:url';
 // Real local PostgreSQL + Supabase GoTrue + PostgREST. No PGlite, no fabricated user JWTs.
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {spawnSync} from 'node:child_process';
 import {assertLocalStaging,LOCAL_PROJECT,LOCAL_API,LOCAL_DB} from './safety.mjs';
-export const root=path.resolve(new URL('../../',import.meta.url).pathname),work=path.join(root,'work/pr53-staging'),network='ch360_pr53_isolated',dbName='ch360_pr53_db';
+export const root=fileURLToPath(new URL('../../',import.meta.url)),work=path.join(root,'work/pr53-staging'),network='ch360_pr53_isolated',dbName='ch360_pr53_db';
 assertLocalStaging({projectId:LOCAL_PROJECT,apiUrl:LOCAL_API,dbUrl:LOCAL_DB});fs.mkdirSync(work,{recursive:true,mode:0o700});
 export const env={...process.env};for(const k of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])delete env[k];
-export function docker(args,{input,allowFailure=false,extraEnv={}}={}){const r=spawnSync('docker',['--host=unix:///var/run/docker.sock',...args],{env:{...env,...extraEnv},input,encoding:'utf8',maxBuffer:8e6});if(r.status&&!allowFailure)throw Error('Local Docker command failed: '+args[0]+' (exit '+r.status+'); no secrets logged');return r;}
+export function docker(args,{input,allowFailure=false,extraEnv={}}={}){const r=spawnSync('docker',['--host=unix:///var/run/docker.sock',...args],{env:{...env,...extraEnv},input,encoding:'utf8',maxBuffer:8e6});if(r.status&&!allowFailure)throw Error('Local Docker command failed: '+args[0]+' (exit '+r.status+')'+(r.stderr.match(/ERROR: [^\r\n]*/)?.[0]?.replace(/'[^']*'/g,'[redacted]')||''));return r;}
 const secretFile=path.join(work,'runtime-private.json');
 if(!fs.existsSync(secretFile)){const jwtSecret=crypto.randomBytes(48).toString('hex');const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const body=enc({alg:'HS256',typ:'JWT'})+'.'+enc({role:'anon',iss:'ch360-local-infrastructure',exp:Math.floor(Date.now()/1000)+30*86400});const anonKey=body+'.'+crypto.createHmac('sha256',jwtSecret).update(body).digest('base64url');fs.writeFileSync(secretFile,JSON.stringify({projectId:LOCAL_PROJECT,apiUrl:LOCAL_API,dbUrl:LOCAL_DB,jwtSecret,dbPassword:crypto.randomBytes(24).toString('hex'),authPassword:crypto.randomBytes(24).toString('hex'),restPassword:crypto.randomBytes(24).toString('hex'),anonKey}),{mode:0o600});}
 export const secrets=JSON.parse(fs.readFileSync(secretFile,'utf8'));assertLocalStaging(secrets);
@@ -24,7 +25,7 @@ export async function start(){
  run('ch360_pr53_rest','ghcr.io/supabase/postgrest:v16.4',{PGRST_DB_URI:`postgresql://authenticator:${secrets.restPassword}@${dbName}:5432/postgres`,PGRST_DB_SCHEMAS:'public',PGRST_DB_EXTRA_SEARCH_PATH:'public,extensions',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:secrets.jwtSecret,PGRST_SERVER_PORT:3000},['127.0.0.1:57326:3000']);
  console.log('PR53 real local database, Supabase Auth and PostgREST started on an internal-only network.');
 }
-if(process.argv[1]===new URL(import.meta.url).pathname){
+if(process.argv[1]===fileURLToPath(import.meta.url)){
  const command=process.argv[2]||'start';if(command==='start')await start();else if(command==='stop'){
   for(const name of ['ch360_pr53_rest','ch360_pr53_auth','ch360_pr53_mail',dbName]){const r=docker(['inspect',name],{allowFailure:true});if(!r.status){if(JSON.parse(r.stdout)[0].Config.Labels?.['ch360.staging']!==secrets.projectId)throw Error('Refusing to stop an unmarked container.');docker(['stop',name]);}}
   console.log('Only marked local staging containers stopped; volumes and observations retained.');
