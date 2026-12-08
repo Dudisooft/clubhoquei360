@@ -10,8 +10,8 @@ import {db} from './app-client.js';
 import {safeCrest} from './basic-roster.js';
 import {configureSetup,openSetup} from './club-setup.js';
 import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
-import {weeklyCallupRows,weeklyCallupWorkbook} from './callup-xlsx.js';
-import {clubWeeklyCallupLayout} from './callup-xlsx-template.js';
+import {weeklyCallupRows,weeklyCallupWorkbook,weeklyDraftCallupRows,weeklyDraftFilename} from './callup-xlsx.js';
+import {clubWeeklyCallupLayout,clubWeeklyDraftCallupLayout} from './callup-xlsx-template.js';
 import {calendarChangeText,groupCalendarNotices} from './match-calendar-changes.js';
 import {mountCallupWorkflow} from './callup-workflow.js';
 import {scopeCallupFixtures} from './callup-scope.js';
@@ -346,6 +346,55 @@ async function loadWeek(scoped,club){
   link.click();
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ const draftDownload=$('downloadCallupWeekDraft');
+ const canCoordinate=!previewRole()&&inWeek.some(f=>f.can_edit);
+ const drafts=inWeek.filter(f=>f.can_edit&&f.published===false);
+ draftDownload.hidden=!canCoordinate;
+ draftDownload.disabled=!canCoordinate||!drafts.length;
+ draftDownload.onclick=async()=>{
+  if(request!==weekRequest||!weekly||detail||previewRole()||draftDownload.disabled)return;
+  draftDownload.disabled=true;
+  try{
+   const {data:serverDrafts,error:draftError}=await db.rpc('read_callup_week_draft_export',{p_monday:pickedWeek,p_club:club},{get:true});
+   if(request!==weekRequest||!weekly||detail||previewRole())return;
+   if(draftError||!Array.isArray(serverDrafts)){
+    $('workspaceStatus').textContent=draftError?.message||'Només el coordinador autoritzat del mateix club pot exportar l’esborrany.';
+    return;
+   }
+   const pickedTeam=$('teamPicker').value;
+   const scopedDrafts=serverDrafts.filter(f=>f.club_id===club&&f.published===false&&f.draft_players?.length&&(!pickedTeam||f.team_id===pickedTeam));
+   if(!scopedDrafts.length){
+    $('workspaceStatus').textContent='No hi ha cap esborrany desat amb jugadors seleccionats per a aquesta setmana.';
+    return;
+   }
+   const matches=new Map();
+   for(const fixture of scopedDrafts){
+    if(fixture.venue||matches.has(fixture.fixture_id))continue;
+    const {data,error}=await db.rpc('read_calendar_reliability',{p_match:fixture.fixture_id},{get:true});
+    if(request!==weekRequest||!weekly||detail||previewRole())return;
+    if(!error&&data?.supported&&!data.operational_blocked&&!data.review_required&&
+       Date.parse(data.effective?.starts_at)===Date.parse(fixture.starts_at)){
+     matches.set(fixture.fixture_id,data.effective.venue);
+    }
+   }
+   const fixtures=scopedDrafts.map(f=>({...f,venue:f.venue||matches.get(f.fixture_id)}));
+   const teamIds=[...teams].filter(([id,team])=>team.club_id===club&&(!pickedTeam||pickedTeam===id)).map(([id])=>id);
+   const layout=clubWeeklyDraftCallupLayout(club,pickedWeek,fixtures,teamIds);
+   const url=URL.createObjectURL(weeklyCallupWorkbook(
+    layout?.rows||weeklyDraftCallupRows(fixtures),
+    layout||{sheetName:'ESBORRANY '+pickedWeek,headers:[1],draftBannerRows:[0]}
+   ));
+   const link=document.createElement('a');
+   link.href=url;
+   link.download=weeklyDraftFilename(pickedWeek);
+   document.body.append(link);
+   link.click();
+   link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }finally{
+   if(request===weekRequest&&weekly&&!detail&&!previewRole())draftDownload.disabled=!drafts.length;
+  }
  };
 }
 
