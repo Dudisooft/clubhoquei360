@@ -292,6 +292,7 @@ test('weekly view groups all visible club teams and keeps the date on return',as
  await expect(page.locator('#fixtures')).not.toContainText('Equip C');
  await expect(page.locator('#weeklyReinforcements')).toContainText('Peticions: 2 · Pendents: 1 · Conflictes: 1');
  await expect(page.locator('#weeklyReinforcements')).not.toContainText('Equip C');
+ await page.setViewportSize({width:390,height:844});
  const downloadEvent=page.waitForEvent('download');
  await page.locator('#downloadCallupWeek').click();
  const download=await downloadEvent;
