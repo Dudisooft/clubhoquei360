@@ -203,6 +203,12 @@ test('server-side draft export enforces club coordinator permission, preserves d
     { code: '42501' }
   );
 
+  // Editing a section's callups does not grant weekly draft export.
+  await assert.rejects(
+    rpc(db, 'external', 'public.read_callup_week_draft_export($1,$2)', [monday, ID.club]),
+    { code: '42501' }
+  );
+
   // 5. Coordinator account from another club MUST be denied (42501)
   await assert.rejects(
     rpc(db, 'alien', 'public.read_callup_week_draft_export($1,$2)', [monday, ID.club]),

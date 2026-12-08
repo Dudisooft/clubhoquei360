@@ -24,15 +24,13 @@ begin
     raise exception 'Indica el dilluns de la setmana.' using errcode = '22023';
   end if;
 
-  if not (
-    app_private.callup_effective_role(p_club, null) is not distinct from 'general_coordinator'
-    or exists (
-      select 1
-      from public.teams t
-      where t.club_id = p_club
-        and app_private.callup_can_edit(p_club, t.id)
+  if app_private.callup_effective_role(p_club, null) is distinct from 'general_coordinator'
+    or not exists (
+      select 1 from app_private.effective_club_memberships m
+      where m.user_id = v_actor and m.club_id = p_club
+        and m.team_id is null and m.role = 'general_coordinator'
     )
-  ) then
+  then
     raise exception 'Només el coordinador autoritzat del mateix club pot exportar l’esborrany.' using errcode = '42501';
   end if;
 
