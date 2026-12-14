@@ -20,6 +20,8 @@ import {callupSaveError,compareCallup,selectedDorsalConflicts} from './callup-re
 import {excludedClubs, excludedMatches, excludePilotClub} from './pilot-visibility.js';
 import {applyWorkspaceSkin} from './workspace-skin.js';
 import {isIgualadaPilot, isIgualadaName, showPilotInventory, showPilotCalendar} from './pilot-igualada.js';
+import {mountClubRosterManager} from './club-roster-manager.js';
+import {buildClubCoordinationSummary,mountClubCoordinationOverview} from './club-coordination-overview.js';
 import './auth-ui.js';
 
 const $=id=>document.getElementById(id);
@@ -76,14 +78,60 @@ function baseLink(f){
 let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
 const coordinationRoot=document.createElement('section');coordinationRoot.className='panel';coordinationRoot.hidden=true;document.querySelector('main').append(coordinationRoot);
-let coordinationKey='',disposeCoordination=null;
+let coordinationKey='',disposeCoordination=null,disposeRosterManager=null,rosterManagerKey='';
 function coordinationContext(){
  const club=$('clubPicker').value;
  const permitted=Boolean(club&&(access?.global_admin||access?.teams.some(t=>t.club_id===club&&(t.roster_import||t.can_edit))));
  const key=JSON.stringify([club,sessionVersion,permitted]);
- if(key===coordinationKey)return;
- coordinationKey=key;disposeCoordination?.();disposeCoordination=null;coordinationRoot.hidden=true;
- if(permitted)disposeCoordination=mountCoordinationCalendar(coordinationRoot,{db,clubId:club});
+ if(key!==coordinationKey){
+  coordinationKey=key;disposeCoordination?.();disposeCoordination=null;coordinationRoot.hidden=true;
+  if(permitted)disposeCoordination=mountCoordinationCalendar(coordinationRoot,{db,clubId:club});
+ }
+ const overviewEl=$('clubCoordinationOverview'),rosterEl=$('clubRosterManager');
+ const canManageClub=Boolean(club&&!previewRole()&&!detail&&(serverRole==='general_coordinator'||access?.global_admin||access?.teams.some(t=>t.club_id===club&&t.can_edit)));
+ const clubTeams=[...teams.values()].filter(t=>t.club_id===club);
+ const seasonId=clubTeams.find(t=>t.season_id)?.season_id||null;
+ if(overviewEl){
+  if(canManageClub&&clubTeams.length){
+   const summary=buildClubCoordinationSummary({clubId:club,teams,fixtures});
+   mountClubCoordinationOverview({
+    root:overviewEl,
+    summary,
+    onOpenRosterManager:(teamId)=>{
+     if(rosterEl){rosterEl.hidden=false;rosterEl.scrollIntoView({behavior:'smooth',block:'nearest'});}
+     if(teamId&&$('teamPicker').querySelector(`option[value="${CSS.escape(teamId)}"]`)){
+      const search=rosterEl?.querySelector('[data-rm-search]');
+      const label=teams.get(teamId)?.team_name||'';
+      if(search&&label){search.value=label;search.dispatchEvent(new Event('input'));}
+     }
+    },
+    onSelectTeam:(teamId)=>{
+     if(teamId&&$('teamPicker').querySelector(`option[value="${CSS.escape(teamId)}"]`)){
+      $('teamPicker').value=teamId;
+      $('teamPicker').dispatchEvent(new Event('change'));
+     }
+    }
+   });
+  }else{
+   overviewEl.hidden=true;
+   overviewEl.replaceChildren();
+  }
+ }
+ if(rosterEl){
+  const rKey=JSON.stringify([club,seasonId,sessionVersion,canManageClub,serverRole]);
+  if(rKey!==rosterManagerKey){
+   rosterManagerKey=rKey;disposeRosterManager?.();disposeRosterManager=null;
+   if(canManageClub&&seasonId){
+    disposeRosterManager=mountClubRosterManager({
+     root:rosterEl,db,clubId:club,seasonId,teams,
+     onConfirmed:()=>{if(detail)return loadDetail(detail.fixture.fixture_id,detail.fixture.team_id,sessionVersion);}
+    });
+   }else{
+    rosterEl.hidden=true;
+    rosterEl.replaceChildren();
+   }
+  }
+ }
 }
 let calendarNoticeRequest=0;
 let calendarNoticeKey='';
@@ -597,13 +645,17 @@ $('teamPicker').onchange=()=>{
 
 function updateSelection(){
  const conflicts=detail.overlaps.filter(id=>selection.has(id));
- $('selectedCount').textContent=selection.size+' seleccionats';
+ const selected=detail.candidates.filter(p=>selection.has(p.id));
+ const ownCount=selected.filter(p=>!p.reinforcement).length;
+ const refCount=selected.filter(p=>p.reinforcement).length;
+ const gkCount=selected.filter(p=>p.position==='goalkeeper').length;
+ $('selectedCount').textContent=selection.size+' seleccionats ('+ownCount+' propis · '+refCount+' reforços · '+gkCount+' porters)';
  $('selectAll').disabled=working||selection.size===detail.candidates.length;
+ if($('selectOwnRoster'))$('selectOwnRoster').disabled=working||!detail.candidates.some(p=>!p.reinforcement);
  $('clearSelection').disabled=working||!selection.size;
  $('overlapWarning').hidden=!conflicts.length;
  $('overlapWarning').textContent=conflicts.length?'Coincidència d’horari amb una altra convocatòria publicada · '+detail.candidates.filter(p=>conflicts.includes(p.id)).map(p=>p.full_name).join(', '):'';
  if($('reviewPublication'))$('reviewPublication').disabled=!selection.size||working||!!previewRole();
- const selected=detail.candidates.filter(p=>selection.has(p.id));
  const available=detail.candidates.filter(p=>!selection.has(p.id));
  const dorsalConflicts=selectedDorsalConflicts(selected);
  if(detail.dorsals&&dorsalConflicts.length&&$('reviewPublication'))$('reviewPublication').disabled=true;
@@ -651,7 +703,7 @@ function selectedStaff(){
 }
 function group(label,players){
  return '<fieldset data-callup-group><legend>'+esc(label)+'</legend>'+players.map(p=>`
- <div class="roster-option" data-player-name="${esc(p.full_name)}"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
+ <div class="roster-option" data-player-name="${esc(p.full_name)}" data-player-dorsal="${esc(p.dorsal??'')}"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
  <div>${callupPlayerLine(p)}
  <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'} · <span data-callup-choice>${selection.has(p.id)?'Convocat':'No convocat'}</span></small></div></div>`).join('')+'</fieldset>';
 }
@@ -681,7 +733,7 @@ function renderDetail(){
  ${detail.can_edit&&typeof detail.can_publish!=='boolean'?'<p>La preparació necessita l’actualització dels permisos al servidor.</p>':''}
  ${canEdit?`<article id="editor">
   <h2>${detail.amendment?'Proposta de modificació':callup?.published?'Modifica la convocatòria':'Prepara la convocatòria'}</h2>
-  <div class="actions"><button type="button" id="selectAll">✓ Selecciona tots</button><button type="button" id="clearSelection">↺ Neteja la selecció</button><output id="selectedCount" tabindex="-1" aria-live="polite"></output></div>
+  <div class="actions"><button type="button" id="selectAll">✓ Selecciona tots</button><button type="button" id="selectOwnRoster">Plantilla pròpia</button><button type="button" id="clearSelection">↺ Neteja la selecció</button><output id="selectedCount" tabindex="-1" aria-live="polite"></output></div>
   <ul id="selectionSummary" aria-label="Jugadors seleccionats"></ul>
   <fieldset id="replacePlayer" hidden>
    <legend>Substitueix un jugador</legend>
@@ -732,7 +784,7 @@ function renderDetail(){
   for(const group of $('editor').querySelectorAll('[data-callup-group]')){
    let visible=false;
    for(const option of group.querySelectorAll('.roster-option')){
-    option.hidden=!normalize(option.dataset.playerName).includes(query);
+    option.hidden=!(normalize(option.dataset.playerName).includes(query)||normalize(option.dataset.playerDorsal||'').includes(query));
     visible ||= !option.hidden;
    }
    group.hidden=!visible;
@@ -750,6 +802,7 @@ function renderDetail(){
   updateSelection();
  };
  $('selectAll').onclick=()=>setSelection(candidates.map(p=>p.id));
+ if($('selectOwnRoster'))$('selectOwnRoster').onclick=()=>setSelection(candidates.filter(p=>!p.reinforcement).map(p=>p.id));
  $('clearSelection').onclick=()=>setSelection([]);
  $('selectionSummary').onclick=event=>{
   const button=event.target.closest('[data-remove]');
