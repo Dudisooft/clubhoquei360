@@ -1,6 +1,6 @@
 /**
  * ClubHoquei360 — Panell de coordinació general del club (Sprint 02 · A04)
- * Visió global per reduir feina administrativa sense missatgeria interna.
+ * Visió global de plantilles, convocatòries i incidències pendents.
  * ESM pur · CSP-strict (zero scripts inline ni onclick=).
  */
 
