@@ -13,10 +13,18 @@
     "S03-A05-PERFORMANCE",
     "S03-A06-CODEX-HANDOFF"
   ],
+  "pilot_readiness_completed": [
+    "PR-UI-COLLAPSIBLE-FOCUS",
+    "PR-MOBILE-DELEGATE-FLOW",
+    "PR-UNIVERSAL-COVERAGE-AUDIT",
+    "PR-PLAYWRIGHT-ROLE-SUITE",
+    "PR-CODEX-HANDOFF"
+  ],
   "reserved": [
     "docs/coord/antigravity-status.json",
     "docs/coord/ANTIGRAVITY_STATUS.md",
-    "docs/coord/SPRINT03_HANDOFF_FOR_CODEX.md"
+    "docs/coord/SPRINT03_HANDOFF_FOR_CODEX.md",
+    "docs/coord/PILOT_READINESS_HANDOFF_FOR_CODEX.md"
   ],
   "commits": [
     "4d5415a",
@@ -28,20 +36,29 @@
     "b9fdbb9",
     "97f6d5f",
     "978d6c9",
-    "3ce70b1"
+    "3ce70b1",
+    "7062411",
+    "59b452a",
+    "6d60c32",
+    "08708d0"
   ],
   "contracts": [
     "roster-v1",
     "weekly-draft-xlsx-v1"
   ],
-  "blockers": [],
+  "blockers": [
+    "Execució real de Playwright contra PostgreSQL aïllat pendent de represa de Codex (tests/browser/pilot-roles-readiness.spec.mjs preparat i verificat sintàcticament)."
+  ],
   "review": [
-    "integration/sprint02-candidate <- antigravity/sprint03-frontend"
+    "integration/sprint02-candidate <- antigravity/pilot-readiness"
   ],
   "tests": [
+    "tests/pilot-readiness-universal.test.mjs",
+    "tests/browser/pilot-roles-readiness.spec.mjs",
     "tests/sprint03-frontend.test.mjs",
     "tests/sprint02-frontend.test.mjs",
     "tests/sprint01-frontend-coverage.test.mjs",
+    "scripts/club-coverage-report.mjs",
     "scripts/verify.mjs"
   ]
 }
