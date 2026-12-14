@@ -60,6 +60,9 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await page.getByRole('button',{name:'Desa el dorsal'}).click();
  await expect(page.locator('#dorsalStatus')).toHaveText('Dorsal desat.');
  await expect(playerLine.locator('.profile-shirt')).toHaveText('12');
+ await search.fill('#7');
+ await expect(page.getByRole('checkbox',{name:/Reforç fictici/})).toBeVisible();
+ await expect(playerLine).toBeHidden();
  await search.fill('reforc');
  await expect(page.getByRole('checkbox',{name:/Reforç fictici/})).toBeVisible();
  await expect(page.locator('.roster-option').filter({hasText:'Portera fictícia'})).toBeHidden();
@@ -69,6 +72,7 @@ test('mobile coordinator selects, reviews, acknowledges an overlap and republish
  await page.locator('#selectAll').click();
  await expect(page.locator('#guide')).toContainText('aprovar i publicar');
  await expect(page.locator('#selectedCount')).toHaveText('2 seleccionats');
+ await expect(page.locator('#selectedBreakdown')).toHaveText('1 propis · 1 reforços · 1 porters');
  await page.locator('#clearSelection').click();
  await expect(page.locator('#reviewPublication')).toBeDisabled();
  await page.getByRole('checkbox',{name:/Portera fictícia/}).check();

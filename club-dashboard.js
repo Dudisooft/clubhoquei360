@@ -79,6 +79,15 @@ let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
 const coordinationRoot=document.createElement('section');coordinationRoot.className='panel';coordinationRoot.hidden=true;document.querySelector('main').append(coordinationRoot);
 let coordinationKey='',disposeCoordination=null,disposeRosterManager=null,rosterManagerKey='';
+let rosterSimulation=null,roleClub=null;
+function clearRosters(){
+ disposeRosterManager?.();
+ disposeRosterManager=null;rosterManagerKey='';rosterSimulation=null;
+ for(const id of ['clubCoordinationOverview','clubRosterManager']){
+  const el=$(id);
+  if(el){el.hidden=true;el.replaceChildren();}
+ }
+}
 function coordinationContext(){
  const club=$('clubPicker').value;
  const permitted=Boolean(club&&(access?.global_admin||access?.teams.some(t=>t.club_id===club&&(t.roster_import||t.can_edit))));
@@ -88,12 +97,37 @@ function coordinationContext(){
   if(permitted)disposeCoordination=mountCoordinationCalendar(coordinationRoot,{db,clubId:club});
  }
  const overviewEl=$('clubCoordinationOverview'),rosterEl=$('clubRosterManager');
- const canManageClub=Boolean(club&&!previewRole()&&!detail&&(serverRole==='general_coordinator'||access?.global_admin||access?.teams.some(t=>t.club_id===club&&t.can_edit)));
- const clubTeams=[...teams.values()].filter(t=>t.club_id===club);
- const seasonId=clubTeams.find(t=>t.season_id)?.season_id||null;
+ const effective=serverRole||(allowedRoles.length===1?allowedRoles[0]:null);
+ const canManageClub=Boolean(club&&club===roleClub&&!previewRole()&&!detail&&!publicationRoleBusy&&
+  effective==='general_coordinator'&&allowedRoles.includes(effective));
+ const allTeams=[...teams.values()].filter(t=>t.club_id===club);
+ const seasons=new Set(allTeams.map(t=>t.season_id).filter(Boolean));
+ const chosen=teams.get($('teamPicker').value);
+ const seasonId=seasons.size===1?[...seasons][0]:chosen?.club_id===club?chosen.season_id:null;
+ const clubTeams=allTeams.filter(t=>t.season_id===seasonId);
+ const scopedTeams=new Map(clubTeams.map(t=>[t.id,t]));
+ const rKey=JSON.stringify([club,seasonId,sessionVersion,canManageClub,serverRole,[...scopedTeams.keys()]]);
+ if(rKey!==rosterManagerKey){
+  clearRosters();
+  rosterManagerKey=rKey;
+  if(canManageClub&&seasonId&&rosterEl){
+   disposeRosterManager=mountClubRosterManager({
+    root:rosterEl,db,clubId:club,seasonId,teams:scopedTeams,
+    onSimulation:data=>{
+     if(rosterManagerKey!==rKey)return;
+     rosterSimulation=data;
+     coordinationContext();
+    }
+   });
+  }else if(canManageClub&&seasons.size>1&&rosterEl){
+   rosterEl.hidden=false;
+   rosterEl.textContent='Selecciona un equip per determinar la temporada de les plantilles.';
+  }
+ }
  if(overviewEl){
-  if(canManageClub&&clubTeams.length){
-   const summary=buildClubCoordinationSummary({clubId:club,teams,fixtures});
+  if(canManageClub&&clubTeams.length&&rosterSimulation){
+   const summary=buildClubCoordinationSummary({clubId:club,teams:scopedTeams,rosterSimulation,
+    fixtures:fixtures.filter(f=>scopedTeams.has(f.team_id)&&(!f.season_id||f.season_id===seasonId))});
    mountClubCoordinationOverview({
     root:overviewEl,
     summary,
@@ -115,21 +149,6 @@ function coordinationContext(){
   }else{
    overviewEl.hidden=true;
    overviewEl.replaceChildren();
-  }
- }
- if(rosterEl){
-  const rKey=JSON.stringify([club,seasonId,sessionVersion,canManageClub,serverRole]);
-  if(rKey!==rosterManagerKey){
-   rosterManagerKey=rKey;disposeRosterManager?.();disposeRosterManager=null;
-   if(canManageClub&&seasonId){
-    disposeRosterManager=mountClubRosterManager({
-     root:rosterEl,db,clubId:club,seasonId,teams,
-     onConfirmed:()=>{if(detail)return loadDetail(detail.fixture.fixture_id,detail.fixture.team_id,sessionVersion);}
-    });
-   }else{
-    rosterEl.hidden=true;
-    rosterEl.replaceChildren();
-   }
   }
  }
 }
@@ -641,6 +660,7 @@ $('teamPicker').onchange=()=>{
  history.replaceState(null,'',url);
  renderList();
  refreshScopedRoles();
+ coordinationContext();
 };
 
 function updateSelection(){
@@ -649,7 +669,8 @@ function updateSelection(){
  const ownCount=selected.filter(p=>!p.reinforcement).length;
  const refCount=selected.filter(p=>p.reinforcement).length;
  const gkCount=selected.filter(p=>p.position==='goalkeeper').length;
- $('selectedCount').textContent=selection.size+' seleccionats ('+ownCount+' propis · '+refCount+' reforços · '+gkCount+' porters)';
+ $('selectedCount').textContent=selection.size+' seleccionats';
+ $('selectedBreakdown').textContent=ownCount+' propis · '+refCount+' reforços · '+gkCount+' porters';
  $('selectAll').disabled=working||selection.size===detail.candidates.length;
  if($('selectOwnRoster'))$('selectOwnRoster').disabled=working||!detail.candidates.some(p=>!p.reinforcement);
  $('clearSelection').disabled=working||!selection.size;
@@ -733,7 +754,7 @@ function renderDetail(){
  ${detail.can_edit&&typeof detail.can_publish!=='boolean'?'<p>La preparació necessita l’actualització dels permisos al servidor.</p>':''}
  ${canEdit?`<article id="editor">
   <h2>${detail.amendment?'Proposta de modificació':callup?.published?'Modifica la convocatòria':'Prepara la convocatòria'}</h2>
-  <div class="actions"><button type="button" id="selectAll">✓ Selecciona tots</button><button type="button" id="selectOwnRoster">Plantilla pròpia</button><button type="button" id="clearSelection">↺ Neteja la selecció</button><output id="selectedCount" tabindex="-1" aria-live="polite"></output></div>
+  <div class="actions"><button type="button" id="selectAll">✓ Selecciona tots</button><button type="button" id="selectOwnRoster">Plantilla pròpia</button><button type="button" id="clearSelection">↺ Neteja la selecció</button><output id="selectedCount" tabindex="-1" aria-live="polite" aria-describedby="selectedBreakdown"></output><span id="selectedBreakdown"></span></div>
   <ul id="selectionSummary" aria-label="Jugadors seleccionats"></ul>
   <fieldset id="replacePlayer" hidden>
    <legend>Substitueix un jugador</legend>
@@ -779,7 +800,7 @@ function renderDetail(){
  if(!canEdit)return;
  if($('callupPlayerSearch'))$('callupPlayerSearch').oninput=()=>{
   const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('ca').trim();
-  const query=normalize($('callupPlayerSearch').value);
+  const query=normalize($('callupPlayerSearch').value).replace(/^#(?=\d)/,'');
   let any=false;
   for(const group of $('editor').querySelectorAll('[data-callup-group]')){
    let visible=false;
@@ -1001,7 +1022,7 @@ function renderAccess(incoming){
  const clubNames=new Map(catalogueClubs.map(club=>[club.id,club.name]));
  teams=new Map(catalogueTeams.filter(team=>clubNames.has(team.club_id)).map(team=>
   [team.id,{...team,team_name:team.name,club_name:clubNames.get(team.club_id)}]));
- for(const team of scoped)teams.set(team.id,team);
+ for(const team of scoped)teams.set(team.id,{...teams.get(team.id),...team,season_id:team.season_id??teams.get(team.id)?.season_id});
  for(const f of fixtures){
   if(!teams.has(f.team_id))teams.set(f.team_id,{...f,id:f.team_id});
  }
@@ -1060,6 +1081,7 @@ function refreshScopedRoles(){
  const scope=currentRoleScope(),key=JSON.stringify([sessionVersion,scope]);
  if(!scope.p_club||roleScopeKey===key)return;
  roleScopeKey=key;
+ roleClub=null;
  $('rolePanel').hidden=true;
  void (async()=>{
   const [{data,error},active]=await Promise.all([
@@ -1068,7 +1090,9 @@ function refreshScopedRoles(){
   if(roleScopeKey!==key||key!==JSON.stringify([sessionVersion,currentRoleScope()]))return;
   const permitted=Array.isArray(data)&&!error?data.filter(role=>assignedRoles.has(role)):[];
   const current=active.error?null:active.data;
+  roleClub=active.error||error?null:scope.p_club;
   if(current===serverRole&&JSON.stringify(permitted)===JSON.stringify(allowedRoles)){
+   coordinationContext();
    $('rolePanel').hidden=!showRoleSelection();
    return;
   }
@@ -1101,6 +1125,7 @@ $('previewRole').onchange=async()=>{
  if(isIgualadaPilot||selected){
   const scope=currentRoleScope();
   publicationRoleBusy=true;
+  clearRosters();
   $('previewRole').disabled=true;
   if($('publication').open)$('publication').close('cancel');
   let result;
@@ -1169,6 +1194,7 @@ document.addEventListener('club-auth-changed',async event=>{
  const version=++sessionVersion;
  ordinaryClub=null;
  serverRole=null;
+ roleClub=null;clearRosters();
  disposeCoordination?.();disposeCoordination=null;coordinationKey='';coordinationRoot.hidden=true;
  weekRequest++;
  const user=event.detail;

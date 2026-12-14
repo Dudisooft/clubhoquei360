@@ -129,7 +129,8 @@ test('A02: mountClubRosterManager simula, previsualitza abans de confirmar, conf
   const root2 = document.createElement('section');
   const dispose2 = mountClubRosterManager({ root: root2, db, clubId: 'c1', seasonId: 's1', teams });
   await flush();
-  assert.match(root2.querySelector('.roster-status-banner').textContent, /coordinació general activa/);
+  assert.equal(root2.hidden, true);
+  assert.equal(root2.childElementCount, 0);
 
   dispose();
   dispose2();

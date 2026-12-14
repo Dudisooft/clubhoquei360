@@ -14,6 +14,12 @@ const STATUS_LABELS = Object.freeze({
 });
 
 const REASON_LABELS = Object.freeze({
+  unverified_roster: 'Inscripció oficial no acreditada',
+  ambiguous_team: 'Equip federatiu amb diverses correspondències',
+  unverified_team: 'Equip pendent de verificar',
+  identity_mismatch: 'Identificadors de jugador discordants',
+  inactive_internal: 'Inscripció interna inactiva',
+  conflicting_position: 'Posicions federatives contradictòries',
   unknown_position: 'Posició pendent de verificar',
   duplicate_identity: 'Possible duplicat d’identitat',
   ambiguous_identity: 'Identitat dubtosa o ambigua',
@@ -166,7 +172,7 @@ function formatRpcError(error) {
   return error.message || 'No s’ha pogut completar l’operació de plantilles.';
 }
 
-export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new Map(), onConfirmed = null }) {
+export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new Map(), onConfirmed = null, onSimulation = null }) {
   if (!root || !clubId || !seasonId) {
     if (root) {
       root.hidden = true;
@@ -183,11 +189,16 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
   let previewOpen = false;
   let statusBanner = '';
   let unavailableMessage = '';
+  let denied = false;
   let busy = false;
   const selectionMap = new Map();
 
   async function loadSimulation() {
+    if (disposed) return;
     const version = ++requestVersion;
+    previewOpen = false;
+    selectionMap.clear();
+    simulation = null;
     busy = true;
     render();
     try {
@@ -195,20 +206,19 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
       if (disposed || version !== requestVersion) return;
       if (error) {
         if (error.code === 'PGRST202') {
-          unavailableMessage = 'La simulació global de plantilles s’activarà quan Codex desplegui la RPC del Sprint 02; mentrestant continua operatiu el flux manual per equip.';
+          unavailableMessage = 'La simulació global de plantilles encara no està disponible. Continua operatiu el flux manual per equip.';
           simulation = null;
         } else {
           statusBanner = formatRpcError(error);
-          if (error.code === '42501') simulation = null;
+          denied = error.code === '42501';
         }
+      } else if (data?.club_id !== clubId || data.season_id !== seasonId || !Array.isArray(data.candidates) ||
+                 data.candidates.some(c => !teams.has(c.team_id) || teams.get(c.team_id).club_id !== clubId ||
+                   (teams.get(c.team_id).season_id && teams.get(c.team_id).season_id !== seasonId))) {
+        statusBanner = 'La resposta no correspon al club, temporada o equips autoritzats. Torna a simular.';
       } else {
         unavailableMessage = '';
         simulation = data;
-        // Neteja seleccions obsoletes però conserva entrades vigents per a re-revisió
-        const validKeys = new Set((data?.candidates || []).map((c) => keyOf(c.team_id, c.player_id)));
-        for (const k of [...selectionMap.keys()]) {
-          if (!validKeys.has(k)) selectionMap.delete(k);
-        }
       }
     } catch (err) {
       if (!disposed && version === requestVersion) {
@@ -218,12 +228,13 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
       if (!disposed && version === requestVersion) {
         busy = false;
         render();
+        onSimulation?.(simulation);
       }
     }
   }
 
   async function confirmImport() {
-    if (busy || !simulation) return;
+    if (disposed || busy || !simulation || !previewOpen) return;
     const { items, errors } = validateImportSelection(simulation.candidates || [], selectionMap);
     if (errors.length) {
       statusBanner = errors[0];
@@ -249,7 +260,17 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
       if (disposed || version !== requestVersion) return;
       if (error) {
         statusBanner = formatRpcError(error);
-        if (error.code === '40001') previewOpen = false;
+        previewOpen = false;
+        if (['40001','42501'].includes(error.code)) {
+          selectionMap.clear();
+          simulation = null;
+          onSimulation?.(null);
+          denied = error.code === '42501';
+          if (!denied) {
+            statusBanner = 'Les dades han canviat. Revisa la nova simulació abans de tornar a seleccionar.';
+            await loadSimulation();
+          }
+        }
       } else {
         previewOpen = false;
         selectionMap.clear();
@@ -274,7 +295,11 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
 
   function render() {
     if (disposed) return;
-    root.hidden = false;
+    root.hidden = denied;
+    if (denied) {
+      root.replaceChildren();
+      return;
+    }
 
     if (unavailableMessage) {
       root.innerHTML = `
@@ -466,6 +491,7 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
           previewOpen = false;
           void loadSimulation();
         } else if (act === 'select-ready') {
+          previewOpen = false;
           for (const c of simulation?.candidates || []) {
             if (c.status === 'ready') {
               selectionMap.set(keyOf(c.team_id, c.player_id), { selected: true });
@@ -526,6 +552,7 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
         const k = sel.dataset.rmPos;
         const prev = selectionMap.get(k) || {};
         selectionMap.set(k, { ...prev, position: sel.value });
+        if (previewOpen) { previewOpen = false; render(); }
       });
     });
 
@@ -534,6 +561,10 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, teams = new
         const k = inp.dataset.rmReason;
         const prev = selectionMap.get(k) || {};
         selectionMap.set(k, { ...prev, reason: inp.value });
+        if (previewOpen) {
+          previewOpen = false;
+          root.querySelector('[data-rm-preview-box]')?.remove();
+        }
       });
     });
   }

@@ -23,7 +23,7 @@ with evidence as materialized (
      and p.federation=c.federation and p.external_player_id=r.external_person_id
   where t.club_id=p_club and t.season_id=p_season
 ), registrations as (
-  select team_id,player_id,category,verification_status,full_name,
+  select team_id,player_id,category,verification_status,min(full_name) full_name,
          bool_or(official) accredited, bool_or(ambiguous_team) ambiguous_team,
          bool_and(federation is not distinct from source_federation
            and nullif(trim(external_team_id),'') is not null
@@ -39,7 +39,7 @@ with evidence as materialized (
            'federation',source_federation,'competition_id',competition_id,'fetched_at',fetched_at,
            'official',official,'position',pos,'dorsal',shirt_number,'team_external_id',external_team_id,
            'player_external_id',external_person_id) order by roster_id) sources
-  from evidence group by team_id,player_id,category,verification_status,full_name
+  from evidence group by team_id,player_id,category,verification_status
 ), assessed as (
   select g.*,current_row.id internal_id,current_row.active,
     array_remove(array[

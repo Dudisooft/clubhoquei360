@@ -121,6 +121,18 @@ test('ambiguous team mappings and wrong federation identity are never eligible',
  assert.ok(invalid.reasons.includes('identity_mismatch'));
 });
 
+test('one broken reference blocks the entire team-player pair, without duplicating it',async t=>{
+ const {db,register,simulate,confirm}=await setup(t);
+ const {player}=await register();
+ const {row}=await register({player});
+ await asOwner(db,"update federation_team_roster set external_person_id='incorrect' where id=$1",[row]);
+ const {candidates}=await simulate();
+ assert.equal(candidates.length,1);
+ assert.equal(candidates[0].sources.length,2);
+ assert.ok(candidates[0].reasons.includes('identity_mismatch'));
+ await assert.rejects(confirm(candidates),{code:'22023'});
+});
+
 test('wrong season or unrelated club entry cannot be selected by identifier',async t=>{
  const {db,register,simulate,confirm}=await setup(t);
  await register();

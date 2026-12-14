@@ -169,3 +169,7 @@
 .coord-incident[data-severity="info"] {
   border-inline-start-color: var(--brand);
 }
+
+@media (max-width: 720px) {
+  #clubRosterManager .actions button { flex: 1 1 100%; }
+}
