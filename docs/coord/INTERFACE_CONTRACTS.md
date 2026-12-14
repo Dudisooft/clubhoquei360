@@ -12,7 +12,9 @@ Buida, denegada (42501) o funció absent: amaga l’acció. Dilluns incorrecte: 
 
 Conserva l’àmbit federació, temporada, competició, grup, jornada i identificadors dels rivals. Un zero observat és vàlid. Un resultat absent, una acta incompleta i una plantilla acreditada tenen significats diferents. Els diagnòstics SQL són d’operació interna i no s’exposen com a RPC.
 
-## Sprint 02 · Plantilles internes v1 (provisional)
+## Sprint 02 · Plantilles internes v1
+
+Contracte contrastat amb les [dues RPC](../../supabase/migrations/20261214001209_club_roster_import.sql) en PostgreSQL aïllat i [els camps estructurats](contracts/roster-v1.json). El panell utilitza la temporada de l’equip escollit quan n’hi ha més d’una. Un canvi de sessió, rol, club o temporada invalida les seleccions. L’error 40001 força una nova simulació sense confirmar cap canvi. La denegació 42501 retira el panell.
 
 Branca integration/sprint02-candidate. Contracte per a antigravity/sprint02-frontend. Les dues RPC exigeixen sessió autenticada, rol actiu general_coordinator i assignació efectiva del club sencer. Els identificadors són UUID. El client descarta la resposta si canvia la sessió, el rol, el club o la temporada.
 

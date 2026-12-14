@@ -34,6 +34,11 @@ for(const owner of owners){
   states.push({agent:owner,published:false});
   continue;
  }
+ if(sha&&!git('ls-tree','--name-only',sha,'--','docs/coord/'+file)){
+  const report=git('ls-tree','--name-only',sha,'--','docs/coord/'+owner.toUpperCase()+'_STATUS.md');
+  states.push({agent:owner,published:true,sha,report,structured:false});
+  continue;
+ }
  const status=sha ? JSON.parse(git('show',sha+':docs/coord/'+file)) : readJSON(file);
  if(status.agent!==owner||status.sprint!==board.sprint)throw Error('Estat aliè o fora de sprint');
  for(const key of ['reserved','active','completed','commits','contracts','blockers','review','tests']){
@@ -57,6 +62,7 @@ for(const owner of owners){
 const complete=new Set(states.flatMap(s=>s.completed??[]));
 const active=new Set(states.flatMap(s=>s.active??[]));
 const tasks=board.tasks.map(task=>({...task,state:complete.has(task.id)?'complete':active.has(task.id)?'active':
+ states.find(s=>s.agent===task.owner)?.structured===false?'report-only':
  task.depends.every(id=>complete.has(id))?'available':'waiting'}));
 console.log(JSON.stringify({sprint:board.sprint,mode:remote?'origin':'checkout',
  candidate:refs.get(board.candidate),tasks,states,contracts:[readJSON('contracts/roster-v1.json')]},null,2));

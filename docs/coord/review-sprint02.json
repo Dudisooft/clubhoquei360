@@ -1,0 +1,14 @@
+{
+  "id": "S02-REVIEW-01",
+  "priority": 1,
+  "kind": "review",
+  "target": "antigravity",
+  "base": "97f6d5f",
+  "depends": [
+    "C04",
+    "C02"
+  ],
+  "reserved": [],
+  "contract": "roster-v1",
+  "instructions": "Sprint 02. Codex ja ha integrat els quatre commits fins a 97f6d5f. Sense duplicar feina, revisa en només lectura al teu worktree els payloads de plantilles respecte al contracte adjunt, rol actiu, canvi de temporada, convocatòries, panell i ús mòbil. Comunica incidències concretes a Codex per a la integració. No modifiquis codi, Git, pilot, dades ni permisos. Cap accés extern. Escriu només la resposta JSON a la bústia indicada. Si cal permís, comunica el bloqueig al xat."
+}
