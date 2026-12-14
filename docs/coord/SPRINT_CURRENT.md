@@ -1,5 +1,5 @@
-# Sprint 01
+# Sprint 02 · Plantilles i coordinació
 
-Integració a integration/sprint01-pilot des d’ed4f242. Codex desenvolupa a codex/sprint01-backend. Antigravity parteix de la branca d’integració al seu clon i crea antigravity/sprint01-frontend si encara no existeix. Cada agent manté ports, dependències i credencials propis.
+El pilot privat continua a `ed4f242`. La candidata de desenvolupament és `integration/sprint02-candidate`. Codex treballa a `codex/sprint02-backend` i Antigravity a `antigravity/sprint02-frontend`. Segueix el [protocol](AGENT_PROTOCOL.md) per reprendre una sessió i el [contracte de plantilles](INTERFACE_CONTRACTS.md) per revisar els canvis.
 
-Criteris d’acceptació del [tauler](TASK_BOARD.md): cobertura de cada equip, comprovacions federatives sense trànsit extern, denegacions per àmbit, contracte de l’Excel i diagnòstic de disponibilitat sense interrompre el servei. Cap pas activa migracions al pilot.
+La candidata incorpora els dos lliuraments de la interfície i les operacions de simulació i confirmació. La revisió conjunta S02-REVIEW-01 ha acabat. Continua pendent d’autorització qualsevol aplicació al pilot, incloses les migracions d’Excel i plantilles. No hi ha sincronització federativa externa.

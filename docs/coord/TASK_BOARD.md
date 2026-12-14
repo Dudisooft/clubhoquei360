@@ -1,12 +1,13 @@
-# Tauler
+# Tauler de l’Sprint 02
 
 | Tasca | Responsable | Lliurable | Estat |
 |---|---|---|---|
-| C01 | Codex | Matriu per equip i integritat | 36 + 11, revisió de dades pendent |
-| C02 | Codex | Normalització FECAPA i RFEP | 4 correccions provades fora de línia |
-| C03 | Codex | Proves de permisos i separació | SQL sintètic verificat |
-| C04 | Codex | Assaig i reversió de l’Excel | Aplicació real pendent |
-| C05 | Codex | Arrencada i diagnòstic | Comprovacions en calent superades |
-| Interfície | Antigravity | Pantalles del seu sprint | Pendent de traspàs |
+| C01 | Codex | Integració selectiva dels dos sprints de la interfície | Integrat en candidata |
+| C02 | Codex | Simulació i confirmació transaccional | Validació aïllada |
+| C03 | Codex | Coherència i cobertura de les fonts | Contrast local de lectura |
+| C04 | Codex | Contracte de plantilles v1 | Revisat amb Antigravity |
+| C05 | Codex | Coordinació de branques i bústies locals | Prova conjunta real |
+| A02-UI | Antigravity | Plantilles, convocatòries i panell | Lliurat fins a 97f6d5f |
+| S02-REVIEW-01 | Antigravity | Revisió creuada de la interfície | Resposta rebuda i correccions a c9a8f60 |
 
-Estats propis de [Codex](CODEX_STATUS.md) i [Antigravity](ANTIGRAVITY_STATUS.md).
+[Estat de Codex](CODEX_STATUS.md) i [lliurament d’Antigravity](ANTIGRAVITY_STATUS.md).

@@ -1,4 +1,16 @@
-# Codex · Sprint 01 · 14/12/2026
+# Codex · Sprint 02 · 14/12/2026
+
+## Lliurament i cobertura
+
+Tauler de coordinació, simulació per club i temporada, confirmació de lots revisats, control de versions i traçabilitat. La revisió amb Antigravity va confirmar els paràmetres de les RPC. La selecció del rol delegat, l’edició d’equip o l’administració per si soles no autoritzen les altes. Canviar de sessió elimina les dades de la simulació anterior.
+
+Simulació local amb el cos de la consulta en transacció de només lectura. Les 595 combinacions d’equip i jugador de l’IHC es divideixen en 331 a punt, 195 pendents d’acreditar posició i 69 bloquejades. No equivalen a 595 persones. El Manresa té 11 equips i només un equip amb competició i partit disponibles, sense inscripcions acreditades per proposar. Els informes per equip queden fora de Git.
+
+Les 37 entrades de referència de l’IHC són inscripcions a competicions de 36 equips. El catàleg local té una competició addicional. Els 184 partits sense marcador anteriors a la consulta tenien captures prèvies al partit. No es pot determinar el resultat ni si es van ajornar. Dels cinc partits sense hora completa, dos tenen dia i tres no tenen data. La diferència de grup revisada es correspon amb una fase final de la mateixa competició.
+
+La [migració de plantilles](../../supabase/migrations/20261214001209_club_roster_import.sql) s’ha provat en aïllat. El recorregut de navegador utilitza sessió fictícia i executa la simulació i la confirmació en PGlite. Cap incorporació al pilot ni aplicació de migracions reals.
+
+# Històric · Sprint 01 · 14/12/2026
 
 ## C01 · Cobertura
 
