@@ -12,10 +12,12 @@
 .profile-shirt--second{--jersey-primary:var(--club-away-base,#f8fafc);--jersey-secondary:var(--brand,#344054);--jersey-ink:var(--club-away-ink,#101828)}
 .profile-shirt--goalkeeper{--jersey-primary:var(--club-goalkeeper-base,#101828);--jersey-ink:var(--club-goalkeeper-ink,#fff)}
 .match-card-side strong{font-variant-numeric:tabular-nums}
-.match-card-filters{display:flex;flex-wrap:wrap;gap:.4rem}
-.match-card-scope{display:flex;flex-wrap:wrap;gap:.5rem;max-width:34rem}
+.match-card-filters{display:flex;flex-wrap:wrap;gap:.45rem}
+.match-card-filters button,.match-card-more{min-height:44px;padding:8px 12px;touch-action:manipulation}
+.match-card-scope{display:flex;flex-wrap:wrap;gap:.5rem;max-width:100%;margin-top:.35rem}
 .match-card-scope label{flex:1 1 10rem;min-width:0;font-size:.85rem}
 .match-card-scope select{display:block;width:100%;min-width:0}
+.match-card-count{font-size:.85rem;color:var(--muted);margin:.35rem 0 0}
 .match-card-filters button[aria-pressed=true]{background:var(--brand,#315caa);color:var(--brand-ink,#fff)}
 .match-card-action{margin-top:.3rem}.match-card-action a{font-weight:700}
 .match-card :focus-visible,.match-card-list :focus-visible{outline:2px solid currentColor;outline-offset:3px}
