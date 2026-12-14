@@ -138,7 +138,12 @@ summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
 .week-summary-pill { display: inline-flex; align-items: center; border-radius: 99px; background: var(--raised); border: 1px solid var(--line); padding: 4px 10px; font-size: .85rem; font-weight: 620; font-variant-numeric: tabular-nums; }
 .week-summary-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .week-summary-filters button { min-height: 44px; padding: 8px 12px; touch-action: manipulation; }
-.week-summary-filters button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink, white); }
+.week-summary-filters button[aria-pressed="true"],
+.coord-filter-pills button[aria-pressed="true"],
+.callup-quick-filters button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink, white); }
+.coord-filter-pills, .callup-quick-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.coord-filter-pills button, .callup-quick-filters button { min-height: 44px; padding: 8px 12px; touch-action: manipulation; }
+#selectedBreakdown { font-size: .9rem; font-weight: 500; }
 #detail > p:first-child { margin-bottom: 16px; }
 .match-overview { border-inline-start: 4px solid var(--brand); }
 .match-overview h2 { font-size: clamp(1.35rem, 2.3vw, 2rem); }

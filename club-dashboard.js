@@ -79,7 +79,8 @@ let matchCatalogue=null,calendarRows=[],catalogueTeams=[],catalogueClubs=[];
 const dashboardCards=newMatchCardState();
 const coordinationRoot=document.createElement('section');coordinationRoot.className='panel';coordinationRoot.hidden=true;document.querySelector('main').append(coordinationRoot);
 let coordinationKey='',disposeCoordination=null,disposeRosterManager=null,rosterManagerKey='';
-let rosterSimulation=null,roleClub=null;
+let rosterSimulation=null,roleClub=null,selectedRosterSeason=null;
+const calendarReliabilityCache=new Map();
 function clearRosters(){
  disposeRosterManager?.();
  disposeRosterManager=null;rosterManagerKey='';rosterSimulation=null;
@@ -87,6 +88,28 @@ function clearRosters(){
   const el=$(id);
   if(el){el.hidden=true;el.replaceChildren();}
  }
+}
+async function resolveMissingVenues(list,isStillCurrent){
+ const matches=new Map();
+ const pending=list.filter(f=>!f.venue&&!matches.has(f.fixture_id));
+ for(let offset=0;offset<pending.length;offset+=6){
+  if(!isStillCurrent())return matches;
+  await Promise.allSettled(pending.slice(offset,offset+6).map(async fixture=>{
+   if(calendarReliabilityCache.has(fixture.fixture_id)){
+    const cached=calendarReliabilityCache.get(fixture.fixture_id);
+    if(cached&&Date.parse(cached.starts_at)===Date.parse(fixture.starts_at))matches.set(fixture.fixture_id,cached.venue);
+    return;
+   }
+   const {data,error}=await db.rpc('read_calendar_reliability',{p_match:fixture.fixture_id},{get:true});
+   if(!error&&data?.supported&&!data.operational_blocked&&!data.review_required&&data.effective?.venue){
+    calendarReliabilityCache.set(fixture.fixture_id,{starts_at:data.effective.starts_at,venue:data.effective.venue});
+    if(Date.parse(data.effective.starts_at)===Date.parse(fixture.starts_at)){
+     matches.set(fixture.fixture_id,data.effective.venue);
+    }
+   }
+  }));
+ }
+ return matches;
 }
 function coordinationContext(){
  const club=$('clubPicker').value;
@@ -101,9 +124,10 @@ function coordinationContext(){
  const canManageClub=Boolean(club&&club===roleClub&&!previewRole()&&!detail&&!publicationRoleBusy&&
   effective==='general_coordinator'&&allowedRoles.includes(effective));
  const allTeams=[...teams.values()].filter(t=>t.club_id===club);
- const seasons=new Set(allTeams.map(t=>t.season_id).filter(Boolean));
+ const seasonList=[...new Map(allTeams.filter(t=>t.season_id).map(t=>[t.season_id,{id:t.season_id,label:t.season_name||t.season_id}])).values()];
  const chosen=teams.get($('teamPicker').value);
- const seasonId=seasons.size===1?[...seasons][0]:chosen?.club_id===club?chosen.season_id:null;
+ if(selectedRosterSeason&&!seasonList.some(s=>s.id===selectedRosterSeason))selectedRosterSeason=null;
+ const seasonId=selectedRosterSeason||(seasonList.length===1?seasonList[0].id:chosen?.club_id===club&&chosen.season_id?chosen.season_id:seasonList.at(-1)?.id||null);
  const clubTeams=allTeams.filter(t=>t.season_id===seasonId);
  const scopedTeams=new Map(clubTeams.map(t=>[t.id,t]));
  const rKey=JSON.stringify([club,seasonId,sessionVersion,canManageClub,serverRole,[...scopedTeams.keys()]]);
@@ -112,16 +136,15 @@ function coordinationContext(){
   rosterManagerKey=rKey;
   if(canManageClub&&seasonId&&rosterEl){
    disposeRosterManager=mountClubRosterManager({
-    root:rosterEl,db,clubId:club,seasonId,teams:scopedTeams,
+    root:rosterEl,db,clubId:club,seasonId,seasons:seasonList,
+    onSelectSeason:next=>{selectedRosterSeason=next;coordinationContext();},
+    teams:scopedTeams,
     onSimulation:data=>{
      if(rosterManagerKey!==rKey)return;
      rosterSimulation=data;
      coordinationContext();
     }
    });
-  }else if(canManageClub&&seasons.size>1&&rosterEl){
-   rosterEl.hidden=false;
-   rosterEl.textContent='Selecciona un equip per determinar la temporada de les plantilles.';
   }
  }
  if(overviewEl){
@@ -131,6 +154,13 @@ function coordinationContext(){
    mountClubCoordinationOverview({
     root:overviewEl,
     summary,
+    onOpenWeekly:()=>{
+     const url=new URL(location.href);
+     url.searchParams.set('vista','convocatories');
+     url.searchParams.set('setmana',monday);
+     if(callupPage){changeWeek(true,monday);}
+     else location.href=url.href;
+    },
     onOpenRosterManager:(teamId)=>{
      if(rosterEl){rosterEl.hidden=false;rosterEl.scrollIntoView({behavior:'smooth',block:'nearest'});}
      if(teamId&&$('teamPicker').querySelector(`option[value="${CSS.escape(teamId)}"]`)){
@@ -439,17 +469,10 @@ async function loadWeek(scoped,club){
  download.onclick=async()=>{
   if(request!==weekRequest||!weekly||detail||previewRole()||download.disabled)return;
   download.disabled=true;
-  const matches=new Map();
+  let matches=new Map();
   try{
-   for(const fixture of published){
-    if(fixture.venue||matches.has(fixture.fixture_id))continue;
-    const {data,error}=await db.rpc('read_calendar_reliability',{p_match:fixture.fixture_id},{get:true});
-    if(request!==weekRequest||!weekly||detail||previewRole())return;
-    if(!error&&data?.supported&&!data.operational_blocked&&!data.review_required&&
-       Date.parse(data.effective?.starts_at)===Date.parse(fixture.starts_at)){
-     matches.set(fixture.fixture_id,data.effective.venue);
-    }
-   }
+   matches=await resolveMissingVenues(published,()=>request===weekRequest&&weekly&&!detail&&!previewRole());
+   if(request!==weekRequest||!weekly||detail||previewRole())return;
   }finally{
    if(request===weekRequest&&weekly&&!detail&&!previewRole())download.disabled=false;
   }
@@ -493,16 +516,8 @@ async function loadWeek(scoped,club){
     $('workspaceStatus').textContent='No hi ha cap esborrany desat amb jugadors seleccionats per a aquesta setmana.';
     return;
    }
-   const matches=new Map();
-   for(const fixture of scopedDrafts){
-    if(fixture.venue||matches.has(fixture.fixture_id))continue;
-    const {data,error}=await db.rpc('read_calendar_reliability',{p_match:fixture.fixture_id},{get:true});
-    if(request!==weekRequest||!weekly||detail||previewRole())return;
-    if(!error&&data?.supported&&!data.operational_blocked&&!data.review_required&&
-       Date.parse(data.effective?.starts_at)===Date.parse(fixture.starts_at)){
-     matches.set(fixture.fixture_id,data.effective.venue);
-    }
-   }
+   const matches=await resolveMissingVenues(scopedDrafts,isCurrent);
+   if(!isCurrent())return;
    const fixtures=scopedDrafts.map(f=>({...f,venue:f.venue||matches.get(f.fixture_id)}));
    const teamIds=[...teams].filter(([id,team])=>team.club_id===club&&(!pickedTeam||pickedTeam===id)).map(([id])=>id);
    const layout=clubWeeklyDraftCallupLayout(club,pickedWeek,fixtures,teamIds);
@@ -670,7 +685,7 @@ function updateSelection(){
  const refCount=selected.filter(p=>p.reinforcement).length;
  const gkCount=selected.filter(p=>p.position==='goalkeeper').length;
  $('selectedCount').textContent=selection.size+' seleccionats';
- $('selectedBreakdown').textContent=ownCount+' propis · '+refCount+' reforços · '+gkCount+' porters';
+ $('selectedBreakdown').textContent=ownCount+' propis · '+refCount+' reforços · '+gkCount+' porters'+(selection.size>0&&gkCount===0?' · Sense porter seleccionat':'');
  $('selectAll').disabled=working||selection.size===detail.candidates.length;
  if($('selectOwnRoster'))$('selectOwnRoster').disabled=working||!detail.candidates.some(p=>!p.reinforcement);
  $('clearSelection').disabled=working||!selection.size;
@@ -724,7 +739,7 @@ function selectedStaff(){
 }
 function group(label,players){
  return '<fieldset data-callup-group><legend>'+esc(label)+'</legend>'+players.map(p=>`
- <div class="roster-option" data-player-name="${esc(p.full_name)}" data-player-dorsal="${esc(p.dorsal??'')}"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
+ <div class="roster-option" data-player-name="${esc(p.full_name)}" data-player-dorsal="${esc(p.dorsal??'')}" data-player-role="${esc(p.position||'field')}" data-player-reinforcement="${p.reinforcement?'true':'false'}"><input type="checkbox" aria-label="Convoca ${esc(p.full_name)}" value="${esc(p.id)}" ${selection.has(p.id)?'checked':''}>
  <div>${callupPlayerLine(p)}
  <small>${p.position==='goalkeeper'?'Porteria':'Jugador/a de pista'} · <span data-callup-choice>${selection.has(p.id)?'Convocat':'No convocat'}</span></small></div></div>`).join('')+'</fieldset>';
 }
@@ -765,7 +780,7 @@ function renderDetail(){
   <p id="overlapWarning" class="warning" role="status" hidden></p>
   <p id="dorsalWarning" class="warning" role="status" hidden></p>
   ${missing.length?'<p class="warning">Jugadors de l’última versió que han deixat de ser elegibles: '+esc(missing.map(p=>p.full_name).join(', '))+'.</p>':''}
-  ${candidates.length?'<label>Cerca a la plantilla i els reforços <input type="search" id="callupPlayerSearch"></label><p id="callupSearchEmpty" hidden>Cap jugador amb aquesta cerca.</p>':''}
+  ${candidates.length?'<label>Cerca a la plantilla i els reforços <input type="search" id="callupPlayerSearch" placeholder="Nom o dorsal…"></label><div class="callup-quick-filters" role="group" aria-label="Filtre ràpid de jugadors"><button type="button" data-callup-quick-filter="all" aria-pressed="true">Tots</button><button type="button" data-callup-quick-filter="goalkeepers" aria-pressed="false">Porters</button><button type="button" data-callup-quick-filter="own" aria-pressed="false">Plantilla pròpia</button><button type="button" data-callup-quick-filter="reinforcements" aria-pressed="false">Reforços</button><button type="button" data-callup-quick-filter="selected" aria-pressed="false">Seleccionats</button></div><p id="callupSearchEmpty" hidden>Cap jugador amb aquesta cerca.</p>':''}
   ${detail.dorsals?.editable&&canPublish&&candidates.length?`<details id="callupDorsalEditor">
    <summary>Edita els dorsals</summary>
    <label>Jugador/a <select id="dorsalPlayer">${candidates.map(p=>`<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('')}</select></label>
@@ -798,21 +813,40 @@ function renderDetail(){
   onReload:()=>workflowVersion===sessionVersion?loadDetail(f.fixture_id,f.team_id,workflowVersion):Promise.resolve()});
  showGuide();
  if(!canEdit)return;
- if($('callupPlayerSearch'))$('callupPlayerSearch').oninput=()=>{
+ let quickFilter='all';
+ const applyCallupFilters=()=>{
   const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('ca').trim();
-  const query=normalize($('callupPlayerSearch').value).replace(/^#(?=\d)/,'');
+  const query=($('callupPlayerSearch')?normalize($('callupPlayerSearch').value):'').replace(/^#(?=\d)/,'');
   let any=false;
   for(const group of $('editor').querySelectorAll('[data-callup-group]')){
    let visible=false;
    for(const option of group.querySelectorAll('.roster-option')){
-    option.hidden=!(normalize(option.dataset.playerName).includes(query)||normalize(option.dataset.playerDorsal||'').includes(query));
+    const matchesText=!query||normalize(option.dataset.playerName).includes(query)||normalize(option.dataset.playerDorsal||'').includes(query);
+    const isGk=option.dataset.playerRole==='goalkeeper';
+    const isRef=option.dataset.playerReinforcement==='true';
+    const isSel=Boolean(option.querySelector('input[type="checkbox"]')?.checked);
+    const matchesQuick=
+     quickFilter==='all'||
+     (quickFilter==='goalkeepers'&&isGk)||
+     (quickFilter==='own'&&!isRef)||
+     (quickFilter==='reinforcements'&&isRef)||
+     (quickFilter==='selected'&&isSel);
+    option.hidden=!(matchesText&&matchesQuick);
     visible ||= !option.hidden;
    }
    group.hidden=!visible;
    any ||= visible;
   }
-  $('callupSearchEmpty').hidden=any;
+  if($('callupSearchEmpty'))$('callupSearchEmpty').hidden=any;
  };
+ if($('callupPlayerSearch'))$('callupPlayerSearch').oninput=applyCallupFilters;
+ $('editor').querySelectorAll('[data-callup-quick-filter]').forEach(btn=>{
+  btn.onclick=()=>{
+   quickFilter=btn.dataset.callupQuickFilter;
+   $('editor').querySelectorAll('[data-callup-quick-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+   applyCallupFilters();
+  };
+ });
  if($('importRoster'))$('importRoster').onclick=()=>openSetup(f.team_id);
  $('editor').onchange=event=>{
   const input=event.target;
@@ -1194,7 +1228,7 @@ document.addEventListener('club-auth-changed',async event=>{
  const version=++sessionVersion;
  ordinaryClub=null;
  serverRole=null;
- roleClub=null;clearRosters();
+ roleClub=null;selectedRosterSeason=null;calendarReliabilityCache.clear();clearRosters();
  disposeCoordination?.();disposeCoordination=null;coordinationKey='';coordinationRoot.hidden=true;
  weekRequest++;
  const user=event.detail;

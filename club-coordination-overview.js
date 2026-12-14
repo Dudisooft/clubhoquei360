@@ -70,8 +70,11 @@ export function buildClubCoordinationSummary({ clubId, teams = new Map(), fixtur
 
   const clubFixtures = fixtures.filter((f) => (!clubId || f.club_id === clubId) && !f.past);
   const pendingCallups = clubFixtures.filter((f) => f.can_edit && !f.published).length;
+  const savedDrafts = clubFixtures.filter((f) => f.published === false && Number(f.revision || 0) > 0).length;
+  const pendingAmendments = clubFixtures.filter((f) => f.pending_amendment).length;
   const upcomingMatches = clubFixtures.length;
   const incompleteMatchesList = clubFixtures.filter((f) => !f.starts_at || f.pending_amendment || f.provisional);
+  const incompleteFederation = clubFixtures.filter((f) => !f.starts_at || f.provisional || !f.venue).length;
 
   for (const f of incompleteMatchesList) {
     const teamLabel = formatTeamLabel({ category: teams.get(f.team_id)?.category, name: f.team_name || f.team_id });
@@ -94,8 +97,11 @@ export function buildClubCoordinationSummary({ clubId, teams = new Map(), fixtur
     completeRosterTeams,
     pendingRosterTeams,
     pendingCallups,
+    savedDrafts,
+    pendingTasks: pendingCallups + pendingAmendments + pendingRosterTeams,
     upcomingMatches,
     incompleteMatches: incompleteMatchesList.length,
+    incompleteFederation,
     incidents
   };
 }
@@ -104,7 +110,8 @@ export function mountClubCoordinationOverview({
   root,
   summary,
   onOpenRosterManager = null,
-  onSelectTeam = null
+  onSelectTeam = null,
+  onOpenWeekly = null
 }) {
   if (!root || !summary) {
     if (root) {
@@ -114,60 +121,101 @@ export function mountClubCoordinationOverview({
     return;
   }
 
-  root.hidden = false;
-  root.innerHTML = `
-    <div class="section-heading">
-      <div>
-        <h2>Panell de coordinació general</h2>
-        <p class="roster-muted">Estat global de plantilles, convocatòries i partits del club en una sola vista.</p>
-      </div>
-      <div class="actions">
-        <button type="button" data-coord-open-roster>Obre gestió de plantilles</button>
-      </div>
-    </div>
-    <div class="coord-kpi-grid">
-      <span class="coord-kpi">Equips del club: <strong>${summary.totalTeams}</strong></span>
-      <span class="coord-kpi">Plantilles completes: <strong>${summary.completeRosterTeams}</strong></span>
-      <span class="coord-kpi">Plantilles pendents: <strong>${summary.pendingRosterTeams}</strong></span>
-      <span class="coord-kpi">Convocatòries pendents: <strong>${summary.pendingCallups}</strong></span>
-      <span class="coord-kpi">Partits pròxims: <strong>${summary.upcomingMatches}</strong></span>
-      <span class="coord-kpi">Partits incomplets: <strong>${summary.incompleteMatches}</strong></span>
-    </div>
-    ${
-      summary.incidents.length
-        ? `<details ${summary.incidents.length <= 6 ? 'open' : ''}>
-            <summary>Incidències que requereixen revisió (${summary.incidents.length})</summary>
-            <ul class="coord-incidents">
-              ${summary.incidents
-                .map(
-                  (inc) => `
-                  <li class="coord-incident" data-severity="${esc(inc.severity)}">
-                    <span>${esc(inc.message)}</span>
-                    <button type="button" data-coord-team="${esc(inc.teamId)}" data-coord-kind="${esc(inc.kind)}">
-                      ${inc.kind === 'roster' ? 'Revisa plantilla' : 'Obre equip'}
-                    </button>
-                  </li>
-                `
-                )
-                .join('')}
-            </ul>
-          </details>`
-        : '<p class="roster-muted">Sense incidències pendents al club.</p>'
-    }
-  `;
+  let incidentFilter = 'all';
 
-  const openRosterBtn = root.querySelector('[data-coord-open-roster]');
-  if (openRosterBtn && typeof onOpenRosterManager === 'function') {
-    openRosterBtn.addEventListener('click', () => onOpenRosterManager());
+  function renderOverview() {
+    const filteredIncidents = summary.incidents.filter(
+      (inc) => incidentFilter === 'all' || inc.kind === incidentFilter
+    );
+
+    root.hidden = false;
+    root.innerHTML = `
+      <div class="section-heading">
+        <div>
+          <h2>Panell de coordinació general</h2>
+          <p class="roster-muted">Estat global de plantilles, convocatòries i partits del club en una sola vista.</p>
+        </div>
+        <div class="actions">
+          ${typeof onOpenWeekly === 'function' ? '<button type="button" data-coord-open-weekly>Vista setmanal i esborrany</button>' : ''}
+          <button type="button" data-coord-open-roster>Obre gestió de plantilles</button>
+        </div>
+      </div>
+      <div class="coord-kpi-grid">
+        <span class="coord-kpi">Equips del club: <strong>${summary.totalTeams}</strong></span>
+        <span class="coord-kpi">Plantilles completes: <strong>${summary.completeRosterTeams}</strong></span>
+        <span class="coord-kpi">Plantilles pendents: <strong>${summary.pendingRosterTeams}</strong></span>
+        <span class="coord-kpi">Convocatòries pendents: <strong>${summary.pendingCallups}</strong></span>
+        <span class="coord-kpi">Esborranys desats: <strong>${summary.savedDrafts ?? 0}</strong></span>
+        <span class="coord-kpi">Tasques pendents: <strong>${summary.pendingTasks ?? summary.pendingCallups}</strong></span>
+        <span class="coord-kpi">Partits pròxims: <strong>${summary.upcomingMatches}</strong></span>
+        <span class="coord-kpi">Dades incompletes: <strong>${summary.incompleteFederation ?? summary.incompleteMatches}</strong></span>
+      </div>
+      ${
+        summary.incidents.length
+          ? `<details ${summary.incidents.length <= 6 ? 'open' : ''}>
+              <summary>Incidències que requereixen revisió (${filteredIncidents.length} de ${summary.incidents.length})</summary>
+              <div class="coord-filter-pills" role="group" aria-label="Filtra incidències">
+                ${[
+                  ['all', 'Totes'],
+                  ['roster', 'Plantilles'],
+                  ['match', 'Partits i convocatòries']
+                ]
+                  .map(
+                    ([id, label]) =>
+                      `<button type="button" data-coord-inc-filter="${id}" aria-pressed="${incidentFilter === id}">${esc(label)}</button>`
+                  )
+                  .join('')}
+              </div>
+              ${
+                filteredIncidents.length
+                  ? `<ul class="coord-incidents">
+                      ${filteredIncidents
+                        .map(
+                          (inc) => `
+                          <li class="coord-incident" data-severity="${esc(inc.severity)}">
+                            <span>${esc(inc.message)}</span>
+                            <button type="button" data-coord-team="${esc(inc.teamId)}" data-coord-kind="${esc(inc.kind)}">
+                              ${inc.kind === 'roster' ? 'Revisa plantilla' : 'Obre equip'}
+                            </button>
+                          </li>
+                        `
+                        )
+                        .join('')}
+                    </ul>`
+                  : '<p class="roster-muted">Cap incidència en aquesta categoria.</p>'
+              }
+            </details>`
+          : '<p class="roster-muted">Sense incidències pendents al club.</p>'
+      }
+    `;
+
+    const weeklyBtn = root.querySelector('[data-coord-open-weekly]');
+    if (weeklyBtn && typeof onOpenWeekly === 'function') {
+      weeklyBtn.addEventListener('click', () => onOpenWeekly());
+    }
+
+    const openRosterBtn = root.querySelector('[data-coord-open-roster]');
+    if (openRosterBtn && typeof onOpenRosterManager === 'function') {
+      openRosterBtn.addEventListener('click', () => onOpenRosterManager());
+    }
+
+    root.querySelectorAll('[data-coord-inc-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        incidentFilter = btn.dataset.coordIncFilter;
+        renderOverview();
+      });
+    });
+
+    root.querySelectorAll('[data-coord-team]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.coordKind === 'roster' && typeof onOpenRosterManager === 'function') {
+          onOpenRosterManager(btn.dataset.coordTeam);
+        } else if (typeof onSelectTeam === 'function') {
+          onSelectTeam(btn.dataset.coordTeam);
+        }
+      });
+    });
   }
 
-  root.querySelectorAll('[data-coord-team]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (btn.dataset.coordKind === 'roster' && typeof onOpenRosterManager === 'function') {
-        onOpenRosterManager(btn.dataset.coordTeam);
-      } else if (typeof onSelectTeam === 'function') {
-        onSelectTeam(btn.dataset.coordTeam);
-      }
-    });
-  });
+  renderOverview();
 }
