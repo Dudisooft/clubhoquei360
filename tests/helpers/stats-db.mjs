@@ -9,7 +9,7 @@ export async function createDatabase({skipModes=false}={}){
  grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;
  create schema app_private;create table public.clubs(id uuid primary key default gen_random_uuid(),name text);
  create table public.seasons(id uuid primary key default gen_random_uuid(),club_id uuid,label text,starts_on date,ends_on date);
- create table public.teams(id uuid primary key default gen_random_uuid(),club_id uuid,season_id uuid,name text,category text,unique(id,club_id));
+ create table public.teams(id uuid primary key default gen_random_uuid(),club_id uuid,season_id uuid,name text,category text,verification_status text,unique(id,club_id));
  create table public.club_memberships(user_id uuid,club_id uuid,team_id uuid,role text);
  create function app_private.has_club_role(p_club uuid,p_roles text[]) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.club_memberships where user_id=auth.uid() and club_id=p_club and role=any(p_roles))$$;
  create function app_private.has_team_role(p_team uuid,p_roles text[]) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.club_memberships where user_id=auth.uid() and team_id=p_team and role=any(p_roles))$$;
@@ -27,7 +27,7 @@ export async function createDatabase({skipModes=false}={}){
  create table public.federation_match_lineups(id uuid primary key default gen_random_uuid(),match_id uuid,side text,player_id uuid,display_name text,shirt_number text);
  create table public.federation_team_entries(id uuid primary key,club_team_id uuid,competition_id uuid,external_team_id text,raw_data jsonb,source_url text);
  create table public.federation_players(id uuid primary key,federation text,external_player_id text,display_name text);
- create table public.federation_team_roster(id uuid primary key,entry_id uuid,player_id uuid,display_name text,role text,shirt_number text,fetched_at timestamptz,raw_data jsonb);
+ create table public.federation_team_roster(id uuid primary key,entry_id uuid,player_id uuid,display_name text,role text,shirt_number text,fetched_at timestamptz,raw_data jsonb,external_person_id text);
  `);
  for(const table of ['pilot_matches','pilot_events','pilot_players','pilot_operator_state','federation_match_sources'])await db.exec(`alter table public.${table} enable row level security;grant select on public.${table} to authenticated;`);
  for(const table of ['pilot_matches','pilot_events','pilot_players','pilot_operator_state','federation_match_sources'])await db.exec(`create policy legacy_member_read on public.${table} for select to authenticated using(exists(select 1 from public.pilot_members m where m.user_id=auth.uid() and m.match_id=${table==='pilot_matches'?table+'.id':table+'.match_id'}));`);
