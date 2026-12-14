@@ -20,12 +20,16 @@
 }
 
 .roster-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
   margin: 12px 0 16px;
+}
+
+.roster-selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+  align-items: end;
 }
 
 .roster-filters {
@@ -40,8 +44,9 @@
   color: var(--brand-ink, white);
 }
 
-.roster-search {
-  min-width: min(100%, 240px);
+.roster-search,
+.roster-batch-reason {
+  min-width: 0;
 }
 
 .roster-team-grid {
@@ -50,11 +55,12 @@
   gap: 14px;
 }
 
-.roster-team-card {
+details.roster-team-card {
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 18px);
+  background: var(--surface);
 }
 
 .roster-team-head {
@@ -62,10 +68,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  list-style: none;
+  cursor: pointer;
 }
 
 .roster-team-head h3 {
   margin: 0;
+}
+
+.roster-team-actions {
+  margin: 8px 0 10px;
+}
+
+.roster-dup-note {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--caution);
+}
+
+@media (max-width: 720px) {
+  #clubRosterManager .actions button,
+  #clubCoordinationOverview .actions button {
+    flex: 1 1 100%;
+  }
 }
 
 .roster-cand-list {
