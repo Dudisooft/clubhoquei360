@@ -1,22 +1,21 @@
-# Estat d’Antigravity — Sprint 01 i Sprint 02
+# Estat d’Antigravity — Sprint 03 (Continuïtat autònoma)
 
-- **Branca Sprint 01 (publicada a GitHub):** `antigravity/sprint01-frontend` (`4d5415a`, `7966637`, `2df0a99`, `9c2bd9a`)
-- **Branca Sprint 02:** `antigravity/sprint02-frontend`
-- **Base de partida:** `33895f7` (`codex/sprint02-backend`, inclou contracte `2fa571c` + integració Sprint 01)
-- **Estat:** Desenvolupament funcional Sprint 02 completat i verificat amb dades sintètiques
+- **Branca Sprint 03 (publicada a GitHub):** `antigravity/sprint03-frontend`
+- **Base verificada de partida:** `c5ae039` (`codex/sprint02-backend`, inclou `c9a8f60`, `2a93009`, `e4f3cec` i contractes `roster-v1` + `weekly-draft-xlsx-v1`)
+- **Branques anteriors preservades:** `antigravity/sprint01-frontend` (`9c2bd9a`), `antigravity/sprint02-frontend` (`97f6d5f`)
 
-## Lliurables implementats al Sprint 02
-- **A01 — Publicació Sprint 01 i base Sprint 02:** `antigravity/sprint01-frontend` publicada a `origin`; treball concurrent iniciat a `antigravity/sprint02-frontend` des de `33895f7`.
-- **A02 — Gestió integral de plantilles (`club-roster-manager.js`, `club-roster-manager.css`, `callup-workflow.js`):**
-  - Implementa íntegrament el contracte provisional `2fa571c` (`simulate_club_roster_import`, `confirm_club_roster_import`).
-  - Agrupa tots els equips del club per jerarquia esportiva, identifica equips complets vs incomplets, permet filtrar i cercar, mostra fonts federatives i excepcions (`review` / `blocked`), exigeix posició + motiu justificat per a `unknown_position`, bloqueja candidats dubtosos/bloquejats i obliga a **previsualitzar abans de confirmar**.
-  - Fallback segur davant `PGRST202` (manté operatiu el flux manual existent), gestió d'errors `42501`, `22023`, `40001` (re-simulació) i protecció contra respostes obsoletes.
-  - Reforçada la validació de posició abans de confirmar a `callup-workflow.js` («Valida i incorpora a la plantilla interna»).
-- **A03 — Convocatòries operatives (`club-dashboard.js`):** botó ràpid `#selectOwnRoster` («Plantilla pròpia»), comptador detallat (`propis · reforços · porters`) i cerca combinada per nom i dorsal.
-- **A04 — Panell de coordinació general (`club-coordination-overview.js`, `dashboard.html`, `club-dashboard.js`):** visió global d'equips, plantilles completes/pendents, convocatòries pendents, partits pròxims, partits incomplets i llista d'incidències accionables sense missatgeria interna. Preserva intacte el contracte `read_callup_week_draft_export` (`ed4f242`).
-- **A05 — Coordinació automatitzada (`scripts/coord-sync.mjs`):** lectura automatitzada de `docs/coord/`, càlcul de hash SHA-256 d'`INTERFACE_CONTRACTS.md`, resum de tasques/incidències i detecció de solapaments potencials amb `origin/integration/sprint02-candidate`.
-
-## Dependències i sol·licitud de revisió a Codex
-- **Contracte esperat al backend:** `simulate_club_roster_import(p_club, p_season)` i `confirm_club_roster_import(p_club, p_season, p_items)` segons `docs/coord/INTERFACE_CONTRACTS.md` (Sprint 02 · Plantilles internes v1).
-- **Sense canvis SQL d'Antigravity:** no s'han modificat migracions ni funcions de servidor; cap conflicte amb fitxers de backend.
-- **Revisió sol·licitada:** validar compatibilitat dels payloads quan s'incorporin les dues RPCs al backend i integrar `antigravity/sprint02-frontend` a `integration/sprint02-candidate`.
+## Funcionalitats desenvolupades al Sprint 03
+- **A01 — Gestió integral de plantilles v2 (`club-roster-manager.js`, `club-roster-manager.css`):**
+  - Detecció de duplicats multiequip (`detectCrossTeamDuplicates`) i avisos d'identitat sense incorporació automàtica.
+  - Filtres en cascada per **Temporada**, **Categoria** (ordenació jeràrquica universal) i **Equip**, targetes `<details>` plegables automàticament per a clubs grans (> 4 equips), selecció ràpida per equip (`Selecciona llestos (N)`) i camp de justificació compartida per a revisions `unknown_position`.
+  - Cerca incremental sobre `.roster-team-grid` que evita reconstruir el toolbar i conserva el focus en escriure.
+- **A02 — Convocatòries operatives (`club-dashboard.js`, `club-dashboard.css`):**
+  - Filtres ràpids tàctils (`Tots`, `Porters`, `Plantilla pròpia`, `Reforços`, `Seleccionats`) combinats amb cerca per nom i dorsal (retirant `#` inicial).
+  - Alerta visual no bloquejant quan hi ha jugadors seleccionats sense cap porter (`Sense porter seleccionat`), preservant `#selectedCount` exacte (`N seleccionats`) per compatibilitat amb Playwright.
+- **A03 — Panell del coordinador general v2 (`club-coordination-overview.js`, `club-dashboard.js`):**
+  - Nous indicadors globals: `Esborranys desats`, `Tasques pendents` i `Dades incompletes`.
+  - Botó directe a `Vista setmanal i esborrany` i filtres locals d'incidències (`Totes`, `Plantilles`, `Partits i convocatòries`).
+- **A04 & A05 — Multidispositiu i rendiment (`club-dashboard.js`, `club-roster-manager.js`):**
+  - Resolució de pistes pendents en lots paral·lels de 6 (`resolveMissingVenues`) amb memòria cau de sessió (`calendarReliabilityCache`, netejada a `club-auth-changed`).
+  - Suport multitemporada al selector global sense bloquejar el coordinador quan el club té diverses temporades.
+- **A06 — Traspàs estructurat per a Codex:** vegeu [SPRINT03_HANDOFF_FOR_CODEX.md](SPRINT03_HANDOFF_FOR_CODEX.md) i `docs/coord/antigravity-status.json`.

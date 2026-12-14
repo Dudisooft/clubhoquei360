@@ -2,13 +2,46 @@
   "agent": "antigravity",
   "sprint": "02",
   "active": [],
-  "completed": [],
-  "reserved": [
-    "docs/coord/antigravity-status.json"
+  "completed": [
+    "A02-UI"
   ],
-  "commits": [],
-  "contracts": [],
+  "sprint03_completed": [
+    "S03-A01-ROSTER-MANAGER-V2",
+    "S03-A02-CALLUP-QUICK-FILTERS",
+    "S03-A03-COORDINATION-OVERVIEW-V2",
+    "S03-A04-MULTIDEVICE",
+    "S03-A05-PERFORMANCE",
+    "S03-A06-CODEX-HANDOFF"
+  ],
+  "reserved": [
+    "docs/coord/antigravity-status.json",
+    "docs/coord/ANTIGRAVITY_STATUS.md",
+    "docs/coord/SPRINT03_HANDOFF_FOR_CODEX.md"
+  ],
+  "commits": [
+    "4d5415a",
+    "7966637",
+    "2df0a99",
+    "9c2bd9a",
+    "cc7caf6",
+    "92527b3",
+    "b9fdbb9",
+    "97f6d5f",
+    "978d6c9",
+    "3ce70b1"
+  ],
+  "contracts": [
+    "roster-v1",
+    "weekly-draft-xlsx-v1"
+  ],
   "blockers": [],
-  "review": [],
-  "tests": []
+  "review": [
+    "integration/sprint02-candidate <- antigravity/sprint03-frontend"
+  ],
+  "tests": [
+    "tests/sprint03-frontend.test.mjs",
+    "tests/sprint02-frontend.test.mjs",
+    "tests/sprint01-frontend-coverage.test.mjs",
+    "scripts/verify.mjs"
+  ]
 }
