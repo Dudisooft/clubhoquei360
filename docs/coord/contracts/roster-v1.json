@@ -1,0 +1,64 @@
+{
+  "id": "roster-v1",
+  "role": "general_coordinator",
+  "scope": "club",
+  "simulate": {
+    "rpc": "simulate_club_roster_import",
+    "params": [
+      "p_club",
+      "p_season"
+    ],
+    "response": [
+      "club_id",
+      "season_id",
+      "summary",
+      "candidates"
+    ]
+  },
+  "confirm": {
+    "rpc": "confirm_club_roster_import",
+    "params": [
+      "p_club",
+      "p_season",
+      "p_items"
+    ],
+    "item": [
+      "team_id",
+      "player_id",
+      "version"
+    ],
+    "exception": [
+      "position",
+      "reason"
+    ],
+    "response": [
+      "inserted",
+      "existing"
+    ]
+  },
+  "statuses": [
+    "ready",
+    "review",
+    "existing",
+    "blocked"
+  ],
+  "positions": [
+    "field",
+    "goalkeeper"
+  ],
+  "reasons": [
+    "unverified_roster",
+    "unverified_team",
+    "missing_category",
+    "identity_mismatch",
+    "ambiguous_identity",
+    "inactive_internal",
+    "conflicting_position",
+    "unknown_position"
+  ],
+  "sqlstates": {
+    "22023": "invalid",
+    "40001": "refresh",
+    "42501": "denied"
+  }
+}

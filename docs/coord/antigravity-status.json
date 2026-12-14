@@ -1,0 +1,14 @@
+{
+  "agent": "antigravity",
+  "sprint": "02",
+  "active": [],
+  "completed": [],
+  "reserved": [
+    "docs/coord/antigravity-status.json"
+  ],
+  "commits": [],
+  "contracts": [],
+  "blockers": [],
+  "review": [],
+  "tests": []
+}

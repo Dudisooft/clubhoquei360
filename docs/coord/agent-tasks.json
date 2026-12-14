@@ -1,0 +1,50 @@
+{
+  "sprint": "02",
+  "candidate": "integration/sprint02-candidate",
+  "agents": {
+    "codex": "codex/sprint02-backend",
+    "antigravity": "antigravity/sprint02-frontend"
+  },
+  "tasks": [
+    {
+      "id": "C01",
+      "owner": "codex",
+      "title": "Integració del frontend i regressions",
+      "depends": []
+    },
+    {
+      "id": "C02",
+      "owner": "codex",
+      "title": "Motor de plantilles i simulació",
+      "depends": [
+        "C04"
+      ]
+    },
+    {
+      "id": "C03",
+      "owner": "codex",
+      "title": "Coherència federativa",
+      "depends": []
+    },
+    {
+      "id": "C04",
+      "owner": "codex",
+      "title": "Contracte de plantilles v1",
+      "depends": []
+    },
+    {
+      "id": "C05",
+      "owner": "codex",
+      "title": "Coordinació Git",
+      "depends": []
+    },
+    {
+      "id": "A02-UI",
+      "owner": "antigravity",
+      "title": "Interfície de revisió de plantilles",
+      "depends": [
+        "C04"
+      ]
+    }
+  ]
+}

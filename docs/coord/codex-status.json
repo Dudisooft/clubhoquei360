@@ -1,0 +1,42 @@
+{
+  "agent": "codex",
+  "sprint": "02",
+  "active": [
+    "C01",
+    "C05"
+  ],
+  "completed": [
+    "C02",
+    "C03",
+    "C04"
+  ],
+  "reserved": [
+    "supabase/migrations/20261214001209_club_roster_import.sql",
+    "scripts/club-coverage.sql",
+    "scripts/coord/",
+    "tests/helpers/stats-db.mjs",
+    "tests/club-roster-import.test.mjs",
+    "docs/coord/INTERFACE_CONTRACTS.md",
+    "docs/coord/contracts/",
+    "docs/coord/codex-status.json"
+  ],
+  "commits": [
+    "2fa571c",
+    "33895f7",
+    "de26dd8",
+    "c37d68c"
+  ],
+  "contracts": [
+    "roster-v1"
+  ],
+  "blockers": [
+    "Activació al pilot i altes reals pendents d’autorització."
+  ],
+  "review": [
+    "Antigravity: comprovar camps i flux de revisió de posicions."
+  ],
+  "tests": [
+    "Motor de plantilles 4/4",
+    "Cobertura frontend 5/5"
+  ]
+}
