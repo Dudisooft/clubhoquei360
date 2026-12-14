@@ -799,7 +799,8 @@ function renderDetail(){
   ${candidates.length?'':'<p>Encara no hi ha jugadors disponibles per convocar</p>'}
   ${!previewRole()&&access?.teams.some(t=>t.id===f.team_id&&t.roster_import)?'<button type="button" id="importRoster">Importa la plantilla CSV</button>':''}
   <div class="actions"><button type="button" id="saveDraft">${canPublish?'Desa l’esborrany':'Desa la proposta'}</button>
-  ${canPublish?'<button type="button" class="primary" id="reviewPublication">Revisa i publica</button>':''}</div>
+  ${canPublish?'<button type="button" class="primary" id="reviewPublication">Revisa i publica</button>':''}
+  ${!previewRole()&&baseLink(f)?'<a class="action" href="'+esc(baseLink(f))+'">🏑 Obre el registre del partit</a>':''}</div>
  </article>`:detail.can_request_reinforcement||candidates.length?`<article><h2>Plantilla</h2>
  ${playerList(candidates)}</article>`:''}
  ${canEdit&&detail.draft_history?.length?`<article><h2>Historial d’esborranys</h2>

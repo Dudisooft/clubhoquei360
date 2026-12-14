@@ -8,6 +8,7 @@ import { categoryHierarchyRank, formatTeamLabel } from './sport-category-display
 
 const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cssEsc = (v) => (typeof globalThis.CSS?.escape === 'function' ? globalThis.CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&'));
 
 export function buildClubCoordinationSummary({ clubId, teams = new Map(), fixtures = [], rosterSimulation = null }) {
   const clubTeams = [...(teams instanceof Map ? teams.entries() : [])]
@@ -122,6 +123,7 @@ export function mountClubCoordinationOverview({
   }
 
   let incidentFilter = 'all';
+  let incidentsOpen = summary.incidents.length <= 6;
 
   function renderOverview() {
     const filteredIncidents = summary.incidents.filter(
@@ -152,7 +154,7 @@ export function mountClubCoordinationOverview({
       </div>
       ${
         summary.incidents.length
-          ? `<details ${summary.incidents.length <= 6 ? 'open' : ''}>
+          ? `<details data-coord-incidents-details ${incidentsOpen ? 'open' : ''}>
               <summary>Incidències que requereixen revisió (${filteredIncidents.length} de ${summary.incidents.length})</summary>
               <div class="coord-filter-pills" role="group" aria-label="Filtra incidències">
                 ${[
@@ -199,10 +201,19 @@ export function mountClubCoordinationOverview({
       openRosterBtn.addEventListener('click', () => onOpenRosterManager());
     }
 
+    const detailsEl = root.querySelector('[data-coord-incidents-details]');
+    if (detailsEl) {
+      detailsEl.addEventListener('toggle', () => {
+        incidentsOpen = detailsEl.open;
+      });
+    }
+
     root.querySelectorAll('[data-coord-inc-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         incidentFilter = btn.dataset.coordIncFilter;
+        incidentsOpen = true;
         renderOverview();
+        root.querySelector(`[data-coord-inc-filter="${cssEsc(incidentFilter)}"]`)?.focus({ preventScroll: true });
       });
     });
 

@@ -31,6 +31,7 @@ const REASON_LABELS = Object.freeze({
 
 const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cssEsc = (v) => (typeof globalThis.CSS?.escape === 'function' ? globalThis.CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&'));
 
 const keyOf = (teamId, playerId) => `${teamId}::${playerId}`;
 
@@ -230,6 +231,23 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, seasons = [
   let denied = false;
   let busy = false;
   const selectionMap = new Map();
+  const openTeamCards = new Set();
+  const closedTeamCards = new Set();
+
+  function captureFocusTarget() {
+    const active = root.ownerDocument?.activeElement;
+    if (!active || !root.contains(active) || !active.dataset) return null;
+    for (const attr of ['rmSelect', 'rmPos', 'rmFilter', 'rmSelectTeamReady', 'rmAction']) {
+      if (active.dataset[attr] !== undefined) {
+        const kebab = attr.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+        return `[data-${kebab}="${cssEsc(active.dataset[attr])}"]`;
+      }
+    }
+    if (active.matches('[data-rm-category]')) return '[data-rm-category]';
+    if (active.matches('[data-rm-team]')) return '[data-rm-team]';
+    if (active.matches('[data-rm-season]')) return '[data-rm-season]';
+    return null;
+  }
 
   async function loadSimulation() {
     if (disposed) return;
@@ -333,6 +351,7 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, seasons = [
 
   function render() {
     if (disposed) return;
+    const focusSelector = captureFocusTarget();
     root.hidden = denied;
     if (denied) {
       root.replaceChildren();
@@ -472,6 +491,9 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, seasons = [
 
     renderTeamGrid(model);
     wireEvents(model);
+    if (focusSelector) {
+      root.querySelector(focusSelector)?.focus({ preventScroll: true });
+    }
   }
 
   function renderTeamGrid(model = summarizeClubRosterSimulation(simulation, teams)) {
@@ -500,8 +522,9 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, seasons = [
             const teamCandidates = q
               ? team.candidates.filter((c) => norm(c.full_name).includes(q) || norm(team.label).includes(q))
               : team.candidates;
+            const isOpen = openTeamCards.has(team.teamId) || (!closedTeamCards.has(team.teamId) && autoExpand);
             return `
-              <details class="roster-team-card" data-team-id="${esc(team.teamId)}" ${autoExpand ? 'open' : ''}>
+              <details class="roster-team-card" data-team-id="${esc(team.teamId)}" ${isOpen ? 'open' : ''}>
                 <summary class="roster-team-head">
                   <div>
                     <h3>${esc(team.label)}</h3>
@@ -667,6 +690,20 @@ export function mountClubRosterManager({ root, db, clubId, seasonId, seasons = [
   }
 
   function wireTeamGridEvents() {
+    root.querySelectorAll('details.roster-team-card[data-team-id]').forEach((detailsEl) => {
+      detailsEl.addEventListener('toggle', () => {
+        const tid = detailsEl.dataset.teamId;
+        if (!tid) return;
+        if (detailsEl.open) {
+          openTeamCards.add(tid);
+          closedTeamCards.delete(tid);
+        } else {
+          openTeamCards.delete(tid);
+          closedTeamCards.add(tid);
+        }
+      });
+    });
+
     root.querySelectorAll('[data-rm-select-team-ready]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tid = btn.dataset.rmSelectTeamReady;
