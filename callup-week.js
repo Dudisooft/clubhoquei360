@@ -40,3 +40,28 @@ export function groupWeek(fixtures,monday){
   matches:matches.sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.team_name.localeCompare(b.team_name,'ca'))
  }));
 }
+
+export function callupFixtureBucket(fixture){
+ if(fixture?.pending_amendment)return 'amendment';
+ if(fixture?.published)return 'published';
+ if(fixture?.revision)return 'draft';
+ return 'pending';
+}
+
+export function summarizeCallupWeek(fixtures=[]){
+ const summary={total:0,published:0,drafts:0,pending:0,amendments:0};
+ for(const fixture of fixtures){
+  summary.total++;
+  const bucket=callupFixtureBucket(fixture);
+  if(bucket==='amendment')summary.amendments++;
+  else if(bucket==='published')summary.published++;
+  else if(bucket==='draft')summary.drafts++;
+  else summary.pending++;
+ }
+ return summary;
+}
+
+export function filterCallupWeekByStatus(fixtures=[],filter='all'){
+ if(!filter||filter==='all')return fixtures;
+ return fixtures.filter(fixture=>callupFixtureBucket(fixture)===filter);
+}

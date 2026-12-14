@@ -9,7 +9,7 @@ import {navigationRows} from './match-navigation.js';
 import {db} from './app-client.js';
 import {safeCrest} from './basic-roster.js';
 import {configureSetup,openSetup} from './club-setup.js';
-import {groupWeek,mondayOf,offsetDay,weekRange} from './callup-week.js';
+import {filterCallupWeekByStatus,groupWeek,mondayOf,offsetDay,summarizeCallupWeek,weekRange} from './callup-week.js';
 import {weeklyCallupRows,weeklyCallupWorkbook,weeklyDraftCallupRows,weeklyDraftFilename} from './callup-xlsx.js';
 import {clubWeeklyCallupLayout,clubWeeklyDraftCallupLayout} from './callup-xlsx-template.js';
 import {calendarChangeText,groupCalendarNotices} from './match-calendar-changes.js';
@@ -59,6 +59,7 @@ const previewKey='ch360-role-preview';
 const initialWeek=params.get('setmana');
 let weekly=callupPage&&params.has('setmana');
 let weekRequest=0;
+let weekStatusFilter='all';
 let monday=/^\d{4}-\d{2}-\d{2}$/.test(initialWeek||'')&&
  Number.isFinite(Date.parse(initialWeek+'T12:00:00Z'))?mondayOf(initialWeek+'T12:00:00Z'):mondayOf(new Date());
 
@@ -294,6 +295,51 @@ async function loadWeeklyReinforcements(visible,request){
   :list.childElementCount?'Conflictes segons les comprovacions del servidor.':'Cap petició de reforç als partits consultats.';
 }
 
+function renderWeekSummary(allMatches,onSelect){
+ const bar=$('weekSummaryBar');
+ if(!bar)return;
+ if(!allMatches.length){
+  bar.hidden=true;
+  bar.replaceChildren();
+  return;
+ }
+ const counts=summarizeCallupWeek(allMatches);
+ bar.hidden=false;
+ bar.replaceChildren();
+ const stats=document.createElement('div');
+ stats.className='week-summary-stats';
+ const pills=[
+  ['Total',counts.total],
+  ['Publicades',counts.published],
+  ['Esborranys',counts.drafts],
+  ['Pendents',counts.pending]
+ ];
+ if(counts.amendments)pills.push(['Modificacions',counts.amendments]);
+ for(const [label,value] of pills){
+  const span=document.createElement('span');
+  span.className='week-summary-pill';
+  span.textContent=`${label}: ${value}`;
+  stats.append(span);
+ }
+ const filters=document.createElement('div');
+ filters.className='week-summary-filters';
+ filters.setAttribute('role','group');
+ filters.setAttribute('aria-label','Filtra la setmana per estat');
+ for(const [id,label] of [['all','Tots'],['pending','Pendents'],['draft','Esborranys'],['published','Publicades']]){
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.dataset.weekFilter=id;
+  btn.setAttribute('aria-pressed',String(weekStatusFilter===id));
+  btn.textContent=label;
+  btn.addEventListener('click',()=>{
+   weekStatusFilter=id;
+   onSelect();
+  });
+  filters.append(btn);
+ }
+ bar.append(stats,filters);
+}
+
 async function loadWeek(scoped,club){
  const request=++weekRequest;
  const pickedWeek=monday;
@@ -309,7 +355,12 @@ async function loadWeek(scoped,club){
  }
  const visible=scopeCallupFixtures(data,teams,club,$('teamPicker').value);
  const inWeek=groupWeek(visible,pickedWeek).flatMap(day=>day.matches);
- renderWeek(scopeCallupFixtures([...data,...scoped.filter(f=>!f.starts_at)],teams,club,$('teamPicker').value));
+ const mergedWeek=scopeCallupFixtures([...data,...scoped.filter(f=>!f.starts_at)],teams,club,$('teamPicker').value);
+ const applyWeekView=()=>{
+  renderWeek(filterCallupWeekByStatus(mergedWeek,weekStatusFilter));
+  renderWeekSummary(inWeek,applyWeekView);
+ };
+ applyWeekView();
  void loadWeeklyReinforcements(inWeek,request);
  const published=inWeek.filter(f=>f.published!==false&&f.published_players?.length);
  const seasons=[...new Set(published.map(f=>f.season_id).filter(Boolean))];
@@ -399,6 +450,7 @@ async function loadWeek(scoped,club){
    link.click();
    link.remove();
    setTimeout(()=>URL.revokeObjectURL(url),30000);
+   $('workspaceStatus').textContent='Esborrany Excel descarregat ('+scopedDrafts.length+' '+(scopedDrafts.length===1?'partit':'partits')+') — l’estat continua sent esborrany i no s’han enviat avisos.';
   }finally{
    if(isCurrent())draftDownload.disabled=draftDownload.hidden;
   }
@@ -481,6 +533,8 @@ function renderList(){
  const draftDownload=$('downloadCallupWeekDraft');
  draftDownload.hidden=draftDownload.disabled=true;
  draftDownload.onclick=null;
+ const summaryBar=$('weekSummaryBar');
+ if(summaryBar){summaryBar.hidden=true;summaryBar.replaceChildren();}
  $('weeklyDriveExport').replaceChildren();
  const club=$('clubPicker').value;
  const selected=scopeCallupFixtures(fixtures,teams,club,$('teamPicker').value).map(visibleFixture);
@@ -513,6 +567,7 @@ function renderList(){
 function changeWeek(enabled,day=monday){
  weekly=enabled;
  monday=day;
+ weekStatusFilter='all';
  const url=new URL(location.href);
  if(weekly)url.searchParams.set('setmana',monday);
  else url.searchParams.delete('setmana');
@@ -526,6 +581,7 @@ $('nextWeek').onclick=()=>changeWeek(true,offsetDay(monday,7));
 $('currentWeek').onclick=()=>changeWeek(true,mondayOf(new Date()));
 $('showPast').onchange=renderList;
 $('teamPicker').onchange=()=>{
+ weekStatusFilter='all';
  const url=new URL(location.href);
  if($('teamPicker').value)url.searchParams.set('equip',$('teamPicker').value);
  else url.searchParams.delete('equip');
