@@ -16,15 +16,24 @@ export function mountCallupWorkflow({root,db,detail,onReload,canEdit,canImport,d
  root.innerHTML='<p data-workflow-status role="status"></p>';
  if(canEdit){
   const proposals=predictRoster({...detail.evidence,internal:detail.candidates});
+  const pendingCount=proposals.filter(p=>!p.internal_id).length;
+  const internalCount=proposals.filter(p=>p.internal_id).length;
+  const duplicateCount=proposals.filter(p=>p.duplicate_warning).length;
   const article=document.createElement('article');
   article.innerHTML='<h2>Propostes basades en l’historial</h2><p>No són convocats confirmats ni acrediten elegibilitat. Revisa la pertinença actual abans d’incorporar-los. Les coincidències de nom no es fusionen.</p>'+
-   (proposals.length?'<ul>'+proposals.map(p=>'<li>'+esc(p.full_name)+' · '+esc(proposalLabel(p))+' · '+p.appearances+'/'+p.total_reports+' actes · '+esc(({high:'Confiança alta',medium:'Confiança mitjana',low:'Confiança baixa',current_official:'Acta actual',verified_internal:'Plantilla interna verificada'})[p.confidence])+' · '+esc(p.last_seen?new Date(p.last_seen).toLocaleDateString('ca-ES'):'Plantilla interna verificada')+
-    (p.duplicate_warning?' · Possible coincidència de nom':'')+(p.internal_id?' · Disponible a la plantilla':canImport?(!p.position?'<label>Posició pendent de verificar<select data-position="'+esc(p.player_id)+'"><option value="">Tria la posició verificada</option><option value="field">Pista</option><option value="goalkeeper">Porteria</option></select></label>':'')+'<button type="button" data-adopt="'+esc(p.player_id)+'">Valida i incorpora a la plantilla interna</button>':' · Pendent de validació de plantilla')+
+   (proposals.length?'<p class="muted" data-proposal-summary>'+pendingCount+' pendents de validar · '+internalCount+' ja a la plantilla'+(duplicateCount?' · '+duplicateCount+' avisos d’identitat':'')+'</p><ul>'+proposals.map(p=>'<li>'+esc(p.full_name)+' · '+esc(proposalLabel(p))+' · '+p.appearances+'/'+p.total_reports+' actes · '+esc(({high:'Confiança alta',medium:'Confiança mitjana',low:'Confiança baixa',current_official:'Acta actual',verified_internal:'Plantilla interna verificada'})[p.confidence])+' · '+esc(p.last_seen?new Date(p.last_seen).toLocaleDateString('ca-ES'):'Plantilla interna verificada')+
+    (p.duplicate_warning?' · <strong class="warning">Possible coincidència de nom (revisió obligatòria)</strong>':'')+(p.internal_id?' · Disponible a la plantilla':canImport?(!p.position?'<label>Posició pendent de verificar<select data-position="'+esc(p.player_id)+'"><option value="">Tria la posició verificada</option><option value="field">Pista</option><option value="goalkeeper">Porteria</option></select></label>':'')+'<button type="button" data-adopt="'+esc(p.player_id)+'">Valida i incorpora a la plantilla interna</button>':' · Pendent de validació de plantilla')+
     '<details><summary>Procedència</summary><ul>'+p.sources.map(s=>'<li>'+esc(s.kind==='internal_published_callup'?'Convocatòria interna publicada':'Acta federativa')+' · '+esc(s.match_id||'Plantilla interna')+' · '+esc(s.at||'')+'</li>').join('')+'</ul></details></li>').join('')+'</ul>':'<p>Sense actes anteriors verificades accessibles per proposar jugadors.</p>');
   root.append(article);
   article.querySelectorAll('[data-adopt]').forEach(b=>b.onclick=()=>{
+   const posSelect=article.querySelector('[data-position="'+b.dataset.adopt+'"]');
+   if(posSelect&&!posSelect.value){
+    root.querySelector('[data-workflow-status]').textContent='Tria la posició verificada (Pista o Porteria) abans d’incorporar el jugador.';
+    posSelect.focus();
+    return;
+   }
    if(!window.confirm('Confirmes que aquest jugador pertany actualment a aquest equip del club? La proposta històrica no acredita elegibilitat.'))return;
-   mutate('accept_callup_proposal',{p_fixture:f.fixture_id,p_team:f.team_id,p_player:b.dataset.adopt,p_confirmed:true,p_position:article.querySelector('[data-position="'+b.dataset.adopt+'"]')?.value||null});
+   mutate('accept_callup_proposal',{p_fixture:f.fixture_id,p_team:f.team_id,p_player:b.dataset.adopt,p_confirmed:true,p_position:posSelect?.value||null});
   });
  }
  if(detail.can_request_reinforcement||detail.reinforcement_requests?.length){
