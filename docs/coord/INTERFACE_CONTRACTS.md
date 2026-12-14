@@ -11,3 +11,13 @@ Buida, denegada (42501) o funció absent: amaga l’acció. Dilluns incorrecte: 
 ## Fonts federatives
 
 Conserva l’àmbit federació, temporada, competició, grup, jornada i identificadors dels rivals. Un zero observat és vàlid. Un resultat absent, una acta incompleta i una plantilla acreditada tenen significats diferents. Els diagnòstics SQL són d’operació interna i no s’exposen com a RPC.
+
+## Sprint 02 · Plantilles internes v1 (provisional)
+
+Branca integration/sprint02-candidate. Contracte per a antigravity/sprint02-frontend. Les dues RPC exigeixen sessió autenticada, rol actiu general_coordinator i assignació efectiva del club sencer. Els identificadors són UUID. El client descarta la resposta si canvia la sessió, el rol, el club o la temporada.
+
+- `simulate_club_roster_import(p_club, p_season)` retorna JSON sense escriptures. Camps `club_id, season_id, summary, candidates`. El resum conté recomptes `ready, review, existing, blocked` per inscripció jugador/equip. Cada candidat conté `team_id, player_id, full_name, position, dorsal, status, reasons, version, sources`. Cada font té `entry_id, roster_id, federation, competition_id, fetched_at`. Agrupa per equip i permet revisar les excepcions.
+- `confirm_club_roster_import(p_club, p_season, p_items)` rep una llista JSON de `{team_id, player_id, version}` seleccionats explícitament. Per a review amb únic motiu unknown_position cal afegir `position` (field o goalkeeper) i `reason` justificat. Cap acceptació automàtica de propostes. Retorna `{inserted, existing}`. Després cal refrescar la simulació.
+- ready requereix identitat federativa coherent, equip i temporada del club, categoria present, alta oficial vigent i posició coneguda. existing indica una afiliació ja activa. blocked requereix corregir la font o revisar la identitat i repetir la simulació. Les aparicions en actes no acrediten una plantilla. Una persona pot tenir diverses afiliacions. No es concedeixen permisos ni elegibilitat de reforç.
+- Errors SQLSTATE: 42501 accés, 22023 selecció, àmbit o excepció invàlids, 40001 versió caducada. Torna a simular en cas de conflicte. Si la RPC és absent, mantén el flux manual actual.
+- Transacció indivisible amb revalidació al servidor. Registre intern d’autor, data, origen, versió i decisió. Els errors reverteixen el lot. Després de confirmar, cal revisar dependències abans de desactivar una afiliació. Cap esborrament massiu.
