@@ -15,6 +15,7 @@ const cleanText = value => String(value ?? '').trim().replace(/\s+/g, ' ');
 
 const CATEGORY_TIERS = [
   { rank: 10, patterns: ['ok lliga'] },
+  { rank: 14, patterns: ['ok plata', 'okplata'] },
   { rank: 20, patterns: ['nacional'] },
   { rank: 30, patterns: ['1a catalana', '1ª catalana', 'primera catalana'] },
   { rank: 40, patterns: ['2a catalana', '2ª catalana', 'segona catalana'] },
@@ -26,7 +27,7 @@ const CATEGORY_TIERS = [
   { rank: 90, patterns: ['alevi', 'fem13', 'fem 13', 'sub-13', 'sub 13', 'u13'] },
   { rank: 100, patterns: ['prebenjami', 'pre-benjami', 'fem9', 'fem 9', 'sub-9', 'sub 9', 'u9'], overrideRank: 110 },
   { rank: 100, patterns: ['benjami', 'fem11', 'fem 11', 'sub-11', 'sub 11', 'u11'] },
-  { rank: 120, patterns: ['escola', 'escoleta', 'iniciacio'] },
+  { rank: 120, patterns: ['escola', 'escoleta', 'iniciacio', 'minis'] },
 ];
 
 function extractCategoryText(categoryOrObj) {

@@ -1,4 +1,16 @@
 import {escapeHtml as esc, profileLink} from './profile-links.js';
+import {categoryHierarchyRank} from './sport-category-display.js';
+
+const sortHierarchy = (a, b) =>
+  categoryHierarchyRank(a[1]) - categoryHierarchyRank(b[1]) ||
+  a[1].localeCompare(b[1], 'ca', {numeric: true, sensitivity: 'base'});
+
+const normContext = value =>
+  String(value ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
 
 const pageSize = 12;
 const date = new Intl.DateTimeFormat('ca-ES', {dateStyle:'medium', timeZone:'Europe/Madrid'});
@@ -30,7 +42,7 @@ export function matchCards(rows, {id, state, scope = false, empty = 'Cap partit 
     (!state.team || [row.home.target?.team,row.away.target?.team].includes(state.team)));
   const picker = (key,label,all,options) => options.size ?
     '<label>'+label+'<select data-card-list="'+esc(id)+'" data-match-scope="'+key+'"><option value="">'+all+'</option>'+
-    [...options].sort((a,b)=>a[1].localeCompare(b[1],'ca')).map(([value,name]) =>
+    [...options].sort(sortHierarchy).map(([value,name]) =>
       '<option value="'+esc(value)+'"'+(state[key]===value?' selected':'')+'>'+esc(name)+'</option>').join('')+
     '</select></label>' : '';
   const sorted = selected.slice().sort((a,b) => {
@@ -39,11 +51,15 @@ export function matchCards(rows, {id, state, scope = false, empty = 'Cap partit 
     return ((timestamp(a) || 0) - (timestamp(b) || 0)) * (upcoming ? 1 : -1);
   });
   const visible = sorted.slice(0, state.limit || pageSize);
+  const countText = sorted.length
+    ? (visible.length < sorted.length ? `Mostrant ${visible.length} de ${sorted.length} partits` : `${sorted.length} ${sorted.length === 1 ? 'partit' : 'partits'}`)
+    : '';
   return '<div class="match-card-list"><div class="match-card-filters" aria-label="Estat dels partits">' +
     filters.map(([filter,label]) => '<button type="button" data-card-list="'+esc(id)+'" data-match-filter="'+filter+
       '" aria-pressed="'+(state.filter===filter)+'">'+label+'</button>').join('') + '</div>' +
     (scope ? '<div class="match-card-scope">'+picker('category','Categoria','Totes les categories',categories)+
     picker('team','Equip','Tots els equips',teams)+'</div>' : '') +
+    (countText ? '<p class="match-card-count" role="status">'+esc(countText)+'</p>' : '') +
     (visible.length ? '<div class="match-card-grid">' + visible.map(card).join('') + '</div>' : '<p>'+esc(empty)+'</p>') +
     (visible.length < sorted.length ? '<button type="button" class="match-card-more" data-card-list="'+esc(id)+
       '" data-match-more>Mostra més partits ('+visible.length+' de '+sorted.length+')</button>' : '') + '</div>';
@@ -75,7 +91,10 @@ function card(row) {
     (status==='played' ? '<strong>'+esc(score)+'</strong>' : '')+'</div>';
   const action = row.href ? '<a href="'+esc(row.href)+'">'+esc(row.action || 'Consulta el partit')+' →</a>' :
     '<button type="button" data-choose-fixture="'+esc(row.id)+'">'+esc(row.action || 'Selecciona el partit')+' →</button>';
-  return '<article class="match-card"><p class="match-card-context">'+esc([row.competition,row.category].filter(Boolean).join(' · '))+'</p>'+
+  const compNorm = normContext(row.competition);
+  const catNorm = normContext(row.category);
+  const contextParts = [row.competition, row.category && (!compNorm || !compNorm.includes(catNorm)) ? row.category : ''].filter(Boolean);
+  return '<article class="match-card"><p class="match-card-context">'+esc(contextParts.join(' · '))+'</p>'+
     '<p class="match-card-date">'+dateLabel+(unavailable.has(row.scheduleStatus)?' · '+unavailable.get(row.scheduleStatus):
       row.scheduleStatus==='rescheduled'?' · Reprogramat':status==='pending'?' · Resultat pendent':'')+'</p>'+
     side(row.home,row.homeScore)+side(row.away,row.awayScore)+'<div class="match-card-action">'+action+'</div></article>';
