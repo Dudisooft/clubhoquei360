@@ -48,6 +48,7 @@
   ],
   "reasons": [
     "unverified_roster",
+    "ambiguous_team",
     "unverified_team",
     "missing_category",
     "identity_mismatch",

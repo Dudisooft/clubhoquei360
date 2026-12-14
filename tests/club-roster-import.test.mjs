@@ -105,3 +105,30 @@ test('club, season, role and revocation constrain reads and writes in the same s
  await assert.rejects(confirm(candidates),{code:'42501'});
  await assert.rejects(asUser(db,'secondary','select app_private.roster_import_plan($1,$2)',[ID.club,ID.season]),{code:'42501'});
 });
+
+test('ambiguous team mappings and wrong federation identity are never eligible',async t=>{
+ const {db,register,simulate,confirm}=await setup(t);
+ const {row}=await register();
+ const {candidates}=await simulate();
+ await asOwner(db,`insert into federation_team_entries(id,club_team_id,competition_id,external_team_id)
+  select $1,$2,competition_id,external_team_id from federation_team_entries where club_team_id=$3`,
+  [randomUUID(),ID.otherTeam,ID.team]);
+ assert.ok((await simulate()).candidates[0].reasons.includes('ambiguous_team'));
+ await assert.rejects(confirm(candidates),{code:'22023'});
+ await asOwner(db,"update federation_team_roster set external_person_id='incorrect' where id=$1",[row]);
+ const invalid=(await simulate()).candidates[0];
+ assert.equal(invalid.full_name,null);
+ assert.ok(invalid.reasons.includes('identity_mismatch'));
+});
+
+test('wrong season or unrelated club entry cannot be selected by identifier',async t=>{
+ const {db,register,simulate,confirm}=await setup(t);
+ await register();
+ const {candidates}=await simulate();
+ await asOwner(db,'update federation_competitions set club_id=$1',[randomUUID()]);
+ assert.deepEqual((await simulate()).candidates,[]);
+ await assert.rejects(confirm(candidates),{code:'22023'});
+ await asOwner(db,'update federation_competitions set club_id=$1,season_id=$2',[ID.club,randomUUID()]);
+ assert.deepEqual((await simulate()).candidates,[]);
+ await assert.rejects(confirm(candidates),{code:'22023'});
+});

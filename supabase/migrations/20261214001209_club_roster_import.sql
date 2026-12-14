@@ -9,6 +9,9 @@ with evidence as materialized (
          coalesce(r.raw_data->>'verification'='official_roster'
              and r.raw_data->>'active_in_latest_roster'='true',false) as official,
          e.id entry_id, r.id roster_id, e.competition_id, e.external_team_id,
+         exists(select from public.federation_team_entries other
+           where other.competition_id=e.competition_id and other.external_team_id=e.external_team_id
+             and other.club_team_id is not null and other.club_team_id<>t.id) ambiguous_team,
          r.fetched_at, c.federation source_federation
   from public.teams t
   join public.seasons s on s.id=t.season_id and s.club_id=t.club_id
@@ -17,10 +20,11 @@ with evidence as materialized (
      and c.club_id=t.club_id and c.season_id=t.season_id
   join public.federation_team_roster r on r.entry_id=e.id and r.role='player'
   left join public.federation_players p on p.id=r.player_id
+     and p.federation=c.federation and p.external_player_id=r.external_person_id
   where t.club_id=p_club and t.season_id=p_season
 ), registrations as (
   select team_id,player_id,category,verification_status,full_name,
-         bool_or(official) accredited,
+         bool_or(official) accredited, bool_or(ambiguous_team) ambiguous_team,
          bool_and(federation is not distinct from source_federation
            and nullif(trim(external_team_id),'') is not null
            and nullif(trim(external_player_id),'') is not null
@@ -40,6 +44,7 @@ with evidence as materialized (
   select g.*,current_row.id internal_id,current_row.active,
     array_remove(array[
       case when not accredited then 'unverified_roster' end,
+      case when ambiguous_team then 'ambiguous_team' end,
       case when verification_status is distinct from 'verified' then 'unverified_team' end,
       case when nullif(trim(category),'') is null then 'missing_category' end,
       case when player_id is null or not coherent or coalesce(length(trim(full_name)),0) not between 1 and 120
