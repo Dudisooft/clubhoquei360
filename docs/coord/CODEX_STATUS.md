@@ -1,3 +1,26 @@
-# Estat de Codex
+# Codex · Sprint 01 · 14/12/2026
 
-Base ed4f242. Worktree de backend independent. Validació C01–C05 en curs.
+## C01 · Cobertura
+
+Executa `psql -X -q --csv -v ON_ERROR_STOP=1 -v club="Nom del club" -f scripts/club-coverage.sql` amb connexió local de lectura de l’operador. Conserva els CSV fora de Git. La matriu parteix de tots els equips i avalua els candidats amb la funció vigent del servidor. Els partits entre dos equips del club figuren a les dues files. Els totals de partits únics s’han calculat amb identificadors diferents.
+
+- IHC: 36 equips amb categoria, temporada, competició, calendari, alineacions disponibles i alguna dada estadística federativa. 560 partits únics, 193 amb marcador, 178 futurs sense resultat, 184 anteriors sense marcador i 5 sense data ni marcador. Les xifres reflecteixen la captura local. 35 equips amb algun registre de plantilla oficial vigent. Un canvi de grup dins de la mateixa competició requereix revisió.
+- Manresa: 11 equips, un amb partit i sense plantilla acreditada disponible. La manca de cobertura no és un error de referència.
+- Cap enllaç invàlid en les comprovacions d’àmbit, cap duplicat de jugador dins una inscripció ni de codi de partit dins un grup. 161 claus foranes validades. Les assignacions comptades són afiliacions efectives, no inclouen el superadministrador global.
+- No hi ha candidats interns actius ni convocatòries desades als dos clubs. L’operador ha de revisar la identitat i la posició a «Valida i incorpora a la plantilla interna». La matriu no altera l’elegibilitat.
+
+## C02 i C03 · Proves dirigides
+
+86 proves federatives i de compatibilitat, incloses 4 regressions noves reproduïdes abans del canvi. 27 proves de permisos, convocatòries i Excel. PGlite i respostes simulades. La bateria de jerarquia fa servir 37 inscripcions sintètiques de referència i 11 del segon club. No equival a iniciar sessió real per cada equip. Al pilot s’han comprovat les restriccions de les taules privades i els àmbits en lectura. Les taules internes de plantilla i convocatòria deneguen accés directe a anon i authenticated mitjançant permisos SQL.
+
+## C04 · Procediment condicionat a autorització
+
+La còpia xifrada restaurada prèviament té els tres hashes correctes. L’assaig previ sobre còpia local va validar la migració. Aquesta revisió ha provat la reversió i reaplicació en base sintètica amb esborrany preservat.
+
+1. Abans d’aplicar, confirmar destí local, renovar i provar la còpia si hi ha canvis i comprovar que les dues signatures són absents. Si ja existeixen, aturar i revisar les definicions anteriors.
+2. Només amb autorització expressa, aplicar el fitxer de migració del contracte amb psql -X -1 -v ON_ERROR_STOP=1, actualitzar la memòria cau de PostgREST i comprovar el rol general i la denegació als altres rols.
+3. En cas d’incidència atribuïble al canvi, si les signatures corresponen a la migració, executar [la reversió](../../ops/sprint01/rollback-weekly-draft.sql) amb ON_ERROR_STOP i refrescar l’esquema. La reversió només retira les dues funcions, sense CASCADE. Comprovar l’exportació publicada i la conservació dels esborranys.
+
+## C05 · Disponibilitat
+
+Executar [el diagnòstic local](../../ops/sprint01/check-private-pilot.ps1) amb PowerShell 7. Han passat 13 comprovacions de tasca, PostgreSQL, xarxa, HTTPS, revisió i rutes. La tasca arrenca en iniciar sessió i permet tres reintents cada minut. Si falla, revisar primer WSL i el volum amb el llançador local en mode --check i iniciar la tasca des del Programador quan estigui aturada. Si només falla HTTPS, comprovar Tailscale Serve i la seva configuració privada. Sense reinici ni canvi de desplegament.
