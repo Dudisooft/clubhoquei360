@@ -32,10 +32,16 @@ export function parseCalendar(html:string){
  const {document:d}=parseHTML(html);let round='';const matches:any[]=[];
  for(const tr of Array.from(d.querySelectorAll('#my_calendar_table tr')) as any[]){
   const c=Array.from(tr.children).filter((e:any)=>e.tagName==='TD') as any[];
-  if(c.length===1){round=clean(c[0]);continue;} if(c.length<6)continue;
+  const teams=tr.className.split(/\s+/).filter((value:string)=>/^team_\d+$/.test(value)).map((value:string)=>value.slice(5));
+  const names=Array.from(tr.querySelectorAll('.nombre_junto_logo')).map(clean);
+  if(!teams.length&&!names.length){
+   if(c.length===1)round=clean(c[0]);
+   continue;
+  }
+  if(names.length!==2||teams.length!==2||c.length<6)throw Error('Fila de partit FECAPA incompleta');
   const link=tr.querySelector('[id^="fichapartido_"]');
   const id=link?.id?.replace('fichapartido_','')||null;
-  const names=Array.from(tr.querySelectorAll('.nombre_junto_logo')).map(clean);if(names.length!==2)continue; const texts=c.map(clean); const date=texts.find(t=>/^\d{2}\/\d{2}\/\d{4}$/.test(t))||''; const time=texts.find(t=>/^\d{2}:\d{2}$/.test(t))||''; const dateIndex=texts.indexOf(date); const roundLabel=clean(tr.querySelector('.jor_in_games'))||round; const result=texts.find(t=>/^\d+\s*-\s*\d+$/.test(t)||/^(SUSPENDIDO|AJORNAT|PENDIENTE)$/.test(t))||null; const teams=(tr.className.match(/team_(\d+)/g)||[]).map((x:string)=>x.replace('team_','')); matches.push({match_id:id,round:roundLabel,date,time,venue:texts[dateIndex+2]||null,home_name:names[0],away_name:names[1],home_team_id:teams[0]||null,away_team_id:teams[1]||null,result});
+  const texts=c.map(clean); const date=texts.find(t=>/^\d{2}\/\d{2}\/\d{4}$/.test(t))||''; const time=texts.find(t=>/^\d{2}:\d{2}$/.test(t))||''; const dateIndex=date?texts.indexOf(date):-1; const roundLabel=clean(tr.querySelector('.jor_in_games'))||round; const result=texts.find(t=>/^\d+\s*-\s*\d+$/.test(t)||/^(SUSPENDIDO|AJORNAT|PENDIENTE)$/.test(t))||null; matches.push({match_id:id,round:roundLabel,date,time,venue:dateIndex>=0?texts[dateIndex+2]||null:null,home_name:names[0],away_name:names[1],home_team_id:teams[0]||null,away_team_id:teams[1]||null,result});
  }
  if(!matches.length)throw Error('Empty/unrecognized official calendar');return matches;
 }

@@ -9,7 +9,12 @@ export function normalizeCalendar(federation,competition,season,rows){
  let round='',phase='';const seen=new Map(),officialIds=new Map();
  for(const row of rows){
   if(federation==='RFEP'&&['FASE','JORNADA','ANOTACION','MODEL_COPA'].includes(row.dia_partido)){
-   if(row.dia_partido==='JORNADA')round=clean(row.home_name);if(row.dia_partido==='FASE')phase=clean(row.home_name);continue;
+   if(row.dia_partido==='JORNADA')round=clean(row.home_name);
+   if(row.dia_partido==='FASE'){
+    phase=clean(row.home_name);
+    round='';
+   }
+   continue;
   }
   const r=federation==='RFEP'?{match_id:row.idp,round,group:phase,date:row.dia_partido,time:row.hora_partido,venue:row.pista,home_name:row.home_name,away_name:row.away_name,home_team_id:row.home_id,away_team_id:row.away_id,result:row.result}:row;
   if(!id(r.home_team_id)||!id(r.away_team_id)||String(r.home_team_id)===String(r.away_team_id)||!clean(r.home_name)||!clean(r.away_name))throw Error('Identitat de calendari incompleta');
@@ -20,7 +25,16 @@ export function normalizeCalendar(federation,competition,season,rows){
   const item={id:key,federation,season:String(season),competition_id:String(competition),official_match_id:matchId,round_label:clean(r.round),group:clean(r.group),date:clean(r.date),time:clean(r.time),venue:clean(r.venue),home_team:clean(r.home_name),away_team:clean(r.away_name),home_id:String(r.home_team_id),away_id:String(r.away_team_id),score:result?result.slice(1).map(Number):null,lineup_status:'not_checked',source_url:federation==='RFEP'?`${PORTALS.RFEP}/league/${competition}`:PORTALS.FECAPA+'/'};
   if(matchId&&officialIds.has(matchId)&&officialIds.get(matchId)!==item.id)throw Error('Codi oficial repetit per a partits diferents');
   if(matchId)officialIds.set(matchId,item.id);
-  if(seen.has(item.id)&&JSON.stringify(seen.get(item.id))!==JSON.stringify(item))throw Error('Duplicat federatiu contradictori');
+  const previous=seen.get(item.id);
+  if(previous){
+   // A portal can list the same fixture before and after the report ID appears.
+   const knownId=previous.official_match_id??matchId;
+   if((matchId&&knownId!==matchId)||
+      JSON.stringify({...previous,official_match_id:knownId})!==JSON.stringify({...item,official_match_id:knownId})){
+    throw Error('Duplicat federatiu contradictori');
+   }
+   item.official_match_id=knownId;
+  }
   seen.set(item.id,item);
  }
  if(!seen.size)throw Error('Calendari buit o no reconegut; es conserva la còpia anterior');
