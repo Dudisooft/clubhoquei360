@@ -1,0 +1,171 @@
+.roster-kpis,
+.coord-kpi-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.roster-kpi,
+.coord-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+
+.roster-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.roster-filters button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink, white);
+}
+
+.roster-search {
+  min-width: min(100%, 240px);
+}
+
+.roster-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+
+.roster-team-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.roster-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.roster-team-head h3 {
+  margin: 0;
+}
+
+.roster-cand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.roster-cand-item {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.roster-cand-item[data-status="blocked"] {
+  border-inline-start: 4px solid var(--caution);
+}
+
+.roster-cand-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.roster-cand-main label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.roster-cand-main input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+}
+
+.roster-reason,
+.roster-muted {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 4px 0 0;
+}
+
+.roster-review-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.roster-sources summary {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.roster-preview-box {
+  border: 1px solid var(--brand);
+  border-inline-start: 4px solid var(--brand);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: var(--raised);
+}
+
+.roster-status-banner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.coord-incidents {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.coord-incident {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--caution);
+  background: var(--surface);
+}
+
+.coord-incident[data-severity="info"] {
+  border-inline-start-color: var(--brand);
+}
