@@ -1,7 +1,7 @@
 @import url("./club-theme.css");
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; overflow-x: clip; }
 [hidden] { display: none !important; }
 header {
  position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -131,6 +131,14 @@ summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
 #csvForm label, #callupViews { margin-block: 12px; }
 #csvPreview { overflow-wrap: anywhere; }
 #weekRange { margin: 12px 0 0; color: var(--muted); }
+#downloadCallupWeekDraft { border-color: var(--caution); color: var(--caution); }
+#downloadCallupWeekDraft:hover:not(:disabled) { background: color-mix(in srgb, var(--caution) 12%, var(--surface)); }
+.week-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.week-summary-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.week-summary-pill { display: inline-flex; align-items: center; border-radius: 99px; background: var(--raised); border: 1px solid var(--line); padding: 4px 10px; font-size: .85rem; font-weight: 620; font-variant-numeric: tabular-nums; }
+.week-summary-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.week-summary-filters button { min-height: 44px; padding: 8px 12px; touch-action: manipulation; }
+.week-summary-filters button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink, white); }
 #detail > p:first-child { margin-bottom: 16px; }
 .match-overview { border-inline-start: 4px solid var(--brand); }
 .match-overview h2 { font-size: clamp(1.35rem, 2.3vw, 2rem); }
@@ -155,6 +163,9 @@ summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
  .auth button:last-child, .callup-context .action { margin-inline-start: 0; }
  .club-hero { grid-template-columns: minmax(0, 1fr) 64px; gap: 12px; }
  .club-hero img { padding: 4px; border-radius: 10px; align-self: start; }
+ .header-tools, .header-tools label, .header-tools select { width: 100%; }
+ .header-tools label { flex-direction: column; align-items: stretch; gap: 4px; }
+ #weekControls .actions button { flex: 1 1 100%; }
 }
 
 @media (min-width: 76rem) {
